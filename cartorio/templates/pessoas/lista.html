@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Pessoas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Pessoas</h1><p>Cadastro auxiliar de apresentantes e partes. Documentos aparecem mascarados (LGPD).</p></div>
+{% if pode("pessoa.editar") %}<a class="botao" href="/pessoas/nova">+ Cadastrar pessoa</a>{% endif %}</div>
+<form class="cartao" method="get" style="display:flex;gap:10px"><input type="search" name="q" value="{{ q }}" placeholder="Nome ou CPF/CNPJ completo"><button class="secundario">Buscar</button></form>
+<div class="cartao"><table><thead><tr><th>Nome</th><th>Tipo</th><th>Documento</th><th>Cadastro</th></tr></thead><tbody>
+{% for p in pessoas %}<tr><td><a href="/pessoas/{{ p.id }}">{{ p.nome }}</a></td><td>{{ p.tipo }}</td><td class="mono">{{ mascarar(p.documento) }}</td><td>{{ data_br(p.criado_em) }}</td></tr>
+{% else %}<tr><td colspan="4" class="suave">Nenhuma pessoa encontrada.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

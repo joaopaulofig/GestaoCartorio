@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Etiquetas · {{ a.protocolo_numero }}{% endblock %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:12px"><button type="button" class="secundario" data-imprimir="1">Imprimir etiquetas</button><a class="botao secundario" href="/balcao/{{ a.id }}">Voltar ao atendimento</a><a class="botao secundario" href="/protocolos/{{ a.protocolo_id }}/recibo">Recibo</a></div>
+<p class="suave nao-imprimir">Uma etiqueta por selo, para afixar no documento. Cada etiqueta traz o nº do protocolo, a data e hora do ato, o espaço para a assinatura e o selo (CN TJRN, arts. 121-G e 571, §2º).</p>
+<div class="etiquetas">
+{% for i in itens %}{% set d = dados(i) %}{% set t = catalogo.tipo(i.tipo) %}
+  {% for s in por_ato.get(i.id, []) %}
+  <div class="etiqueta-selo">
+    <div class="cab"><b>{{ serventia.nome }}</b><br><small>CNS {{ serventia.cns }} · {{ serventia.municipio }}/{{ serventia.uf }}</small></div>
+    <p class="texto">
+    {% if i.tipo == "BAL-AUT" %}Autentico a presente cópia, conforme o original que me foi apresentado.{% if d.faces|int > 1 %} {{ d.faces }} faces.{% endif %}
+    {% elif i.tipo == "BAL-FICHA" %}Cartão de autógrafo nº {{ d.cartao_numero }} – {{ d.nomes }}.
+    {% elif s.servico == "2200576" %}Termo de comparecimento – firma reconhecida por AUTENTICIDADE de: {{ d.nomes }}.
+    {% else %}Reconheço por {{ "SEMELHANÇA" if i.tipo == "BAL-RF-SEM" else "AUTENTICIDADE" }} a(s) firma(s) de: <b>{{ d.nomes }}</b>.{% if d.placa %} Veículo placa {{ d.placa }}.{% endif %}
+    {% endif %}{% if i.tipo != "BAL-FICHA" %} Em testemunho da verdade.{% endif %}</p>
+    <p class="ctrl">Protocolo {{ a.protocolo_numero }} · Ato {{ i.id }} · {{ data_br(s.utilizado_em) }}<br>Serviço {{ s.servico }}</p>
+    <div class="assinatura">{{ s.escrevente or "" }}<br><small>Tabelião / escrevente autorizado</small></div>
+    {% include "docs/_selo.html" %}
+  </div>
+  {% endfor %}
+{% else %}<p>Nenhum selo emitido neste atendimento.</p>{% endfor %}
+</div>
+{% endblock %}

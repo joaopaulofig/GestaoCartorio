@@ -1,0 +1,21 @@
+{% extends "publico.html" %}
+{% block titulo %}Aviso de privacidade{% endblock %}
+{% block corpo %}
+<div class="conteudo" style="max-width:860px;margin:0 auto">
+<div class="cartao">
+<h1>Aviso de privacidade</h1>
+<p><b>{{ serventia.nome }}</b>{% if serventia.cns %} – CNS {{ serventia.cns }}{% endif %}, {{ serventia.municipio }}/{{ serventia.uf }}.</p>
+<h3>Para que usamos os seus dados</h3>
+<p>Os serviços notariais e de registro são públicos e exercidos por delegação (Constituição, art. 236; Lei 8.935/1994). Tratamos dados pessoais principalmente para <b>cumprir obrigações legais</b> e executar as competências do serviço (LGPD, arts. 7º, II e III, e 23, §4º): identificar as partes, lavrar e registrar atos, emitir certidões, cobrar emolumentos, prestar contas ao Tribunal de Justiça (selo digital SIEX) e comunicar órgãos e centrais nacionais quando a lei exige.</p>
+<h3>Por quanto tempo</h3>
+<p>Livros, atos e documentos do acervo são conservados permanentemente, como determina a lei (Lei 8.935/1994, art. 46). Dados de contato fornecidos para avisos ficam guardados até você revogar o consentimento.</p>
+<h3>Com quem compartilhamos</h3>
+<p>Somente quando a lei exige: Tribunal de Justiça do RN, Receita Federal, centrais nacionais (ONR, CNIB, CENSEC, CRC/ON-RCPN, CENPROT, ONRTDPJ), SIRC, COAF e autoridades com requisição legal.</p>
+<h3>Seus direitos</h3>
+<p>Você pode pedir confirmação, acesso, correção e informações sobre o tratamento (LGPD, art. 18). Dados constantes de atos são retificados pelos procedimentos legais próprios. Respondemos em até 15 dias.</p>
+<h3>Encarregado de dados</h3>
+<p>{{ serventia.encarregado_nome or "A definir pela serventia" }}{% if serventia.encarregado_email %} – {{ serventia.encarregado_email }}{% endif %}</p>
+<p class="suave">Este sistema usa apenas um cookie técnico de sessão, necessário ao login. Não há cookies de rastreamento.</p>
+<a href="/login" class="botao secundario">Voltar</a>
+</div></div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}{{ t.titulo_documento }}{% endblock %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:16px"><button data-imprimir>Imprimir / salvar PDF</button><a class="botao secundario" href="/atos/{{ a.id }}/revisao">Voltar</a></div>
+<article class="documento">
+  {% if serventia.modo_demonstracao %}<div class="marca-dagua">DEMONSTRAÇÃO – SEM VALOR JURÍDICO</div>{% endif %}
+  <div class="cab"><b>{{ serventia.nome }}</b>
+    <span>{{ serventia.endereco }}{% if serventia.cns %} · CNS {{ serventia.cns }}{% endif %}</span><br>
+    <span>{{ serventia.oficial }}{% if serventia.oficial %} – Delegatário(a){% endif %}</span></div>
+  <h2 style="text-align:center;text-transform:uppercase;letter-spacing:.04em">{{ t.titulo_documento }}</h2>
+  <p style="text-align:center" class="suave">Protocolo {{ p.numero }}{% if a.numero_ato %} · Nº {{ a.numero_ato }}{% endif %}{% if a.livro %} · Livro {{ a.livro }}{% endif %}{% if a.folha %} · Folha {{ a.folha }}{% endif %}</p>
+  <div class="corpo">{{ texto }}</div>
+  <p style="margin-top:28px">{{ serventia.municipio }}/{{ serventia.uf }}, {{ data_br(a.concluido_em) }}.</p>
+  <p style="margin-top:40px;text-align:center">_______________________________________<br>{{ conferente.nome if conferente else "" }}<br><small>Tabelião/Oficial ou escrevente autorizado</small></p>
+  {% if memoria %}
+  <h3 style="margin-top:22px;font-size:1rem">Emolumentos, taxas e ISS (CN TJRN, art. 108)</h3>
+  {% include "atos/_memoria.html" %}
+  {% endif %}
+  {% if a.gratuito %}<p><b>Ato Gratuito.</b> {{ a.fundamento_gratuidade }}</p>{% endif %}
+  <div class="selos-doc">{% for s in selos %}{% include "docs/_selo.html" %}{% endfor %}</div>
+</article>
+{% endblock %}

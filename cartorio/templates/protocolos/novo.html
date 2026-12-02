@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Novo atendimento{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Novo atendimento</h1><p>Abra o protocolo e comece o passo a passo do ato.</p></div></div>
+<div class="trilha"><span class="agora">1 · Atendimento e protocolo</span><span>2 · Passo a passo</span><span>3 · Conferência</span><span>4 · Cobrança</span><span>5 · Caixa</span><span>6 · Selo</span></div>
+<form method="post" action="/protocolos/novo" class="cartao">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="campos">
+    <div class="campo metade"><label class="obrigatorio">Atribuição</label>
+      <select name="atribuicao" required>{% for k, i in ATRIBUICOES.items() if k in serventia.atribuicoes.split(",") %}<option value="{{ k }}" {{ "selected" if atribuicao == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
+    <div class="campo metade"><label>Ato (opcional – pode adicionar depois)</label>
+      <select name="tipo"><option value="">— escolher depois —</option>
+      {% for k, i in ATRIBUICOES.items() if k in serventia.atribuicoes.split(",") %}<optgroup label="{{ i[0] }}">{% for t in catalogo.por_atribuicao(k) %}<option value="{{ t.codigo }}" {{ "selected" if tipo == t.codigo }}>{{ t.nome }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select><small>O ato deve ser da mesma atribuição do protocolo.</small></div>
+    <div class="campo inteira" data-busca-pessoa>
+      <label class="obrigatorio">Apresentante / requerente</label>
+      <input type="search" placeholder="Digite o CPF/CNPJ ou ao menos 3 letras do nome" autocomplete="off">
+      <input type="hidden" name="apresentante_id" value="{{ request.query_params.get('apresentante_id', '') }}">
+      <div class="resultados botoes"></div>
+      <small class="escolhido">{% if request.query_params.get('apresentante_id') %}Pessoa recém-cadastrada selecionada.{% endif %}</small>
+      <small><a href="/pessoas/nova?volta={{ ('/protocolos/novo?atribuicao=' ~ atribuicao ~ '&tipo=' ~ tipo)|urlencode }}">+ Cadastrar nova pessoa</a></small>
+    </div>
+    <div class="campo inteira"><label>Descrição do pedido</label><input name="descricao" maxlength="300" placeholder="Ex.: escritura de compra e venda do lote 12"></div>
+  </div>
+  <div class="botoes"><button>Abrir protocolo e continuar</button><a class="botao secundario" href="/">Cancelar</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block titulo %}Protocolo {{ p.numero }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/protocolos">Protocolos</a> › {{ p.numero }}</div>
+<div class="cabecalho">
+  <div><h1>Protocolo {{ p.numero }}</h1><p>{{ ATRIBUICOES[p.atribuicao][0] }} · aberto em {{ data_br(p.criado_em) }} · <span class="etiqueta e-{{ p.situacao }}">{{ p.situacao }}</span></p></div>
+  <div class="botoes"><a class="botao secundario" href="/protocolos/{{ p.id }}/recibo">Recibo detalhado</a>{% if pode("caixa.operar") and saldo.aberto %}<a class="botao" href="/caixa?protocolo={{ p.numero }}">Receber {{ reais(saldo.aberto) }}</a>{% endif %}</div>
+</div>
+<div class="grade g4" style="margin-bottom:18px">
+  <div class="kpi"><span>Apresentante</span><b style="font-size:1rem">{% if p.apresentante_id %}<a href="/pessoas/{{ p.apresentante_id }}">{{ p.apresentante }}</a>{% else %}—{% endif %}</b><small>{{ mascarar(p.apresentante_doc) }}</small></div>
+  <div class="kpi"><span>Total devido</span><b>{{ reais(saldo.devido) }}</b></div>
+  <div class="kpi ok"><span>Pago</span><b>{{ reais(saldo.pago) }}</b></div>
+  <div class="kpi {{ 'alerta' if saldo.aberto }}"><span>Em aberto</span><b>{{ reais(saldo.aberto) }}</b></div>
+</div>
+{% if p.descricao %}<p class="suave">{{ p.descricao }}</p>{% endif %}
+
+<div class="cartao">
+  <div class="cabecalho" style="margin-bottom:8px"><h2 style="margin:0">Atos</h2>
+  {% if pode("protocolo.criar") and p.situacao != "cancelado" %}
+  <form method="post" action="/protocolos/{{ p.id }}/atos" class="botoes" style="margin:0">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <select name="tipo" required style="width:auto">{% for t in tipos %}<option value="{{ t.codigo }}">{{ t.nome }}</option>{% endfor %}</select>
+    <button class="secundario">+ Adicionar ato</button>
+  </form>{% endif %}</div>
+  <table><thead><tr><th>Ato</th><th>Livro / folha / nº</th><th>Selos</th><th>Situação</th><th class="num">Valor</th></tr></thead><tbody>
+  {% for a in atos %}{% set t = catalogo.tipo(a.tipo) %}
+  <tr><td><a href="/atos/{{ a.id }}"><b>{{ t.nome }}</b></a><br><small class="suave">#{{ a.id }}{% if prazos.get(a.id) %} · registro até {{ prazos[a.id].registro.strftime("%d/%m/%Y") }} · eficácia até {{ prazos[a.id].eficacia.strftime("%d/%m/%Y") }}{% endif %}</small></td>
+  <td>{% if a.numero_ato %}{{ a.livro or "—" }} / {{ a.folha or "—" }} / {{ a.numero_ato }}{% else %}—{% endif %}</td>
+  <td>{% for s in selos if s.ato_id == a.id %}<a href="/selos/{{ s.codigo }}" class="mono">{{ s.codigo }}</a>{% if s.situacao == "cancelado" %} <span class="etiqueta vermelho">cancelado</span>{% endif %}<br>{% else %}—{% endfor %}</td>
+  <td><span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span>{% if a.gratuito %} <span class="etiqueta roxo">gratuito</span>{% endif %}</td>
+  <td class="num">{{ reais(a.valor_total) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="suave">Nenhum ato. Adicione o ato acima.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+
+<div class="grade g2">
+<div class="cartao"><h3>Cobranças</h3>
+<table><thead><tr><th>Descrição</th><th>Situação</th><th class="num">Valor</th><th class="num">Pago</th></tr></thead><tbody>
+{% for c in cobrancas %}<tr><td>{{ c.descricao }}</td><td><span class="etiqueta e-{{ c.situacao }}">{{ c.situacao }}</span></td><td class="num">{{ reais(c.valor) }}</td><td class="num">{{ reais(pago_de(c.id)) }}</td></tr>
+{% else %}<tr><td colspan="4" class="suave">As cobranças são geradas na conferência de cada ato.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="cartao"><h3>Pagamentos</h3>
+<table><thead><tr><th>Data</th><th>Meio</th><th>Operador</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+{% for pg in pagamentos %}<tr><td>{{ data_br(pg.quando) }}</td><td>{{ pg.meio }}{% if pg.comprovante %}<br><small>{{ pg.comprovante }}</small>{% endif %}{% if pg.estorno_de %}<br><small>estorno do #{{ pg.estorno_de }}: {{ pg.motivo }}</small>{% endif %}</td><td>{{ pg.operador }}</td><td class="num">{{ reais(pg.valor) }}</td>
+<td>{% if pode("caixa.estornar") and pg.valor > 0 and not pg.estorno_de %}
+<details><summary><small>Estornar</small></summary><form method="post" action="/caixa/estornar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="pagamento_id" value="{{ pg.id }}"><input name="motivo" placeholder="Motivo do estorno" required minlength="10"><button class="perigo pequeno" data-confirmar="Confirmar estorno? O selo e o ato NÃO são cancelados automaticamente.">Estornar</button></form></details>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="suave">Nenhum pagamento.</td></tr>{% endfor %}
+</tbody></table></div>
+</div>
+
+<div class="cartao"><h3>Comunicações às centrais</h3>
+<table><thead><tr><th>Central</th><th>Operação</th><th>Prazo</th><th>Situação</th></tr></thead><tbody>
+{% for i in integracoes %}<tr><td>{{ i.central }}</td><td>{{ i.operacao }}</td><td>{{ i.prazo }}</td><td><span class="etiqueta e-{{ i.situacao }}">{{ i.situacao }}</span></td></tr>
+{% else %}<tr><td colspan="4" class="suave">Geradas automaticamente na selagem.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

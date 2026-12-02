@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}{{ p.nome }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/pessoas">Pessoas</a> › {{ p.nome }}</div>
+<div class="cabecalho"><div><h1>{{ p.nome }}</h1><p>{{ "Pessoa física" if p.tipo == "PF" else "Pessoa jurídica" }} · cadastrada em {{ data_br(p.criado_em) }}</p></div>
+<div class="botoes">{% if pode("pessoa.editar") %}<a class="botao secundario" href="/pessoas/{{ p.id }}/editar">Editar</a>{% endif %}
+{% if pode("protocolo.criar") %}<a class="botao" href="/protocolos/novo?apresentante_id={{ p.id }}">Novo atendimento</a>{% endif %}</div></div>
+<div class="grade g2">
+<div class="cartao"><h3>Dados</h3>
+<dl class="dl">
+  <dt>CPF/CNPJ</dt><dd class="mono">{{ p.documento if revelado else mascarar(p.documento) }}</dd>
+  <dt>Identidade</dt><dd>{{ p.rg if revelado else mascarar_texto(p.rg) }}</dd>
+  <dt>Nascimento</dt><dd>{{ data_br(p.nascimento) if revelado else ("***" if p.nascimento else "") }}</dd>
+  <dt>Estado civil</dt><dd>{{ p.estado_civil }}</dd><dt>Profissão</dt><dd>{{ p.profissao }}</dd>
+  <dt>Endereço</dt><dd>{{ p.endereco if revelado else mascarar_texto(p.endereco) }}</dd>
+  <dt>E-mail</dt><dd>{{ p.email if revelado else mascarar_texto(p.email) }}</dd>
+  <dt>Telefone</dt><dd>{{ p.telefone if revelado else mascarar_texto(p.telefone) }}</dd>
+  <dt>Base legal</dt><dd><small>{{ p.base_legal }}</small></dd>
+</dl>
+{% if not revelado and pode("pessoa.revelar") %}
+<form method="get" class="botoes" style="margin-top:12px"><input type="hidden" name="revelar" value="1"><input name="finalidade" placeholder="Finalidade do acesso (ex.: lavratura do ato #12)" required minlength="5" style="max-width:340px"><button class="secundario">Ver dados completos</button></form>
+<small class="fraco">O acesso aos dados completos fica registrado na auditoria.</small>{% endif %}
+</div>
+<div class="cartao"><h3>Consentimentos</h3>
+{% for c in consentimentos %}<p style="margin:.3em 0"><b>{{ c.finalidade }}</b> · {{ c.canal }} · {{ data_br(c.concedido_em) }}
+{% if c.revogado_em %}<span class="etiqueta vermelho">revogado {{ data_br(c.revogado_em) }}</span>{% else %}<span class="etiqueta verde">ativo</span>
+{% if pode("pessoa.editar") %}<form method="post" action="/pessoas/{{ p.id }}/consentimento" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="revogar"><input type="hidden" name="cid" value="{{ c.id }}"><button class="perigo pequeno">Revogar</button></form>{% endif %}{% endif %}</p>
+{% else %}<p class="suave">Nenhum consentimento registrado. Atos cartorários não dependem de consentimento (obrigação legal).</p>{% endfor %}
+{% if pode("pessoa.editar") %}<details><summary>Registrar consentimento</summary><form method="post" action="/pessoas/{{ p.id }}/consentimento"><input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="campo"><label>Finalidade</label><input name="finalidade" required></div><div class="campo"><label>Canal</label><input name="canal" placeholder="WhatsApp, e-mail…"></div><div class="campo"><label>Evidência</label><input name="evidencia" placeholder="Termo assinado, mensagem…"></div><button class="secundario">Registrar</button></form></details>{% endif %}
+{% if pode("lgpd.gerir") %}<div class="botoes" style="margin-top:12px"><a class="botao secundario pequeno" href="/pessoas/{{ p.id }}/exportar">Exportar dados ao titular (art. 18, II)</a>
+<form method="post" action="/pessoas/{{ p.id }}/eliminar-contatos" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="perigo pequeno" data-confirmar="Eliminar e-mail e telefone desta pessoa?">Eliminar contatos opcionais</button></form></div>{% endif %}
+</div></div>
+<div class="cartao"><h3>Protocolos como apresentante</h3>
+{% for pr in protocolos %}<p style="margin:.2em 0"><a href="/protocolos/{{ pr.id }}">{{ pr.numero }}</a> · {{ ATRIBUICOES[pr.atribuicao][0] }} · <span class="etiqueta e-{{ pr.situacao }}">{{ pr.situacao }}</span></p>{% else %}<p class="suave">Nenhum.</p>{% endfor %}</div>
+{% endblock %}

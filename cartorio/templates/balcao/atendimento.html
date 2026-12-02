@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block titulo %}Atendimento {{ a.protocolo_numero }}{% endblock %}
+{% block conteudo %}
+{% set confirmado = a.previa_confirmada_em %}
+{% set etapa = 2 if (a.situacao == "aberto" and not confirmado) else 3 if a.situacao == "aberto" else 5 if a.situacao == "encerrado" else 6 %}
+<div class="migalha"><a href="/balcao">Firmas e autenticações</a> › Atendimento {{ a.protocolo_numero }}</div>
+<div class="cabecalho"><div><h1>Atendimento {{ a.protocolo_numero }}</h1>
+  <p>Cliente: <b>{{ a.cliente }}</b> ({{ mascarar(a.cliente_doc) }}) · <span class="etiqueta e-{{ a.situacao }}">{{ SIT[a.situacao] }}</span> · Total dos serviços: <b>{{ reais(total) }}</b></p></div>
+  <div class="botoes"><a class="botao secundario pequeno" href="/protocolos/{{ a.protocolo_id }}">Ver protocolo</a></div></div>
+<div class="trilha">{% for n, nome in [(1, "Cliente"), (2, "Serviços e prévia"), (3, "Realização, selo e etiqueta"), (4, "Encerramento"), (5, "Caixa"), (6, "Concluído")] %}<span class="{{ 'agora' if n == etapa }}">{{ n }} · {{ nome }}</span>{% endfor %}</div>
+
+{% if a.situacao == "aberto" and not confirmado %}
+{# ------------------------------------------------------------ 2. serviços e prévia #}
+<form method="post" action="/balcao/{{ a.id }}/previa" class="cartao destaque">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Quais serviços o cliente precisa?</h2>
+  <p class="suave">Informe as quantidades. O sistema mostra a prévia pela Tabela de Custas do TJRN, com o ISS do município, para o cliente confirmar.</p>
+  {% set base = pedido_novo or pedido %}
+  <div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Unidade</th><th class="num" style="width:120px">Quantidade</th></tr></thead><tbody>
+  {% for k, s in SERVICOS.items() %}<tr><td>{{ s[0] }}</td><td class="suave">{{ s[1] }}</td>
+    <td class="num"><input name="qtd_{{ k }}" value="{{ base.get(k, 0) }}" inputmode="numeric" style="width:90px;text-align:right" aria-label="Quantidade de {{ s[0] }}"></td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="botoes"><button>Calcular prévia</button></div>
+</form>
+{% if previa %}
+<form method="post" action="/balcao/{{ a.id }}/confirmar" class="cartao">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for k, n in pedido_novo.items() %}<input type="hidden" name="qtd_{{ k }}" value="{{ n }}">{% endfor %}
+  <h2>Prévia dos valores</h2>
+  <div class="tabela-rolagem"><table class="memoria"><thead><tr><th>Serviço</th><th class="num">Qtde.</th><th class="num">Unitário</th><th class="num">Emol.</th><th class="num">FDJ</th><th class="num">FRMP</th><th class="num">FCRCPN</th><th class="num">FUNAF</th><th class="num">ISS</th><th class="num">Total</th></tr></thead><tbody>
+  {% for l in previa.linhas %}<tr><td>{{ l.nome }}<br><small class="suave mono">{{ l.servicos }}</small></td><td class="num">{{ l.quantidade }}</td><td class="num">{{ reais(l.unitario) }}</td>
+    {% for c in ("emolumento","fdj","frmp","fcrcpn","funaf","iss") %}<td class="num">{{ reais(l.componentes[c]) }}</td>{% endfor %}<td class="num"><b>{{ reais(l.total) }}</b></td></tr>{% endfor %}
+  <tr class="total"><td colspan="9"><b>Total previsto</b></td><td class="num"><b>{{ reais(previa.total) }}</b></td></tr>
+  </tbody></table></div>
+  <small class="suave">ISS municipal de {{ previa.iss_percentual|string|replace(".", ",") }}% sobre os emolumentos. O valor final é o dos serviços efetivamente realizados (CN TJRN, art. 108).</small>
+  <label style="display:block;margin:12px 0"><input type="checkbox" name="cliente_confirmou" value="1" required> O cliente conferiu e aceitou a prévia dos valores</label>
+  <div class="botoes"><button class="sucesso">Confirmar e realizar os serviços →</button></div>
+</form>
+{% endif %}
+{% endif %}
+
+{% if a.situacao == "aberto" and confirmado %}
+{# ------------------------------------------------------------ 3. realização #}
+{% if etiqueta %}<div class="aviso ok"><span>Selo emitido. <a class="botao pequeno" href="/balcao/{{ a.id }}/etiquetas?ato={{ etiqueta }}" target="_blank" rel="noopener">Imprimir etiqueta</a></span></div>{% endif %}
+<div class="grade g4" style="margin-bottom:14px">
+  {% for k, n in pedido.items() %}<div class="kpi {{ 'ok' if realizados[k] >= n }}"><span>{{ SERVICOS[k][0] }}</span><b>{{ realizados[k] }} / {{ n }}</b></div>{% endfor %}
+</div>
+
+<div class="cartao destaque" id="reconhecimento">
+  <h2>Reconhecimento de firma</h2>
+  {% if not r.especie %}
+    <p class="suave">Escolha a espécie. Em seguida o sistema abre a consulta do cartão de autógrafo.</p>
+    <div class="botoes">{% for k, n in ESPECIES.items() %}
+      <form method="post" action="/balcao/{{ a.id }}/reconhecimento" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="especie" value="{{ k }}"><button class="{{ 'secundario' if not loop.first }}">{{ n }}</button></form>{% endfor %}</div>
+  {% else %}
+    {% set partes = r.partes or [] %}
+    <p><span class="etiqueta azul">{{ ESPECIES[r.especie] }}</span> · Selo em montagem: {{ partes|length }} de {{ MAX_PARTES }} firma(s)</p>
+    {% if partes %}
+    <div class="tabela-rolagem"><table><thead><tr><th>Firma</th><th>Cartão</th>{% if r.especie in COM_TERMO %}<th>Termo de comparecimento</th>{% endif %}<th></th></tr></thead><tbody>
+    {% for p in partes %}{% set t = termos.get(p.termo_id) %}<tr>
+      <td><b>{{ p.nome }}</b><br><small class="suave">{{ mascarar(p.cpf) }}</small></td>
+      <td><a href="/balcao/cartoes/{{ p.cartao_id }}" target="_blank" rel="noopener">nº {{ p.cartao_numero }}</a></td>
+      {% if r.especie in COM_TERMO %}<td>nº {{ t.numero }} (livro {{ t.livro }}, fl. {{ t.folha }}) · <a href="/balcao/termos/{{ t.id }}" target="_blank" rel="noopener">imprimir</a><br>
+        {% if t.situacao == "assinado" %}<span class="etiqueta verde">assinado</span>{% else %}
+        <form method="post" action="/balcao/{{ a.id }}/termo/{{ t.id }}/assinado" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="pequeno">A parte assinou o termo</button></form>{% endif %}</td>{% endif %}
+      <td><form method="post" action="/balcao/{{ a.id }}/parte/{{ loop.index0 }}/remover" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario pequeno">Retirar</button></form></td>
+    </tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+
+    {% if partes|length < MAX_PARTES and (not partes or outra) %}
+    <h3>Consulta de cartão de autógrafo</h3>
+    <form method="get" action="/balcao/{{ a.id }}#reconhecimento" class="botoes"><input type="hidden" name="outra" value="1">
+      <input name="cq" value="{{ cq }}" placeholder="Nome, CPF ou nº do cartão do signatário" style="flex:1" required autocomplete="off" {{ "autofocus" if not cq }}><button class="secundario">Consultar</button></form>
+    {% if cq %}
+      {% for c in cartoes %}
+      <form method="post" action="/balcao/{{ a.id }}/parte" class="requisito {{ 'obrig' if c.situacao == 'ativo' }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="cartao_id" value="{{ c.id }}">
+        <div class="texto"><b>{{ c.nome }}</b> · cartão nº {{ c.numero }} · {{ mascarar(c.documento) }} · aberto em {{ data_br(c.entregue_em) }}
+          {% if c.situacao == "aguardando_assinatura" %}<span class="etiqueta amarelo">aguarda assinatura e digitalização</span> <a href="/balcao/cartoes/{{ c.id }}">concluir</a>{% elif c.situacao != "ativo" %}<span class="etiqueta vermelho">inativo</span>{% endif %} · <a href="/balcao/cartoes/{{ c.id }}" target="_blank" rel="noopener">ver cartão</a></div>
+        {% if c.situacao == "ativo" %}
+        <label><input type="checkbox" name="confronto" value="1" required>
+          {% if r.especie == "semelhanca" %}Conferi a assinatura do documento com o cartão e ela é semelhante (CN TJRN, art. 569)
+          {% else %}O signatário foi identificado pelo documento original e assinou na minha presença (CN TJRN, art. 568){% endif %}</label>
+        <div class="botoes"><button class="pequeno">Vincular esta firma ao selo</button></div>{% endif %}
+      </form>
+      {% else %}
+      <div class="aviso atencao"><div><b>Nenhum cartão de autógrafo encontrado para “{{ cq }}”.</b><br>
+        Para reconhecer a firma é preciso abrir o cartão, com o signatário presente: documento de identidade original, CPF, dados de qualificação
+        (filiação, nascimento, endereço, profissão, estado civil e nacionalidade) e duas assinaturas no cartão (CN TJRN, art. 566).
+        <div class="botoes" style="margin-top:8px"><a class="botao" href="/balcao/{{ a.id }}/cartao/novo?q={{ cq|urlencode }}">Abrir cartão de autógrafo</a></div></div></div>
+      {% endfor %}
+    {% endif %}
+    <p><a href="/balcao/{{ a.id }}/cartao/novo">+ Abrir novo cartão de autógrafo</a></p>
+    {% elif partes|length < MAX_PARTES %}
+    <div class="aviso info"><div><b>Deseja inserir outra parte neste selo?</b> O selo admite até {{ MAX_PARTES }} reconhecimentos.
+      {% if r.especie in COM_TERMO %}A outra parte também precisará assinar o termo de comparecimento.{% endif %}
+      <div class="botoes" style="margin-top:8px"><a class="botao" href="/balcao/{{ a.id }}?outra=1#reconhecimento">Sim, inserir outra parte</a>
+        <a class="botao secundario" href="#concluir">Não, concluir este reconhecimento</a></div></div></div>
+    {% endif %}
+
+    {% if partes %}
+    <form method="post" action="/balcao/{{ a.id }}/reconhecimento/concluir" enctype="multipart/form-data" id="concluir" style="margin-top:14px">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <h3>Concluir o reconhecimento</h3>
+      <div class="campos">
+        <div class="campo inteira"><label class="obrigatorio">Documento em que a firma é reconhecida</label>
+          <input name="documento" required placeholder="{{ 'Ex.: ATPV-e do veículo' if r.especie == 'veiculo' else 'Ex.: contrato particular de locação, declaração de residência' }}" value="{{ 'Autorização para Transferência de Propriedade de Veículo (ATPV-e)' if r.especie == 'veiculo' else '' }}"></div>
+        {% if r.especie == "semelhanca" %}
+        <div class="campo metade"><label class="obrigatorio">Nome do solicitante</label><input name="solicitante_nome" value="{{ cliente.nome }}" required></div>
+        <div class="campo metade"><label class="obrigatorio">CPF do solicitante</label><input name="solicitante_cpf" value="{{ cliente.documento if cliente.tipo == 'PF' else '' }}" data-mascara="cpf" inputmode="numeric" required></div>
+        {% endif %}
+        {% if r.especie == "veiculo" %}
+        <div class="campo terco"><label class="obrigatorio">Placa</label><input name="placa" required></div>
+        <div class="campo terco"><label class="obrigatorio">RENAVAM</label><input name="renavam" inputmode="numeric" required></div>
+        <div class="campo terco"><label class="obrigatorio">Nº do CRLV / ATPV-e</label><input name="crlv" required><small>Tag &lt;crlv&gt; obrigatória no SIEX (2200577)</small></div>
+        <div class="campo terco"><label>Valor da venda (R$)</label><input name="valor_venda" inputmode="decimal"></div>
+        {% endif %}
+        <div class="campo inteira"><label class="{{ 'obrigatorio' if r.especie in COM_TERMO }}">Digitalização do documento reconhecido</label>
+          <input type="file" name="digitalizacao" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,image/*" capture="environment" multiple {{ "required" if r.especie in COM_TERMO }}>
+          <small>{% if r.especie in COM_TERMO %}Obrigatória na autenticidade e no ATPV-e. {% endif %}PDF ou imagem, até 15 MB; fica vinculada ao atendimento com registro SHA-256.</small></div>
+      </div>
+      <div class="botoes"><button class="sucesso">Concluir e incluir na lista de serviços</button></div>
+    </form>
+    {% endif %}
+    <form method="post" action="/balcao/{{ a.id }}/reconhecimento/descartar" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario pequeno" data-confirmar="Descartar este reconhecimento? Os termos lavrados ficam sem efeito.">Descartar este reconhecimento</button></form>
+  {% endif %}
+</div>
+
+<form method="post" action="/balcao/{{ a.id }}/autenticar" class="cartao">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>Autenticação de cópias</h2>
+  <p class="suave">Informe a quantidade: o sistema emite todas as autenticações, sem o nome do requerente. Cada documento recebe o seu selo; um documento com várias faces usa um único selo com a quantidade de faces (Prov. CGJ 187/2019, art. 4º, §2º).</p>
+  <div class="campos">
+    <div class="campo terco"><label class="obrigatorio">Quantidade de documentos</label><input name="quantidade" value="{{ pedido.get('autenticacao', 1) - realizados['autenticacao'] if pedido.get('autenticacao', 0) > realizados['autenticacao'] else 1 }}" inputmode="numeric" required></div>
+    <div class="campo terco"><label>Faces por documento</label><input name="faces" value="1" inputmode="numeric"></div>
+    <div class="campo terco"><label>Espécie</label><select name="especie_aut">{% for e in ESPECIES_AUT %}<option>{{ e }}</option>{% endfor %}</select></div>
+  </div>
+  <label style="display:block;margin-bottom:8px"><input type="checkbox" required> Conferi cada cópia com o documento original apresentado (é vedado autenticar cópia de cópia; CN TJRN, arts. 584 a 586)</label>
+  <div class="botoes"><button>Emitir autenticações</button></div>
+</form>
+{% endif %}
+
+{# ------------------------------------------------------------ lista de serviços #}
+<div class="cartao">
+  <h2>Serviços do atendimento</h2>
+  <div class="tabela-rolagem"><table><thead><tr><th>Serviço</th><th>Detalhes</th><th>Selos</th><th class="num">Valor</th><th></th></tr></thead><tbody>
+  {% for i in itens if i.situacao != "cancelado" %}{% set d = dados(i) %}{% set t = catalogo.tipo(i.tipo) %}<tr>
+    <td>{{ t.nome if t else i.tipo }}<br><span class="etiqueta e-{{ i.situacao }}">{{ SITUACOES_ATO[i.situacao] }}</span></td>
+    <td>{% if d.nomes %}{{ d.nomes }}{% endif %}{% if d.documento %}<br><small class="suave">{{ d.documento }}</small>{% endif %}
+      {% if i.tipo == "BAL-AUT" %}{{ d.quantidade }} documento(s){% if d.faces|int > 1 %} de {{ d.faces }} faces{% endif %} · {{ d.especie_aut }}{% endif %}
+      {% if d.solicitante_nome %}<br><small class="suave">Solicitante: {{ d.solicitante_nome }} ({{ mascarar(d.solicitante_cpf) }})</small>{% endif %}
+      {% if d.placa %}<br><small class="suave">Placa {{ d.placa }} · RENAVAM {{ d.renavam }}</small>{% endif %}</td>
+    <td>{% for s in selos_por_ato.get(i.id, []) %}<a class="mono" href="/selos/{{ s.codigo }}">{{ s.codigo }}</a><br>{% else %}<small class="suave">sem selo</small>{% endfor %}</td>
+    <td class="num">{{ reais(i.valor_total) }}</td>
+    <td>{% if i.situacao == "selado" %}<a class="botao secundario pequeno" href="/balcao/{{ a.id }}/etiquetas?ato={{ i.id }}" target="_blank" rel="noopener">Etiqueta</a>{% endif %}
+      {% if a.situacao == "aberto" and pode("ato.cancelar") %}<details><summary class="suave" style="font-size:.8rem">Retirar</summary>
+        <form method="post" action="/balcao/{{ a.id }}/item/{{ i.id }}/remover"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <input name="motivo" placeholder="Motivo (o selo será cancelado)" minlength="10" required style="min-width:180px">
+          <button class="secundario pequeno" data-confirmar="Retirar o serviço e cancelar o selo no SIEX?">Retirar e cancelar selo</button></form></details>{% endif %}</td>
+  </tr>{% else %}<tr><td colspan="5" class="suave">Nenhum serviço realizado ainda.</td></tr>{% endfor %}
+  <tr class="total"><td colspan="3"><b>Total</b>{% if a.previa_total %} <small class="suave">(prévia confirmada: {{ reais(a.previa_total) }})</small>{% endif %}</td><td class="num"><b>{{ reais(total) }}</b></td><td></td></tr>
+  </tbody></table></div>
+  {% if digitalizacoes %}<h3>Digitalizações vinculadas</h3><ul>{% for dg in digitalizacoes %}<li><a href="/balcao/digitalizacoes/{{ dg.id }}">{{ dg.nome }}</a> <small class="fraco">{{ dg.finalidade|replace("_", " ") }} · {{ (dg.tamanho/1024)|round(0)|int }} KB · SHA-256 {{ dg.sha256[:12] }}…</small></li>{% endfor %}</ul>{% endif %}
+  {% if termos %}<h3>Termos de comparecimento</h3><ul>{% for t in termos.values() if t.situacao != "sem_efeito" %}<li><a href="/balcao/termos/{{ t.id }}" target="_blank" rel="noopener">Termo nº {{ t.numero }}</a> <small class="fraco">livro {{ t.livro }}, folha {{ t.folha }} · {{ t.situacao|replace("_", " ") }}</small></li>{% endfor %}</ul>{% endif %}
+  {% if a.situacao == "aberto" %}
+  <form method="post" action="/balcao/{{ a.id }}/encerrar" class="botoes"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="sucesso" data-confirmar="Encerrar o atendimento e enviar a cobrança de {{ reais(total) }} ao caixa?">Encerrar atendimento e enviar ao caixa</button></form>
+  <small class="suave">Cada serviço recebe o selo na hora. O atendimento fica aberto até você encerrar: faça quantos reconhecimentos e autenticações forem necessários; no encerramento a cobrança vai ao caixa.</small>
+  {% endif %}
+</div>
+
+{% if a.situacao == "encerrado" %}
+<div class="cartao destaque">
+  <h2>Pagamento</h2>
+  <p>Em aberto: <b style="font-size:1.2rem">{{ reais(saldo.aberto) }}</b> · Protocolo <b>{{ a.protocolo_numero }}</b></p>
+  {% if sessao and saldo.aberto %}
+  <form method="post" action="/balcao/{{ a.id }}/receber" data-troco><input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="campos">
+      <div class="campo terco"><label>Valor (R$)</label><input name="valor" value="{{ '%.2f'|format(saldo.aberto/100)|replace('.', ',') }}" inputmode="decimal" required></div>
+      <div class="campo terco"><label>Meio</label><select name="meio">{% for k, n in MEIOS.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+      <div class="campo terco"><label>Comprovante / NSU / ID PIX</label><input name="comprovante"></div>
+      <div class="campo terco" data-troco-campo hidden><label>Dinheiro recebido do cliente (R$)</label><input name="recebido" inputmode="decimal" placeholder="0,00" data-troco-recebido></div>
+        <div class="campo terco" data-troco-campo hidden><label>Troco a devolver</label><output class="troco" data-troco-saida>R$ 0,00</output></div>
+    </div><div class="botoes"><button class="sucesso">Receber aqui</button></div></form>
+  {% elif pode("caixa.operar") %}<p><a class="botao" href="/caixa?protocolo={{ a.protocolo_numero }}">Abrir o caixa e receber</a></p>
+  {% else %}<div class="aviso info">Encaminhe o cliente ao caixa com o protocolo <b>{{ a.protocolo_numero }}</b>. Depois do pagamento, volte aqui para emitir os selos.</div>{% endif %}
+</div>
+{% endif %}
+{% if a.situacao == "pago" %}
+<div class="cartao destaque"><h2>Pagamento confirmado</h2>
+  {% if pode("ato.selar") %}<form method="post" action="/balcao/{{ a.id }}/selar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sucesso">Emitir selos e imprimir etiquetas</button></form>
+  {% else %}<p>Peça a um escrevente autorizado para emitir os selos.</p>{% endif %}</div>
+{% endif %}
+{% if a.situacao == "concluido" %}
+<div class="aviso ok"><span>Atendimento concluído e pago. <a href="/balcao/{{ a.id }}/etiquetas">Imprimir todas as etiquetas</a></span></div>
+{% elif a.situacao == "encerrado" %}
+<p><a class="botao secundario" href="/balcao/{{ a.id }}/etiquetas">Imprimir todas as etiquetas</a></p>
+{% endif %}
+{% endblock %}

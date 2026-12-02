@@ -1,0 +1,30 @@
+{% extends "publico.html" %}
+{% block titulo %}Validar selo{% endblock %}
+{% block corpo %}
+<div class="conteudo" style="max-width:640px;margin:40px auto">
+<div class="cartao">
+  <h1>Validar selo digital</h1>
+  <p class="suave">Consulta de selos utilizados por {{ serventia.nome }}. A consulta oficial é a do portal do TJRN:
+    <a href="https://selodigital.tjrn.jus.br" target="_blank" rel="noopener">selodigital.tjrn.jus.br</a> (CN TJRN, art. 121-I).</p>
+  <form method="get" action="/validar">
+    <div class="campos">
+      <div class="campo inteira"><label>Número do selo (23 caracteres)</label><input name="selo" value="{{ q }}" required placeholder="RN2026000954480000101KIL"></div>
+    </div>
+    <button>Consultar</button>
+  </form>
+  {% if res %}
+    {% if res.ok %}
+      <div class="aviso {{ 'ok' if res.valido and not res.simulado else 'erro' }}" style="margin-top:16px"><div>
+        <b>{% if res.simulado %}Selo de TREINAMENTO (simulado), sem validade{% if res.selo.situacao == 'cancelado' %} · cancelado{% endif %}{% elif res.valido %}Selo utilizado nesta serventia{% else %}Selo cancelado ou ato não concluído{% endif %}</b><br>
+        Selo {{ res.selo.tipo }} · Ato: {{ res.ato }}<br>Data: {{ data_br(res.selo.utilizado_em) }}{% if res.status %}<br>Situação no SIEX: {{ res.status }}{% endif %}
+        {% if res.selo.livro %}<br>Livro {{ res.selo.livro }}, folha {{ res.selo.folha }}{% endif %}
+        {% if not res.simulado %}<br><a href="{{ res.url_tjrn }}" target="_blank" rel="noopener">Conferir no portal do TJRN</a>{% endif %}
+        <br><small>Por proteção de dados, esta consulta não mostra nomes nem documentos das partes.</small>
+      </div></div>
+    {% else %}
+      <div class="aviso erro" style="margin-top:16px">Selo não encontrado nesta serventia. Confira no portal do TJRN.</div>
+    {% endif %}
+  {% endif %}
+</div>
+</div>
+{% endblock %}

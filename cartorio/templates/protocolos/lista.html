@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Protocolos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Protocolos</h1><p>Cada protocolo reúne os atos, cobranças, pagamentos e selos de um atendimento.</p></div>
+{% if pode("protocolo.criar") %}<a class="botao" href="/protocolos/novo">+ Novo atendimento</a>{% endif %}</div>
+<form class="cartao" method="get" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+  <div><label>Situação</label><select name="situacao">{% for k, n in [("aberto","Abertos"),("concluido","Concluídos"),("","Todos")] %}<option value="{{ k }}" {{ "selected" if sit == k }}>{{ n }}</option>{% endfor %}</select></div>
+  <div><label>Atribuição</label><select name="atribuicao"><option value="">Todas</option>{% for k, i in ATRIBUICOES.items() %}<option value="{{ k }}" {{ "selected" if atr == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
+  <button class="secundario">Filtrar</button>
+</form>
+<div class="cartao tabela-rolagem"><table><thead><tr><th>Número</th><th>Atribuição</th><th>Apresentante</th><th>Descrição</th><th>Atos</th><th>Aberto em</th><th>Situação</th></tr></thead><tbody>
+{% for p in lista %}<tr><td><a href="/protocolos/{{ p.id }}"><b>{{ p.numero }}</b></a></td><td>{{ ATRIBUICOES[p.atribuicao][0] }}</td><td>{{ p.apresentante or "—" }}</td><td>{{ p.descricao }}</td><td>{{ p.n_atos }}</td><td>{{ data_br(p.criado_em) }}</td><td><span class="etiqueta e-{{ p.situacao }}">{{ p.situacao }}</span></td></tr>
+{% else %}<tr><td colspan="7" class="suave">Nenhum protocolo encontrado.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

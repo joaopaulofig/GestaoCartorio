@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Recibo {{ p.numero }}{% endblock %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:16px"><button data-imprimir>Imprimir</button><a class="botao secundario" href="/protocolos/{{ p.id }}">Voltar</a></div>
+<article class="documento">
+  {% if serventia.modo_demonstracao %}<div class="marca-dagua">DEMONSTRAÇÃO – SEM VALOR</div>{% endif %}
+  <div class="cab"><b>{{ serventia.nome }}</b><span>{{ serventia.endereco }}{% if serventia.cns %} · CNS {{ serventia.cns }}{% endif %}</span></div>
+  <h2 style="text-align:center">RECIBO DE EMOLUMENTOS – PROTOCOLO {{ p.numero }}</h2>
+  <p>Apresentante: <b>{{ p.apresentante or "—" }}</b> ({{ mascarar(p.apresentante_doc) }}) · Aberto em {{ data_br(p.criado_em) }}</p>
+  {% for c, m in memorias %}<h3 style="font-size:.95rem;margin:14px 0 4px">{{ c.descricao }}</h3>{% set memoria = m %}{% include "atos/_memoria.html" %}{% endfor %}
+  {% for a in atos if a.gratuito %}<p>{{ catalogo.tipo(a.tipo).nome }} – <b>Ato Gratuito</b> ({{ a.fundamento_gratuidade }})</p>{% endfor %}
+  <p style="margin-top:12px">Total devido: <b>{{ reais(saldo.devido) }}</b> · Pago: <b>{{ reais(saldo.pago) }}</b> · Em aberto: <b>{{ reais(saldo.aberto) }}</b></p>
+  <table><thead><tr><th>Pagamento</th><th>Meio</th><th>Comprovante</th><th class="num">Valor</th></tr></thead><tbody>
+  {% for pg in pagamentos %}<tr><td>{{ data_br(pg.quando) }}{% if pg.estorno_de %} (estorno){% endif %}</td><td>{{ pg.meio }}</td><td>{{ pg.comprovante }}</td><td class="num">{{ reais(pg.valor) }}</td></tr>{% endfor %}
+  </tbody></table>
+  <h3 style="margin-top:16px">Selos utilizados neste protocolo</h3>
+  <div class="selos-doc">{% for s in selos %}{% include "docs/_selo.html" %}{% else %}<p>Nenhum selo utilizado ainda.</p>{% endfor %}</div>
+  <p class="suave" style="font-size:.8rem">Valores da Tabela de Custas do TJRN vigente (Lei Estadual nº 11.038/2021, Anexo II). O ISS é o do município da serventia, sobre os emolumentos. Este recibo não substitui o documento do ato (CN TJRN, art. 108).</p>
+</article>
+{% endblock %}

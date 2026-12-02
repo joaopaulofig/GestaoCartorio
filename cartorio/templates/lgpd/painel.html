@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}LGPD{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Proteção de dados (LGPD)</h1><p>Encarregado: {{ serventia.encarregado_nome or "não informado" }}{% if serventia.encarregado_email %} · {{ serventia.encarregado_email }}{% endif %} · <a href="/privacidade">aviso de privacidade público</a></p></div></div>
+<div class="grade g2">
+<form method="post" action="/lgpd/solicitacoes" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Registrar solicitação do titular</h3>
+  <div class="campos"><div class="campo metade"><label>Titular</label><input name="nome_titular" required></div><div class="campo metade"><label>CPF</label><input name="documento" data-mascara="cpf"></div>
+  <div class="campo inteira"><label>Tipo</label><select name="tipo">{% for k, n in TIPOS.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+  <div class="campo inteira"><label>Descrição</label><textarea name="descricao"></textarea></div></div>
+  <small class="suave">Prazo de resposta: 15 dias (LGPD art. 19, II). Confirme a identidade do titular antes de responder.</small>
+  <div class="botoes"><button>Registrar</button></div></form>
+<form method="post" action="/lgpd/incidentes" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Registrar incidente de segurança</h3>
+  <div class="campo"><label>O que aconteceu</label><textarea name="descricao" required></textarea></div>
+  <div class="campos"><div class="campo metade"><label>Gravidade</label><select name="gravidade"><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta (risco relevante)</option><option value="critica">Crítica</option></select></div>
+  <div class="campo metade"><label>Dados afetados</label><input name="dados_afetados"></div></div>
+  <div class="campo"><label>Medidas de contenção</label><input name="medidas"></div>
+  <small class="suave">Incidente com risco relevante: comunicar ANPD (LGPD art. 48) e Corregedoria (Prov. CNJ 213/2026, arts. 7º e 11).</small>
+  <div class="botoes"><button class="perigo">Registrar incidente</button></div></form>
+</div>
+<div class="cartao"><h3>Solicitações de titulares</h3><div class="tabela-rolagem"><table><thead><tr><th>Recebida</th><th>Titular</th><th>Tipo</th><th>Prazo</th><th>Situação</th><th>Resposta</th></tr></thead><tbody>
+{% for s in solicitacoes %}<tr><td>{{ data_br(s.recebida_em) }}</td><td>{{ s.nome_titular }}<br><small>{{ mascarar(s.documento) }}</small></td><td><small>{{ TIPOS[s.tipo] }}</small><br><small class="suave">{{ s.descricao }}</small></td>
+<td>{{ data_br(s.prazo) }}{% if s.situacao == "aberta" and s.prazo < hoje %} <span class="etiqueta vermelho">vencido</span>{% endif %}</td><td><span class="etiqueta e-{{ s.situacao }}">{{ s.situacao }}</span></td>
+<td>{% if s.situacao == "aberta" %}<form method="post" action="/lgpd/solicitacoes/{{ s.id }}/responder"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="resposta" placeholder="Resposta dada" required><button class="pequeno">Concluir</button></form>{% else %}<small>{{ s.resposta }}</small>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="suave">Nenhuma solicitação.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="cartao"><h3>Incidentes</h3><table><thead><tr><th>Detectado</th><th>Descrição</th><th>Gravidade</th><th>Comunicações</th><th>Situação</th></tr></thead><tbody>
+{% for i in incidentes %}<tr><td>{{ data_br(i.detectado_em) }}</td><td>{{ i.descricao }}<br><small class="suave">{{ i.medidas }}</small></td><td>{{ i.gravidade }}</td>
+<td><small>ANPD: {{ data_br(i.comunicado_anpd) or "—" }}<br>Corregedoria: {{ data_br(i.comunicado_corregedoria) or "—" }}</small></td>
+<td><form method="post" action="/lgpd/incidentes/{{ i.id }}/atualizar"><input type="hidden" name="csrf" value="{{ csrf }}"><select name="situacao" style="width:auto">{% for s in ["aberto","contido","encerrado"] %}<option {{ "selected" if i.situacao == s }}>{{ s }}</option>{% endfor %}</select>
+<label style="font-weight:400"><input type="checkbox" name="anpd" value="1"> comuniquei a ANPD</label><label style="font-weight:400"><input type="checkbox" name="corregedoria" value="1"> comuniquei a Corregedoria</label><button class="pequeno secundario">Atualizar</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="suave">Nenhum incidente registrado.</td></tr>{% endfor %}</tbody></table></div>
+<div class="cartao"><h3>Registro das operações de tratamento (art. 37)</h3><div class="tabela-rolagem"><table><thead><tr><th>Operação</th><th>Dados</th><th>Base legal</th><th>Retenção</th><th>Compartilhamento</th></tr></thead><tbody>
+{% for o in OPERACOES %}<tr>{% for c in o %}<td><small>{{ c }}</small></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<p class="suave">Salvaguardas técnicas deste sistema: contas individuais, MFA, bloqueio por tentativas, sessão com expiração, perfis de acesso por função e atribuição, mascaramento de CPF/CNPJ e contatos, registro de cada acesso a dados completos, trilha de auditoria encadeada por hash e protegida contra alteração, anexos com SHA-256, backups com teste de restauração, consulta pública de selo sem dados pessoais.</p></div>
+{% endblock %}

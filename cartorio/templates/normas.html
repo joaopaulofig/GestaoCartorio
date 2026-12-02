@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Normas aplicadas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Normas aplicadas</h1><p>Fundamentos usados no catálogo de atos (versão 2026.11). O sistema assiste a prática dos atos e não substitui a qualificação do delegatário.</p></div></div>
+<div class="cartao">
+<h3>Normas transversais</h3>
+<ul>
+<li><b>Lei 8.935/1994</b> – serviços notariais e de registro (prepostos, responsabilidade, conservação do acervo, art. 46).</li>
+<li><b>Lei 6.015/1973</b> – registros públicos (RCPN, RCPJ, RTD, RI), com as alterações da Lei 14.382/2022 (SERP, prazos em dias úteis).</li>
+<li><b>Lei 9.492/1997</b> – protesto de títulos (prazo de 3 dias úteis, intimação, edital, cancelamento, CENPROT – art. 41-A).</li>
+<li><b>Código de Normas Extrajudicial da CGJ/TJRN</b> (Provimento 156/2016 e alterações) – inclusive selo digital (arts. 110 a 121-M), prenotação, Livro 1 e art. 291.</li>
+<li><b>SIEX/TJRN</b> – Sistema de Selo Digital (versão 2.0 desde 06/03/2023; manual de integração v2.6).</li>
+<li><b>Lei Estadual RN 11.038/2021</b> – custas e emolumentos (FDJ, FCRCPN, integração com o E-Guia).</li>
+<li><b>Provimento CNJ 149/2023</b> – Código Nacional de Normas do Foro Extrajudicial (LGPD, PLD/FTP, centrais, inventário/divórcio, registro civil).</li>
+<li><b>Provimento CNJ 213/2026</b> – padrões mínimos de TIC e segurança (revoga o Prov. 74/2018): contas individuais, MFA, logs protegidos, backup testado, criptografia, incidentes.</li>
+<li><b>Provimento CNJ 225/2026</b> – CENPROT, ordens judiciais sobre protestos e tratamento de dados.</li>
+<li><b>Provimento CNJ 227/2026</b> – transparência e solvência trabalhista dos delegatários (declaração anual até 31/03).</li>
+<li><b>Provimento CNJ 228/2026</b> – extratos eletrônicos no Registro de Imóveis. <b>Provimento CNJ 195/2025</b> – matrícula estruturada.</li>
+<li><b>LGPD – Lei 13.709/2018</b> – bases legais, direitos do titular, segurança e incidentes.</li>
+<li><b>Lei 9.613/1998</b> – PLD/FTP e comunicações ao COAF.</li>
+</ul>
+</div>
+{% for chave, info in ATRIBUICOES.items() %}
+<div class="cartao"><h2>{{ info[0] }}</h2>
+{% for t in catalogo.por_atribuicao(chave, False) %}
+<details><summary>{{ t.nome }}</summary>
+<p><b>Fundamento:</b> {{ t.fundamento }}</p>
+{% if t.gratuito_por_lei %}<p><b>Gratuidade:</b> {{ t.gratuito_por_lei }}</p>{% endif %}
+<ul>{% for e in t.etapas %}{% for r in e.requisitos %}<li>{{ r.texto }} <small class="suave">— {{ r.fundamento }}{% if not r.obrigatorio %} (avaliar){% endif %}</small></li>{% endfor %}{% endfor %}</ul>
+{% if t.centrais %}<p><b>Centrais:</b> {% for c in t.centrais %}{{ c.sigla }} ({{ c.operacao }}; {{ c.prazo }}){{ "; " if not loop.last }}{% endfor %}</p>{% endif %}
+</details>
+{% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "publico.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block corpo %}
+<div class="tela-login">
+  <section class="arte">
+    <div>
+      <div class="marca" style="border:0"><div class="selo">RN</div><div><b>Sistema Cartorário</b><span>{{ serventia.nome }}</span></div></div>
+    </div>
+    <div>
+      <h1>Cada ato conferido, cobrado e selado no passo certo.</h1>
+      <ul>
+        <li>Passo a passo com os requisitos de cada ato e o fundamento legal</li>
+        <li>Selo emitido só depois da conferência e do pagamento</li>
+        <li>Caixa ligado ao protocolo e rastreio de cada selo</li>
+        <li>Acesso individual, MFA e trilha de auditoria (Prov. CNJ 213/2026 e LGPD)</li>
+      </ul>
+    </div>
+    <small><a href="/privacidade" style="color:#cfe2f1">Aviso de privacidade</a> · <a href="/validar" style="color:#cfe2f1">Validar um selo</a></small>
+  </section>
+  <section class="form">
+    <div class="cartao">
+      <h2>Entrar</h2>
+      <p class="suave">Use o seu login individual. Não compartilhe senhas.</p>
+      {% if ok %}<div class="aviso ok">{{ ok }}</div>{% endif %}
+      {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+      <form method="post" action="/login" autocomplete="on">
+        <input type="hidden" name="proximo" value="{{ proximo }}">
+        <div class="campo"><label for="login">Login</label><input id="login" name="login" required autofocus autocomplete="username"></div>
+        <div class="campo"><label for="senha">Senha</label><input id="senha" name="senha" type="password" required autocomplete="current-password"></div>
+        <button style="width:100%;justify-content:center">Entrar</button>
+      </form>
+      {% if serventia.modo_demonstracao %}
+      <div class="aviso info" style="margin-top:16px"><span><b>Demonstração:</b> logins <code>admin</code>, <code>oficial</code>, <code>escrevente</code>, <code>atendente</code>, <code>caixa</code>, <code>auditor</code>, <code>dpo</code> – senha <code>Demo@Cartorio2026</code></span></div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

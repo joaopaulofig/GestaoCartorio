@@ -1,0 +1,4 @@
+<div class="botoes" style="margin-bottom:16px">
+{% for url, nome, perm in [("/admin/serventia","Serventia","admin.config"),("/admin/usuarios","Usuários","admin.usuarios"),("/admin/emolumentos","Emolumentos","admin.tabela"),("/admin/backup","Backup","admin.backup")] if pode(perm) %}
+<a class="botao {{ '' if request.url.path == url else 'secundario' }}" href="{{ url }}">{{ nome }}</a>{% endfor %}
+</div>

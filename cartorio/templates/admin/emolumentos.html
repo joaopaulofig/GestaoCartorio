@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Tabela de custas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Administração</h1><p>Tabela de custas do TJRN. Cada ato usa os códigos da lei, os mesmos enviados ao SIEX. Alterações não mudam cobranças já geradas.</p></div></div>
+{% include "admin/_abas.html" %}
+<div class="aviso info"><span>Instalada a <b>Tabela de Custas TJRN 2026</b> (Lei Estadual nº 11.038/2021, Anexo II, índice 1,0521, vigência desde 19/03/2026), com emolumentos, FDJ, FRMP, FCRCPN e FUNAF.
+O <b>ISS não faz parte da tabela</b>: é calculado sobre os emolumentos com a alíquota do município informada em <a href="/admin/serventia">Serventia</a> (hoje: {{ (serventia.iss_percentual|string).replace(".", ",") }}%{% if not serventia.iss_configurado %}, <b>não informada</b>{% endif %}).
+Quando sair tabela nova, importe o PDF pela linha de comando: <code>python -m cartorio importar-tabela arquivo.pdf</code>.</span></div>
+<form method="get" class="cartao"><div class="campos">
+  <div class="campo terco"><label>Versão</label><select name="versao">{% for vs in versoes %}<option value="{{ vs.versao }}" {{ "selected" if vs.versao == versao }}>{{ vs.versao }} ({{ vs.n }} itens{% if vs.fim %}, até {{ data_br(vs.fim) }}{% endif %})</option>{% endfor %}</select></div>
+  <div class="campo terco"><label>Atribuição</label><select name="atribuicao"><option value="">Todas</option>{% for k, i in ATRIBUICOES.items() %}<option value="{{ k }}" {{ "selected" if atr == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
+  <div class="campo terco"><label>Código ou texto</label><input name="q" value="{{ q }}" placeholder="ex.: 2200569 ou certidão"></div>
+</div><button class="secundario">Filtrar</button> <span class="suave">{{ total }} item(ns){% if total > linhas|length %}, mostrando os {{ linhas|length }} primeiros{% endif %}.</span></form>
+<div class="cartao tabela-rolagem"><table class="memoria"><thead><tr><th>Código</th><th>Serviço</th><th>Emol.</th><th>FDJ</th><th>FRMP</th><th>FCRCPN</th><th>FUNAF</th><th>Fonte</th><th></th></tr></thead><tbody>
+{% for l in linhas %}{% set fid = "f" ~ l.id %}<tr>
+<td><form method="post" action="/admin/emolumentos/{{ l.id }}" id="{{ fid }}"><input type="hidden" name="csrf" value="{{ csrf }}"></form><code>{{ l.servico or l.codigo.split("#")[0] }}</code>{% if l.variante %}<br><small>{{ l.variante }}</small>{% endif %}</td>
+<td><small>{{ l.descricao }}</small>{% if l.item %}<br><small class="suave">Faixa: {{ l.item }}</small>{% endif %}</td>
+{% for k in ["emolumento","fdj","frmp","fcrcpn","funaf"] %}<td><input form="{{ fid }}" name="{{ k }}" value="{{ '%.2f'|format(l[k]/100)|replace('.', ',') }}" style="width:86px"></td>{% endfor %}
+<td><input form="{{ fid }}" name="fonte" value="{{ l.fonte }}" style="min-width:160px"><label style="font-weight:400"><input form="{{ fid }}" type="checkbox" name="homologada" value="1" {{ "checked" if l.homologada }}> oficial</label></td>
+<td><button form="{{ fid }}" class="pequeno secundario">Corrigir</button></td></tr>
+{% else %}<tr><td colspan="9" class="suave">Nenhum item.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Cliente do atendimento{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/balcao">Firmas e autenticações</a> › Cliente</div>
+<div class="cabecalho"><div><h1>{{ "Completar cadastro do cliente" if p.id else "Novo cliente" }}</h1><p>Dados obrigatórios para emitir a nota fiscal de serviço (tomador): nome, CPF/CNPJ e endereço completo.</p></div></div>
+{% if faltando %}<div class="aviso atencao"><span>Faltam: {{ faltando|join(", ") }}.</span></div>{% endif %}
+<form method="post" action="/balcao/cliente" class="cartao destaque">
+  <input type="hidden" name="csrf" value="{{ csrf }}">{% if p.id %}<input type="hidden" name="pessoa_id" value="{{ p.id }}">{% endif %}
+  <div class="campos">
+    <div class="campo terco"><label class="obrigatorio">Tipo</label><select name="tipo">{% for k, n in [("PF", "Pessoa física"), ("PJ", "Pessoa jurídica")] %}<option value="{{ k }}" {{ "selected" if p.tipo == k }}>{{ n }}</option>{% endfor %}</select></div>
+    <div class="campo terco"><label class="obrigatorio">CPF ou CNPJ</label><input name="documento" value="{{ p.documento or '' }}" data-mascara="doc" inputmode="numeric" required autocomplete="off"></div>
+    <div class="campo inteira"><label class="obrigatorio">Nome completo / razão social</label><input name="nome" value="{{ p.nome or '' }}" required minlength="3"></div>
+    <div class="campo terco"><label class="obrigatorio">CEP</label><input name="cep" value="{{ p.cep or '' }}" inputmode="numeric" required placeholder="59000-000"></div>
+    <div class="campo metade"><label class="obrigatorio">Logradouro</label><input name="logradouro" value="{{ p.logradouro or '' }}" required></div>
+    <div class="campo terco"><label class="obrigatorio">Número</label><input name="numero_end" value="{{ p.numero_end or '' }}" required placeholder="S/N se não houver"></div>
+    <div class="campo terco"><label>Complemento</label><input name="complemento" value="{{ p.complemento or '' }}"></div>
+    <div class="campo terco"><label class="obrigatorio">Bairro</label><input name="bairro" value="{{ p.bairro or '' }}" required></div>
+    <div class="campo terco"><label class="obrigatorio">Município</label><input name="municipio" value="{{ p.municipio or '' }}" required></div>
+    <div class="campo terco"><label class="obrigatorio">UF</label><select name="uf">{% for uf in UFS %}<option {{ "selected" if (p.uf or "RN") == uf }}>{{ uf }}</option>{% endfor %}</select></div>
+    <div class="campo terco"><label>E-mail (envio da nota)</label><input name="email" type="email" value="{{ p.email or '' }}"></div>
+    <div class="campo terco"><label>Telefone</label><input name="telefone" value="{{ p.telefone or '' }}"></div>
+  </div>
+  <small class="fraco">Dados usados para a nota fiscal e o registro dos atos (LGPD, art. 7º, II e art. 23). E-mail e telefone são opcionais.</small>
+  {% if p.endereco and not p.logradouro %}<p class="suave">Endereço antigo do cadastro: {{ p.endereco }}</p>{% endif %}
+  <div class="botoes"><button>Salvar e iniciar atendimento</button><a class="botao secundario" href="/balcao">Cancelar</a></div>
+</form>
+{% endblock %}

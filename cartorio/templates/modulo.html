@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titulo %}{{ info[0] }}{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>{{ info[0] }}</h1><p>{{ info[1] }}</p></div></div>
+<h2>Escolha o ato</h2>
+<p class="suave">Cada ato abre um passo a passo com os requisitos legais. O selo só é emitido depois da conferência e do pagamento.</p>
+<div class="modulos" style="margin-bottom:24px">
+{% for t in tipos %}
+  <a class="modulo" href="/protocolos/novo?atribuicao={{ atribuicao }}&tipo={{ t.codigo }}">
+    <div class="icone">{{ icone(info[2]) }}</div>
+    <div><b>{{ t.nome }}</b><small class="suave">{{ t.descricao }}</small>
+    <small class="fraco" style="margin-top:4px">{{ t.etapas|length }} etapa(s){% if t.gratuito_por_lei %} · gratuito por lei{% endif %}{% if t.centrais %} · {{ t.centrais|map(attribute="sigla")|unique|join(", ") }}{% endif %}</small></div>
+  </a>
+{% endfor %}
+</div>
+{% if matriculas is defined %}
+<div class="cartao"><h3>Matrículas</h3>
+<table><thead><tr><th>Nº</th><th>Imóvel</th><th>Proprietário(s)</th></tr></thead><tbody>
+{% for m in matriculas %}<tr><td><a href="/ri/matriculas/{{ m.numero }}">{{ m.numero }}</a></td><td>{{ m.descricao_imovel[:110] }}…</td><td>{{ m.proprietarios[:60] }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+<div class="cartao"><h3>Atos recentes</h3>
+<table><thead><tr><th>Ato</th><th>Protocolo</th><th>Livro/folha</th><th>Situação</th><th class="num">Valor</th></tr></thead><tbody>
+{% for a in atos %}<tr><td><a href="/atos/{{ a.id }}">{{ a.tipo }}</a></td><td><a href="/protocolos/{{ a.protocolo_id }}">{{ a.numero }}</a></td><td>{{ a.livro }}{% if a.folha %}/{{ a.folha }}{% endif %}</td>
+<td><span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span></td><td class="num">{{ reais(a.valor_total) }}</td></tr>
+{% else %}<tr><td colspan="5" class="suave">Nenhum ato ainda.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

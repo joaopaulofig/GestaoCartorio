@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Caixa {{ r.sessao.id }}{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Caixa nº {{ r.sessao.id }}</h1><p>{{ operador.nome }} · {{ data_br(r.sessao.aberta_em) }} até {{ data_br(r.sessao.fechada_em) or "aberto" }}</p></div><button class="secundario nao-imprimir" data-imprimir>Imprimir</button></div>
+<div class="grade g4" style="margin-bottom:16px">
+  <div class="kpi"><span>Fundo inicial</span><b>{{ reais(r.sessao.saldo_inicial) }}</b></div>
+  <div class="kpi"><span>Total recebido</span><b>{{ reais(r.total) }}</b></div>
+  <div class="kpi"><span>Dinheiro esperado</span><b>{{ reais(r.esperado_dinheiro) }}</b></div>
+  <div class="kpi {{ 'alerta' if r.sessao.saldo_informado is not none and r.sessao.saldo_informado != r.esperado_dinheiro }}"><span>Dinheiro informado</span><b>{{ reais(r.sessao.saldo_informado) if r.sessao.saldo_informado is not none else "—" }}</b></div>
+</div>
+{% if r.sessao.observacao %}<div class="aviso info">{{ r.sessao.observacao }}</div>{% endif %}
+<div class="cartao"><table><thead><tr><th>Hora</th><th>Protocolo</th><th>Meio</th><th>Comprovante</th><th class="num">Valor</th></tr></thead><tbody>
+{% for p in r.pagamentos %}<tr><td>{{ data_br(p.quando) }}</td><td><a href="/protocolos/{{ p.protocolo_id }}">{{ p.numero }}</a></td><td>{{ MEIOS.get(p.meio, p.meio) }}{% if p.estorno_de %} (estorno){% endif %}</td><td>{{ p.comprovante }}</td><td class="num">{{ reais(p.valor) }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

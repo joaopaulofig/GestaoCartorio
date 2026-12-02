@@ -1,0 +1,573 @@
+"""Banco SQLite: esquema, conexão e numeração sequencial.
+
+Valores em dinheiro são guardados em centavos (inteiros), nunca em ponto flutuante.
+Tabelas de histórico (auditoria, eventos de ato) são append-only: gatilhos impedem UPDATE e DELETE.
+"""
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+from typing import Iterator
+
+from .config import config
+
+ESQUEMA = r"""
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS serventia (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    nome TEXT NOT NULL,
+    cns TEXT NOT NULL DEFAULT '',
+    municipio TEXT NOT NULL DEFAULT '',
+    uf TEXT NOT NULL DEFAULT 'RN',
+    endereco TEXT NOT NULL DEFAULT '',
+    oficial TEXT NOT NULL DEFAULT '',
+    substituto TEXT NOT NULL DEFAULT '',
+    atribuicoes TEXT NOT NULL DEFAULT 'notas,ri,rcpn,protesto,rtd,rcpj',
+    encarregado_nome TEXT NOT NULL DEFAULT '',
+    encarregado_email TEXT NOT NULL DEFAULT '',
+    classe_prov213 TEXT NOT NULL DEFAULT '1',
+    iss_percentual REAL NOT NULL DEFAULT 0.0,
+    url_validacao_selo TEXT NOT NULL DEFAULT '',
+    exigir_dupla_conferencia INTEGER NOT NULL DEFAULT 0,
+    mfa_obrigatorio INTEGER NOT NULL DEFAULT 1,
+    modo_demonstracao INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS usuarios (
+    id INTEGER PRIMARY KEY,
+    login TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    nome TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    perfil TEXT NOT NULL,
+    atribuicoes TEXT NOT NULL DEFAULT '',
+    senha_hash TEXT NOT NULL,
+    ativo INTEGER NOT NULL DEFAULT 1,
+    trocar_senha INTEGER NOT NULL DEFAULT 1,
+    mfa_segredo TEXT,
+    mfa_ativo INTEGER NOT NULL DEFAULT 0,
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    bloqueado_ate TEXT,
+    criado_em TEXT NOT NULL,
+    ultimo_login TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sessoes (
+    token_hash TEXT PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+    csrf TEXT NOT NULL,
+    criado_em TEXT NOT NULL,
+    expira_em TEXT NOT NULL,
+    ip TEXT,
+    agente TEXT,
+    mfa_pendente INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS auditoria (
+    id INTEGER PRIMARY KEY,
+    quando TEXT NOT NULL,
+    usuario_id INTEGER,
+    login TEXT,
+    acao TEXT NOT NULL,
+    entidade TEXT,
+    entidade_id TEXT,
+    detalhes TEXT,
+    ip TEXT,
+    resultado TEXT NOT NULL DEFAULT 'ok',
+    hash_anterior TEXT NOT NULL,
+    hash TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_auditoria_entidade ON auditoria(entidade, entidade_id);
+CREATE TRIGGER IF NOT EXISTS auditoria_sem_update BEFORE UPDATE ON auditoria
+BEGIN SELECT RAISE(ABORT, 'auditoria é somente inclusão'); END;
+CREATE TRIGGER IF NOT EXISTS auditoria_sem_delete BEFORE DELETE ON auditoria
+BEGIN SELECT RAISE(ABORT, 'auditoria é somente inclusão'); END;
+
+CREATE TABLE IF NOT EXISTS pessoas (
+    id INTEGER PRIMARY KEY,
+    tipo TEXT NOT NULL CHECK (tipo IN ('PF','PJ')),
+    nome TEXT NOT NULL,
+    documento TEXT NOT NULL DEFAULT '',
+    rg TEXT NOT NULL DEFAULT '',
+    nascimento TEXT NOT NULL DEFAULT '',
+    estado_civil TEXT NOT NULL DEFAULT '',
+    profissao TEXT NOT NULL DEFAULT '',
+    nacionalidade TEXT NOT NULL DEFAULT '',
+    endereco TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    telefone TEXT NOT NULL DEFAULT '',
+    base_legal TEXT NOT NULL DEFAULT 'Cumprimento de obrigação legal ou regulatória (LGPD art. 7º, II, e art. 23, §4º)',
+    anonimizada INTEGER NOT NULL DEFAULT 0,
+    criado_em TEXT NOT NULL,
+    criado_por INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_pessoas_documento ON pessoas(documento);
+CREATE INDEX IF NOT EXISTS idx_pessoas_nome ON pessoas(nome);
+
+CREATE TABLE IF NOT EXISTS consentimentos (
+    id INTEGER PRIMARY KEY,
+    pessoa_id INTEGER NOT NULL REFERENCES pessoas(id),
+    finalidade TEXT NOT NULL,
+    canal TEXT NOT NULL,
+    concedido_em TEXT NOT NULL,
+    revogado_em TEXT,
+    usuario_id INTEGER,
+    evidencia TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS numeracao (
+    chave TEXT PRIMARY KEY,
+    valor INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS protocolos (
+    id INTEGER PRIMARY KEY,
+    numero TEXT NOT NULL UNIQUE,
+    atribuicao TEXT NOT NULL,
+    apresentante_id INTEGER REFERENCES pessoas(id),
+    descricao TEXT NOT NULL DEFAULT '',
+    situacao TEXT NOT NULL DEFAULT 'aberto',
+    criado_em TEXT NOT NULL,
+    criado_por INTEGER,
+    concluido_em TEXT
+);
+
+CREATE TABLE IF NOT EXISTS atos (
+    id INTEGER PRIMARY KEY,
+    protocolo_id INTEGER NOT NULL REFERENCES protocolos(id),
+    atribuicao TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    versao_catalogo TEXT NOT NULL,
+    etapa INTEGER NOT NULL DEFAULT 0,
+    situacao TEXT NOT NULL DEFAULT 'rascunho',
+    dados TEXT NOT NULL DEFAULT '{}',
+    checklist TEXT NOT NULL DEFAULT '{}',
+    valor_total INTEGER NOT NULL DEFAULT 0,
+    gratuito INTEGER NOT NULL DEFAULT 0,
+    fundamento_gratuidade TEXT NOT NULL DEFAULT '',
+    livro TEXT NOT NULL DEFAULT '',
+    folha TEXT NOT NULL DEFAULT '',
+    numero_ato TEXT NOT NULL DEFAULT '',
+    criado_em TEXT NOT NULL,
+    criado_por INTEGER,
+    conferido_por INTEGER,
+    conferido_em TEXT,
+    concluido_em TEXT,
+    cancelado_motivo TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_atos_protocolo ON atos(protocolo_id);
+
+CREATE TABLE IF NOT EXISTS ato_eventos (
+    id INTEGER PRIMARY KEY,
+    ato_id INTEGER NOT NULL REFERENCES atos(id),
+    quando TEXT NOT NULL,
+    usuario_id INTEGER,
+    evento TEXT NOT NULL,
+    detalhes TEXT NOT NULL DEFAULT ''
+);
+CREATE TRIGGER IF NOT EXISTS ato_eventos_sem_update BEFORE UPDATE ON ato_eventos
+BEGIN SELECT RAISE(ABORT, 'histórico do ato é somente inclusão'); END;
+CREATE TRIGGER IF NOT EXISTS ato_eventos_sem_delete BEFORE DELETE ON ato_eventos
+BEGIN SELECT RAISE(ABORT, 'histórico do ato é somente inclusão'); END;
+
+CREATE TABLE IF NOT EXISTS anexos (
+    id INTEGER PRIMARY KEY,
+    ato_id INTEGER NOT NULL REFERENCES atos(id),
+    item TEXT NOT NULL DEFAULT '',
+    nome TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    tamanho INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    caminho TEXT NOT NULL,
+    enviado_por INTEGER,
+    enviado_em TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tabela_emolumentos (
+    id INTEGER PRIMARY KEY,
+    versao TEXT NOT NULL,
+    codigo TEXT NOT NULL,
+    atribuicao TEXT NOT NULL,
+    descricao TEXT NOT NULL,
+    emolumento INTEGER NOT NULL,
+    fdj INTEGER NOT NULL DEFAULT 0,
+    frmp INTEGER NOT NULL DEFAULT 0,
+    fcrcpn INTEGER NOT NULL DEFAULT 0,
+    selo INTEGER NOT NULL DEFAULT 0,
+    tipo_selo TEXT NOT NULL DEFAULT '',
+    base_min INTEGER,
+    base_max INTEGER,
+    vigencia_inicio TEXT NOT NULL,
+    vigencia_fim TEXT,
+    fonte TEXT NOT NULL DEFAULT '',
+    homologada INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (versao, codigo)
+);
+
+CREATE TABLE IF NOT EXISTS cobrancas (
+    id INTEGER PRIMARY KEY,
+    protocolo_id INTEGER NOT NULL REFERENCES protocolos(id),
+    ato_id INTEGER REFERENCES atos(id),
+    descricao TEXT NOT NULL,
+    valor INTEGER NOT NULL,
+    situacao TEXT NOT NULL DEFAULT 'pendente',
+    memoria TEXT NOT NULL DEFAULT '{}',
+    criado_em TEXT NOT NULL,
+    criado_por INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_cobranca_ato_ativa ON cobrancas(ato_id) WHERE situacao IN ('pendente','paga');
+
+CREATE TABLE IF NOT EXISTS sessoes_caixa (
+    id INTEGER PRIMARY KEY,
+    operador_id INTEGER NOT NULL REFERENCES usuarios(id),
+    aberta_em TEXT NOT NULL,
+    fechada_em TEXT,
+    saldo_inicial INTEGER NOT NULL DEFAULT 0,
+    saldo_informado INTEGER,
+    situacao TEXT NOT NULL DEFAULT 'aberta',
+    observacao TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS pagamentos (
+    id INTEGER PRIMARY KEY,
+    sessao_id INTEGER NOT NULL REFERENCES sessoes_caixa(id),
+    protocolo_id INTEGER NOT NULL REFERENCES protocolos(id),
+    valor INTEGER NOT NULL,
+    meio TEXT NOT NULL,
+    comprovante TEXT NOT NULL DEFAULT '',
+    quando TEXT NOT NULL,
+    usuario_id INTEGER,
+    estorno_de INTEGER REFERENCES pagamentos(id),
+    motivo TEXT NOT NULL DEFAULT ''
+);
+CREATE TRIGGER IF NOT EXISTS pagamentos_sem_delete BEFORE DELETE ON pagamentos
+BEGIN SELECT RAISE(ABORT, 'pagamento não se apaga: lance um estorno'); END;
+
+CREATE TABLE IF NOT EXISTS alocacoes (
+    id INTEGER PRIMARY KEY,
+    pagamento_id INTEGER NOT NULL REFERENCES pagamentos(id),
+    cobranca_id INTEGER NOT NULL REFERENCES cobrancas(id),
+    valor INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS selos_lotes (
+    id INTEGER PRIMARY KEY,
+    tipo TEXT NOT NULL,
+    prefixo TEXT NOT NULL,
+    inicio INTEGER NOT NULL,
+    fim INTEGER NOT NULL,
+    recebido_em TEXT NOT NULL,
+    origem TEXT NOT NULL DEFAULT 'SIEX',
+    usuario_id INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS selos (
+    id INTEGER PRIMARY KEY,
+    codigo TEXT NOT NULL UNIQUE,
+    tipo TEXT NOT NULL,
+    lote_id INTEGER REFERENCES selos_lotes(id),
+    situacao TEXT NOT NULL DEFAULT 'disponivel',
+    ato_id INTEGER REFERENCES atos(id),
+    protocolo_id INTEGER REFERENCES protocolos(id),
+    codigo_validacao TEXT NOT NULL DEFAULT '',
+    selo_referencia TEXT NOT NULL DEFAULT '',
+    utilizado_em TEXT,
+    usuario_id INTEGER,
+    transmissao TEXT NOT NULL DEFAULT 'nao_enviado',
+    transmitido_em TEXT,
+    resposta TEXT NOT NULL DEFAULT '',
+    cancelado_motivo TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_selos_ato ON selos(ato_id);
+CREATE INDEX IF NOT EXISTS idx_selos_situacao ON selos(tipo, situacao);
+
+CREATE TABLE IF NOT EXISTS integracoes (
+    id INTEGER PRIMARY KEY,
+    central TEXT NOT NULL,
+    operacao TEXT NOT NULL,
+    ato_id INTEGER REFERENCES atos(id),
+    protocolo_id INTEGER REFERENCES protocolos(id),
+    payload TEXT NOT NULL,
+    situacao TEXT NOT NULL DEFAULT 'pendente',
+    tentativas INTEGER NOT NULL DEFAULT 0,
+    resposta TEXT NOT NULL DEFAULT '',
+    chave_idempotencia TEXT NOT NULL UNIQUE,
+    prazo TEXT,
+    criado_em TEXT NOT NULL,
+    atualizado_em TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS matriculas (
+    id INTEGER PRIMARY KEY,
+    numero INTEGER NOT NULL UNIQUE,
+    descricao_imovel TEXT NOT NULL,
+    inscricao_municipal TEXT NOT NULL DEFAULT '',
+    ccir TEXT NOT NULL DEFAULT '',
+    car TEXT NOT NULL DEFAULT '',
+    proprietarios TEXT NOT NULL DEFAULT '',
+    situacao TEXT NOT NULL DEFAULT 'ativa',
+    criado_em TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS matricula_lancamentos (
+    id INTEGER PRIMARY KEY,
+    matricula_id INTEGER NOT NULL REFERENCES matriculas(id),
+    sequencia INTEGER NOT NULL,
+    tipo TEXT NOT NULL CHECK (tipo IN ('R','AV')),
+    ato_id INTEGER REFERENCES atos(id),
+    texto TEXT NOT NULL,
+    data TEXT NOT NULL,
+    UNIQUE (matricula_id, sequencia)
+);
+CREATE TRIGGER IF NOT EXISTS matricula_lanc_sem_update BEFORE UPDATE ON matricula_lancamentos
+BEGIN SELECT RAISE(ABORT, 'lançamento de matrícula não se altera: faça averbação retificadora'); END;
+
+CREATE TABLE IF NOT EXISTS lgpd_solicitacoes (
+    id INTEGER PRIMARY KEY,
+    nome_titular TEXT NOT NULL,
+    documento TEXT NOT NULL DEFAULT '',
+    pessoa_id INTEGER REFERENCES pessoas(id),
+    tipo TEXT NOT NULL,
+    descricao TEXT NOT NULL DEFAULT '',
+    recebida_em TEXT NOT NULL,
+    prazo TEXT NOT NULL,
+    situacao TEXT NOT NULL DEFAULT 'aberta',
+    resposta TEXT NOT NULL DEFAULT '',
+    respondida_em TEXT,
+    usuario_id INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS lgpd_incidentes (
+    id INTEGER PRIMARY KEY,
+    descricao TEXT NOT NULL,
+    detectado_em TEXT NOT NULL,
+    gravidade TEXT NOT NULL,
+    dados_afetados TEXT NOT NULL DEFAULT '',
+    medidas TEXT NOT NULL DEFAULT '',
+    comunicado_anpd TEXT,
+    comunicado_corregedoria TEXT,
+    situacao TEXT NOT NULL DEFAULT 'aberto',
+    usuario_id INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS backups (
+    id INTEGER PRIMARY KEY,
+    quando TEXT NOT NULL,
+    arquivo TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    tamanho INTEGER NOT NULL,
+    usuario_id INTEGER,
+    restauracao_testada INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+
+def agora() -> str:
+    return datetime.now().replace(microsecond=0).isoformat(sep=" ")
+
+
+def conectar(caminho: Path | None = None) -> sqlite3.Connection:
+    caminho = Path(caminho or config.banco)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(caminho, timeout=15, isolation_level=None, check_same_thread=False)
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA foreign_keys = ON")
+    con.execute("PRAGMA journal_mode = WAL")
+    con.execute("PRAGMA busy_timeout = 15000")
+    return con
+
+
+# Colunas acrescentadas na versão 2 (tabela oficial do TJRN e integração SIEX 2.7). Bancos criados
+# na versão 1 recebem as colunas sem perder dados.
+COLUNAS_V2 = {
+    "pagamentos": {
+        "recebido": "INTEGER NOT NULL DEFAULT 0",
+        "troco": "INTEGER NOT NULL DEFAULT 0",
+    },
+    "serventia": {
+        "iss_configurado": "INTEGER NOT NULL DEFAULT 0",
+        "siex_login": "TEXT NOT NULL DEFAULT ''",
+        "siex_senha": "TEXT NOT NULL DEFAULT ''",
+        "siex_ambiente": "TEXT NOT NULL DEFAULT 'simulado'",
+        "siex_transmissao_automatica": "INTEGER NOT NULL DEFAULT 1",
+    },
+    "tabela_emolumentos": {
+        "servico": "TEXT NOT NULL DEFAULT ''",
+        "funaf": "INTEGER NOT NULL DEFAULT 0",
+        "unidade": "TEXT NOT NULL DEFAULT ''",
+        "variante": "TEXT NOT NULL DEFAULT ''",
+        "tabela": "TEXT NOT NULL DEFAULT ''",
+        "item": "TEXT NOT NULL DEFAULT ''",
+    },
+    "atos": {
+        "memoria": "TEXT NOT NULL DEFAULT ''",
+        "motivo_isencao": "INTEGER",
+        "opcoes_cobranca": "TEXT NOT NULL DEFAULT '{}'",
+        "postergado_quitado_por": "INTEGER",
+    },
+    "selos_lotes": {
+        "quantidade": "INTEGER NOT NULL DEFAULT 0",
+        "isento": "INTEGER NOT NULL DEFAULT 0",
+        "lote_siex": "TEXT NOT NULL DEFAULT ''",
+    },
+    "selos": {
+        "isento": "INTEGER NOT NULL DEFAULT 0",
+        "servico": "TEXT NOT NULL DEFAULT ''",
+        "status_siex": "INTEGER",
+        "objeto": "TEXT NOT NULL DEFAULT ''",
+        "lancamentos": "TEXT NOT NULL DEFAULT ''",
+        "motivo_isencao": "INTEGER",
+        "siex_erro": "TEXT NOT NULL DEFAULT ''",
+        "siex_lote": "TEXT NOT NULL DEFAULT ''",
+        "ordem": "INTEGER NOT NULL DEFAULT 0",
+    },
+    # versão 3: dados do tomador da nota fiscal e da ficha de firma (CN TJRN, art. 566)
+    "pessoas": {
+        "cep": "TEXT NOT NULL DEFAULT ''",
+        "logradouro": "TEXT NOT NULL DEFAULT ''",
+        "numero_end": "TEXT NOT NULL DEFAULT ''",
+        "complemento": "TEXT NOT NULL DEFAULT ''",
+        "bairro": "TEXT NOT NULL DEFAULT ''",
+        "municipio": "TEXT NOT NULL DEFAULT ''",
+        "uf": "TEXT NOT NULL DEFAULT ''",
+        "filiacao": "TEXT NOT NULL DEFAULT ''",
+        "rg_orgao": "TEXT NOT NULL DEFAULT ''",
+        "rg_emissao": "TEXT NOT NULL DEFAULT ''",
+    },
+}
+
+ESQUEMA_V2 = r"""
+CREATE TABLE IF NOT EXISTS selo_eventos (
+    id INTEGER PRIMARY KEY,
+    selo_id INTEGER NOT NULL REFERENCES selos(id),
+    quando TEXT NOT NULL,
+    operacao TEXT NOT NULL,
+    status_siex INTEGER,
+    valido INTEGER,
+    mensagem TEXT NOT NULL DEFAULT '',
+    requisicao TEXT NOT NULL DEFAULT '',
+    resposta TEXT NOT NULL DEFAULT '',
+    usuario_id INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_selo_eventos ON selo_eventos(selo_id);
+CREATE INDEX IF NOT EXISTS idx_tabela_servico ON tabela_emolumentos(servico, versao);
+
+-- versão 3: balcão de firmas e autenticações
+CREATE TABLE IF NOT EXISTS atendimentos (
+    id INTEGER PRIMARY KEY,
+    protocolo_id INTEGER NOT NULL UNIQUE REFERENCES protocolos(id),
+    pessoa_id INTEGER NOT NULL REFERENCES pessoas(id),
+    situacao TEXT NOT NULL DEFAULT 'aberto',
+    pedido TEXT NOT NULL DEFAULT '{}',
+    previa_total INTEGER NOT NULL DEFAULT 0,
+    previa_confirmada_em TEXT,
+    rascunho TEXT NOT NULL DEFAULT '',
+    aberto_em TEXT NOT NULL,
+    aberto_por INTEGER,
+    encerrado_em TEXT,
+    encerrado_por INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_atendimentos_situacao ON atendimentos(situacao);
+
+CREATE TABLE IF NOT EXISTS cartoes_autografo (
+    id INTEGER PRIMARY KEY,
+    numero INTEGER NOT NULL UNIQUE,
+    pessoa_id INTEGER NOT NULL REFERENCES pessoas(id),
+    situacao TEXT NOT NULL DEFAULT 'ativo',
+    doc_tipo TEXT NOT NULL DEFAULT '',
+    doc_numero TEXT NOT NULL DEFAULT '',
+    doc_orgao TEXT NOT NULL DEFAULT '',
+    doc_emissao TEXT NOT NULL DEFAULT '',
+    entregue_em TEXT NOT NULL,
+    deficiencia_visual INTEGER NOT NULL DEFAULT 0,
+    digital_coletada INTEGER NOT NULL DEFAULT 0,
+    requisitos TEXT NOT NULL DEFAULT '{}',
+    observacao TEXT NOT NULL DEFAULT '',
+    atendimento_id INTEGER REFERENCES atendimentos(id),
+    ato_id INTEGER REFERENCES atos(id),
+    conferido_por INTEGER,
+    criado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_cartoes_pessoa ON cartoes_autografo(pessoa_id);
+
+CREATE TABLE IF NOT EXISTS termos_comparecimento (
+    id INTEGER PRIMARY KEY,
+    numero INTEGER NOT NULL UNIQUE,
+    livro TEXT NOT NULL,
+    folha TEXT NOT NULL,
+    atendimento_id INTEGER NOT NULL REFERENCES atendimentos(id),
+    ato_id INTEGER REFERENCES atos(id),
+    cartao_id INTEGER NOT NULL REFERENCES cartoes_autografo(id),
+    pessoa_id INTEGER NOT NULL REFERENCES pessoas(id),
+    natureza TEXT NOT NULL,
+    documento TEXT NOT NULL DEFAULT '',
+    dados TEXT NOT NULL DEFAULT '{}',
+    situacao TEXT NOT NULL DEFAULT 'aguardando_assinatura',
+    lavrado_em TEXT NOT NULL,
+    assinado_em TEXT,
+    usuario_id INTEGER
+);
+
+CREATE TABLE IF NOT EXISTS digitalizacoes (
+    id INTEGER PRIMARY KEY,
+    atendimento_id INTEGER REFERENCES atendimentos(id),
+    ato_id INTEGER REFERENCES atos(id),
+    cartao_id INTEGER REFERENCES cartoes_autografo(id),
+    finalidade TEXT NOT NULL,
+    nome TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    tamanho INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    caminho TEXT NOT NULL,
+    enviado_por INTEGER,
+    enviado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_digitalizacoes_atendimento ON digitalizacoes(atendimento_id);
+"""
+
+
+def _colunas(con: sqlite3.Connection, tabela: str) -> set[str]:
+    return {r[1] for r in con.execute(f"PRAGMA table_info({tabela})")}
+
+
+def criar_esquema(con: sqlite3.Connection) -> None:
+    con.executescript(ESQUEMA)
+    for tabela, cols in COLUNAS_V2.items():
+        existentes = _colunas(con, tabela)
+        for nome, decl in cols.items():
+            if nome not in existentes:
+                con.execute(f"ALTER TABLE {tabela} ADD COLUMN {nome} {decl}")
+    con.executescript(ESQUEMA_V2)
+
+
+@contextmanager
+def transacao(con: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Transação explícita. BEGIN IMMEDIATE evita duas numerações concorrentes iguais."""
+    if con.in_transaction:
+        yield con
+        return
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        yield con
+    except BaseException:
+        con.execute("ROLLBACK")
+        raise
+    else:
+        con.execute("COMMIT")
+
+
+def proximo_numero(con: sqlite3.Connection, chave: str) -> int:
+    """Número sequencial contínuo (livros, protocolos). Deve rodar dentro de transacao()."""
+    con.execute("INSERT INTO numeracao(chave, valor) VALUES (?, 0) ON CONFLICT(chave) DO NOTHING", (chave,))
+    con.execute("UPDATE numeracao SET valor = valor + 1 WHERE chave = ?", (chave,))
+    return con.execute("SELECT valor FROM numeracao WHERE chave = ?", (chave,)).fetchone()[0]
+
+
+def um(con: sqlite3.Connection, sql: str, *args) -> sqlite3.Row | None:
+    return con.execute(sql, args).fetchone()
+
+
+def todos(con: sqlite3.Connection, sql: str, *args) -> list[sqlite3.Row]:
+    return con.execute(sql, args).fetchall()

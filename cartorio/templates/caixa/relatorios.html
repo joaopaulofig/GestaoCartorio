@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Conciliação{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Conciliação diária</h1><p>Caixa × atos × selos – base para conferir a guia do SIEX/E-Guia do dia.</p></div>
+<form method="get" class="botoes nao-imprimir"><input type="date" name="dia" value="{{ dia.isoformat() }}"><button class="secundario">Ver dia</button><button type="button" class="secundario" data-imprimir>Imprimir</button></form></div>
+<div class="grade g4" style="margin-bottom:16px">
+  <div class="kpi"><span>Recebido no caixa</span><b>{{ reais(c.recebido) }}</b></div>
+  <div class="kpi"><span>Valor dos atos selados</span><b>{{ reais(c.valor_atos) }}</b></div>
+  <div class="kpi"><span>Selos utilizados</span><b>{{ c.selos|length }}</b></div>
+  <div class="kpi {{ 'alerta' if c.pendentes_transmissao }}"><span>Selos sem confirmação do SIEX</span><b>{{ c.pendentes_transmissao }}</b></div>
+</div>
+{% if c.divergencias %}<div class="aviso erro"><div><b>Divergências</b><ul>{% for d in c.divergencias %}<li>{{ d }}</li>{% endfor %}</ul></div></div>
+{% else %}<div class="aviso ok">Nenhuma divergência entre atos, cobranças e selos neste dia.</div>{% endif %}
+{% if c.recebido != c.valor_atos %}<div class="aviso info">Recebido e valor dos atos selados diferem em {{ reais(c.recebido - c.valor_atos) }}. Isso é normal quando há pagamentos de atos selados em outro dia, depósitos prévios ou estornos – confira abaixo.</div>{% endif %}
+<div class="grade g2">
+<div class="cartao"><h3>Por atribuição</h3><table><thead><tr><th>Atribuição</th><th>Atos</th><th class="num">Valor</th></tr></thead><tbody>
+{% for r in por_atr %}<tr><td>{{ ATRIBUICOES[r.atribuicao][0] }}</td><td>{{ r.n }}</td><td class="num">{{ reais(r.v) }}</td></tr>{% else %}<tr><td colspan="3" class="suave">Nenhum ato selado.</td></tr>{% endfor %}</tbody></table></div>
+<div class="cartao"><h3>Sessões de caixa</h3><table><tbody>
+{% for s in sessoes %}<tr><td><a href="/caixa/sessoes/{{ s.id }}">Caixa {{ s.id }}</a> · {{ s.nome }}</td><td><span class="etiqueta e-{{ s.situacao }}">{{ s.situacao }}</span></td></tr>{% else %}<tr><td class="suave">Nenhuma sessão.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+<div class="cartao"><h3>Selos utilizados no dia</h3><div class="tabela-rolagem"><table><thead><tr><th>Selo</th><th>Tipo</th><th>Ato</th><th>Protocolo</th><th>Transmissão</th><th class="num">Valor do ato</th></tr></thead><tbody>
+{% for s in c.selos %}<tr><td><a class="mono" href="/selos/{{ s.codigo }}">{{ s.codigo }}</a></td><td>{{ s.tipo }}</td><td>{{ s.ato_tipo }}</td><td>{{ s.protocolo }}</td><td><span class="etiqueta e-{{ s.transmissao }}">{{ s.transmissao }}</span></td><td class="num">{{ "gratuito" if s.gratuito else reais(s.valor_total) }}</td></tr>
+{% else %}<tr><td colspan="6" class="suave">Nenhum selo utilizado.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

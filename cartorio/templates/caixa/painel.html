@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Caixa{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Caixa</h1><p>Todo recebimento é vinculado a um protocolo e às cobranças dos seus atos.</p></div></div>
+{% if not sessao %}
+<form method="post" action="/caixa/abrir" class="cartao destaque" style="max-width:520px"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Abrir caixa</h3><div class="campo"><label>Fundo de troco (R$)</label><input name="saldo_inicial" value="0,00" inputmode="decimal"></div><button>Abrir meu caixa</button></form>
+{% else %}
+<div class="grade g4" style="margin-bottom:18px">
+  <div class="kpi"><span>Caixa nº {{ sessao.id }} aberto em</span><b style="font-size:1.05rem">{{ data_br(sessao.aberta_em) }}</b></div>
+  <div class="kpi ok"><span>Recebido nesta sessão</span><b>{{ reais(resumo.total) }}</b></div>
+  <div class="kpi"><span>Dinheiro esperado na gaveta</span><b>{{ reais(resumo.esperado_dinheiro) }}</b></div>
+  <div class="kpi"><span>Lançamentos</span><b>{{ resumo.pagamentos|length }}</b></div>
+</div>
+<div class="grade g2">
+<div>
+  <form class="cartao" method="get"><h3>Receber pagamento</h3>
+    <div class="botoes"><input name="protocolo" value="{{ q }}" placeholder="Número do protocolo (ex.: 2026/000012)" style="flex:1" autofocus><button class="secundario">Localizar</button></div></form>
+  {% if q and not prot %}<div class="aviso erro">Protocolo não encontrado.</div>{% endif %}
+  {% if prot %}
+  <div class="cartao destaque">
+    <h3>Protocolo <a href="/protocolos/{{ prot.id }}">{{ prot.numero }}</a></h3>
+    <p class="suave">{{ ATRIBUICOES[prot.atribuicao][0] }} · Apresentante: {{ prot.apresentante or "—" }}</p>
+    <table><thead><tr><th>Cobrança</th><th class="num">Valor</th><th class="num">Pago</th></tr></thead><tbody>
+    {% for c in saldo.cobrancas %}<tr><td>{{ c.descricao }} <span class="etiqueta e-{{ c.situacao }}">{{ c.situacao }}</span></td><td class="num">{{ reais(c.valor) }}</td><td class="num">{{ reais(pago_de(c.id)) }}</td></tr>
+    {% else %}<tr><td colspan="3" class="suave">Nenhuma cobrança: os atos precisam ser conferidos primeiro.</td></tr>{% endfor %}
+    </tbody></table>
+    <p>Em aberto: <b style="font-size:1.2rem">{{ reais(saldo.aberto) }}</b></p>
+    {% if saldo.aberto %}
+    <form method="post" action="/caixa/receber" data-troco><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="protocolo_id" value="{{ prot.id }}">
+      <div class="campos">
+        <div class="campo terco"><label>Valor (R$)</label><input name="valor" value="{{ '%.2f'|format(saldo.aberto/100)|replace('.', ',') }}" inputmode="decimal" required></div>
+        <div class="campo terco"><label>Meio</label><select name="meio">{% for k, n in MEIOS.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div>
+        <div class="campo terco"><label>Comprovante / NSU / ID PIX</label><input name="comprovante"></div>
+        <div class="campo terco" data-troco-campo hidden><label>Dinheiro recebido do cliente (R$)</label><input name="recebido" inputmode="decimal" placeholder="0,00" data-troco-recebido></div>
+        <div class="campo terco" data-troco-campo hidden><label>Troco a devolver</label><output class="troco" data-troco-saida>R$ 0,00</output></div>
+      </div>
+      <small class="suave">Pagamento parcial é aceito; o saldo continua em aberto e o selo só é liberado com a quitação.</small>
+      <div class="botoes"><button class="sucesso">Registrar pagamento</button></div>
+    </form>{% endif %}
+  </div>{% endif %}
+</div>
+<div>
+  <div class="cartao"><h3>Cobranças pendentes</h3>
+    <table><tbody>{% for c in pendentes %}<tr><td><a href="/caixa?protocolo={{ c.numero }}">{{ c.numero }}</a><br><small>{{ c.descricao }}</small></td><td class="num">{{ reais(c.valor - pago_de(c.id)) }}</td></tr>
+    {% else %}<tr><td class="suave">Nenhuma cobrança pendente.</td></tr>{% endfor %}</tbody></table></div>
+  <form method="post" action="/caixa/fechar" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <h3>Fechar caixa</h3>
+    {% for m, v in resumo.por_meio.items() %}<p style="margin:.2em 0">{{ MEIOS[m] }}: <b>{{ reais(v) }}</b></p>{% endfor %}
+    <div class="campo"><label>Dinheiro contado na gaveta (R$)</label><input name="saldo_informado" inputmode="decimal" required></div>
+    <div class="campo"><label>Observação (obrigatória se houver diferença)</label><input name="observacao"></div>
+    <button class="secundario" data-confirmar="Fechar o caixa agora?">Fechar caixa</button></form>
+</div></div>
+{% endif %}
+{% endblock %}

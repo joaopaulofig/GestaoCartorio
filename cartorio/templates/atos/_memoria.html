@@ -1,0 +1,13 @@
+{# Memória de cálculo discriminada (CN TJRN, art. 108): um lançamento por serviço da tabela, cada um com o seu selo. #}
+<div class="tabela-rolagem"><table class="memoria"><thead><tr><th>Serviço (Tabela TJRN)</th><th class="num">Qtde.</th><th class="num">Emolumentos</th><th class="num">FDJ</th><th class="num">FRMP</th><th class="num">FCRCPN</th><th class="num">FUNAF</th><th class="num">ISS</th><th class="num">Total</th></tr></thead><tbody>
+{% for l in memoria.lancamentos %}<tr>
+  <td><span class="mono">{{ l.servico }}</span> {{ l.rotulo or "" }}{% if l.item and l.item != l.descricao %}<br><b>{{ l.item }}</b>{% endif %}<br><small class="suave">{{ l.descricao[:160] }}{% if l.descricao|length > 160 %}…{% endif %}{% if l.conteudo is not none and l.unidade %} · base: {{ reais(l.conteudo) if l.unidade == "R$" else (l.conteudo / 100) ~ " " ~ l.unidade }}{% endif %}{% if l.redutor %} · redutor {{ l.redutor }}{% endif %}{% if l.cortesia %} · cortesia de {{ reais(l.cortesia) }}{% endif %}{% if l.origem_selo %} · <b>postergado</b>{% endif %}</small></td>
+  <td class="num">{{ l.quantidade }}</td>
+  {% for k in ("emolumento","fdj","frmp","fcrcpn","funaf","iss") %}<td class="num">{{ reais(l.valores[k]) }}</td>{% endfor %}
+  <td class="num"><b>{{ reais(l.total) }}</b></td></tr>{% endfor %}
+{% for ad in memoria.adicionais %}<tr><td colspan="8">Despesa adicional: {{ ad.descricao }}</td><td class="num">{{ reais(ad.valor) }}</td></tr>{% endfor %}
+<tr class="total"><td><b>Total</b>{% if memoria.gratuito %} <span class="etiqueta roxo">ato gratuito</span>{% endif %}{% if memoria.postergado %} <span class="etiqueta amarelo">postergado</span>{% endif %}</td><td></td>
+  {% for k in ("emolumento","fdj","frmp","fcrcpn","funaf","iss") %}<td class="num">{{ reais(memoria.componentes[k]) }}</td>{% endfor %}
+  <td class="num"><b>{{ reais(memoria.total) }}</b></td></tr>
+</tbody></table></div>
+<small class="suave">ISS municipal de {{ memoria.iss_percentual|string|replace(".", ",") }}% sobre os emolumentos (cadastro da serventia). {% if memoria.postergado %}Emolumentos postergados ({{ reais(memoria.total_devido) }}) cobrados no pagamento, desistência ou cancelamento (CN TJRN, art. 615-B). {% endif %}Tabela {{ memoria.versao }} – {{ memoria.fonte }}{% if not memoria.homologada %} – <b>tabela de exemplo, não homologada</b>{% endif %}.</small>

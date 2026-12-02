@@ -1,0 +1,14 @@
+<ol class="passos">
+  <li class="ok" data-n="·"><a href="/protocolos/{{ a.protocolo_id }}">Protocolo</a><small>Atendimento aberto</small></li>
+  {% for e in t.etapas %}
+  <li class="{{ status[loop.index0] if status is defined else ('ok' if loop.index0 < a.etapa else 'futura') }}" data-n="{{ loop.index }}">
+    {% if loop.index0 <= a.etapa %}<a href="/atos/{{ a.id }}/etapa/{{ loop.index0 }}">{{ e.titulo }}</a>{% else %}{{ e.titulo }}{% endif %}
+    <small>{{ e.requisitos|length }} requisito(s)</small></li>
+  {% endfor %}
+  <li class="sep"></li>
+  {% set ordem = ["rascunho","aguardando_conferencia","aguardando_pagamento","pronto_para_selar","selado"] %}
+  {% set pos = ordem.index(a.situacao) if a.situacao in ordem else -1 %}
+  <li class="{{ 'ok' if pos >= 1 else ('atual' if revisao is defined and pos == 0 else 'futura') }}" data-n="{{ t.etapas|length + 1 }}"><a href="/atos/{{ a.id }}/revisao">Revisão e conferência</a><small>Minuta e cálculo</small></li>
+  <li class="{{ 'ok' if pos >= 3 else ('atual' if pos == 2 else 'futura') }}" data-n="{{ t.etapas|length + 2 }}">Pagamento no caixa<small>{{ "Gratuito" if a.gratuito else "Vinculado ao protocolo" }}</small></li>
+  <li class="{{ 'ok' if pos >= 4 else ('atual' if pos == 3 else 'futura') }}" data-n="{{ t.etapas|length + 3 }}">Selo digital<small>SIEX/TJRN</small></li>
+</ol>

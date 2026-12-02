@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Selo {{ r.selo.codigo }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/selos">Selos</a> › Rastreio</div>
+<div class="cabecalho"><div><h1 class="mono">{{ r.selo.codigo }}</h1><p>Selo {{ r.selo.tipo }} · serviço <span class="mono">{{ r.selo.servico or "—" }}</span> · <span class="etiqueta e-{{ r.selo.situacao }}">{{ SIT[r.selo.situacao] }}</span> · transmissão <span class="etiqueta e-{{ r.selo.transmissao }}">{{ TRANS.get(r.selo.transmissao) }}</span></p></div></div>
+<div class="trilha">
+  <span class="{{ 'feito' if r.lote }}">Lote {{ r.lote.id if r.lote else '—' }}</span>
+  <span class="{{ 'feito' if r.ato }}">Ato {{ ('#' ~ r.ato.id) if r.ato else '—' }}</span>
+  <span class="{{ 'feito' if r.protocolo }}">Protocolo {{ r.protocolo.numero if r.protocolo else '—' }}</span>
+  <span class="{{ 'feito' if r.cobrancas }}">Cobrança</span>
+  <span class="{{ 'feito' if r.pagamentos }}">Pagamento</span>
+  <span class="{{ 'feito' if r.pagamentos }}">Caixa</span>
+  <span class="{{ 'feito' if r.selo.transmissao in ('transmitido','simulado') }}">SIEX</span>
+</div>
+{% if r.selo.siex_erro %}<div class="aviso erro"><span><b>Mensagem do SIEX:</b> {{ r.selo.siex_erro }}</span></div>{% endif %}
+{% if pode("selo.gerir") %}<div class="botoes" style="margin-bottom:16px">
+  {% if r.selo.situacao == 'utilizado' %}<form method="post" action="/selos/{{ r.selo.codigo }}/transmitir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{{ "Retransmitir" if r.selo.transmissao == 'transmitido' else "Transmitir ao SIEX" }}</button></form>{% endif %}
+  <form method="post" action="/selos/{{ r.selo.codigo }}/consultar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Consultar no SIEX</button></form>
+  {% if r.selo.situacao == 'utilizado' %}<a class="botao secundario" href="{{ url_consulta(r.selo.codigo) }}" target="_blank" rel="noopener">Abrir consulta pública do TJRN</a>{% endif %}
+</div>
+{% if r.selo.situacao == 'disponivel' %}
+<form method="post" action="/selos/{{ r.selo.codigo }}/cancelar" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Cancelar selo não utilizado</h3><p class="suave">CN TJRN, art. 121-E. O cancelamento é comunicado ao SIEX (cancelarLote).</p>
+  <div class="campos"><div class="campo terco"><label>Motivo</label><select name="motivo">{% for k, m in MOTIVOS.items() %}<option value="{{ k }}">{{ k }} – {{ m }}</option>{% endfor %}</select></div>
+  <div class="campo inteira"><label>Descrição do ocorrido</label><input name="descricao" required minlength="10" maxlength="250"></div></div>
+  <button class="perigo">Cancelar selo</button></form>
+{% endif %}{% endif %}
+<div class="grade g2">
+<div class="cartao"><h3>Selo</h3><dl class="dl">
+  <dt>Status no SIEX</dt><dd>{{ r.selo.status_siex or "—" }}{% if r.selo.status_siex %} – {{ STATUS.get(r.selo.status_siex, "") }}{% endif %}</dd>
+  {% if r.selo.isento %}<dt>Motivo da isenção</dt><dd>{{ r.selo.motivo_isencao }} – {{ MOTIVOS_ISENCAO.get(r.selo.motivo_isencao, "") }}</dd>{% endif %}
+  {% if r.selo.objeto %}<dt>Objeto</dt><dd>{{ r.selo.objeto }}</dd>{% endif %}
+  <dt>Utilizado em</dt><dd>{{ data_br(r.selo.utilizado_em) or "—" }}</dd>
+  <dt>Por</dt><dd>{{ r.usuario.nome if r.usuario else "—" }}</dd>
+  {% if r.selo.selo_referencia %}<dt>Selo referenciado</dt><dd><a class="mono" href="/selos/{{ r.selo.selo_referencia }}">{{ r.selo.selo_referencia }}</a></dd>{% endif %}
+  {% if r.selo.cancelado_motivo %}<dt>Motivo do cancelamento</dt><dd>{{ r.selo.cancelado_motivo }}</dd>{% endif %}
+  <dt>Lote</dt><dd>{{ r.lote.origem if r.lote else "" }} · recebido em {{ data_br(r.lote.recebido_em) if r.lote else "" }}</dd>
+</dl></div>
+<div class="cartao"><h3>Ato e protocolo</h3>
+{% if r.ato %}{% set t = catalogo.tipo(r.ato.tipo) %}<dl class="dl">
+  <dt>Ato</dt><dd><a href="/atos/{{ r.ato.id }}/revisao">{{ t.nome }}</a></dd>
+  <dt>Livro / folha / nº</dt><dd>{{ r.ato.livro or "—" }} / {{ r.ato.folha or "—" }} / {{ r.ato.numero_ato or "—" }}</dd>
+  <dt>Protocolo</dt><dd><a href="/protocolos/{{ r.protocolo.id }}">{{ r.protocolo.numero }}</a></dd>
+  <dt>Valor do ato</dt><dd>{{ reais(r.ato.valor_total) }}{% if r.ato.gratuito %} – gratuito: {{ r.ato.fundamento_gratuidade }}{% endif %}</dd>
+</dl>{% else %}<p class="suave">Selo ainda não utilizado.</p>{% endif %}</div>
+</div>
+<div class="cartao"><h3>Pagamentos e caixa</h3><table><thead><tr><th>Data</th><th>Meio</th><th>Caixa / operador</th><th class="num">Alocado ao ato</th></tr></thead><tbody>
+{% for p in r.pagamentos %}<tr><td>{{ data_br(p.quando) }}</td><td>{{ p.meio }}{% if p.estorno_de %} (estorno){% endif %}</td><td><a href="/caixa/sessoes/{{ p.sessao }}">Caixa {{ p.sessao }}</a> · {{ p.operador }}</td><td class="num">{{ reais(p.alocado) }}</td></tr>
+{% else %}<tr><td colspan="4" class="suave">{{ "Ato gratuito – sem pagamento." if r.ato and r.ato.gratuito else "Sem pagamento vinculado." }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="cartao"><h3>Histórico no SIEX</h3><div class="tabela-rolagem"><table><thead><tr><th>Quando</th><th>Operação</th><th>Status</th><th>Resultado</th><th>Por</th></tr></thead><tbody>
+{% for e in r.eventos %}<tr><td>{{ data_br(e.quando) }} {{ e.quando[11:16] }}</td><td>{{ e.operacao }}</td><td>{{ e.status_siex or "" }}</td>
+<td>{% if e.valido == 1 %}<span class="etiqueta e-transmitido">aceito</span>{% elif e.valido == 0 %}<span class="etiqueta e-erro">recusado</span>{% endif %} <small>{{ e.mensagem }}</small>
+{% if e.requisicao %}<details><summary><small>XML enviado</small></summary><pre class="mono" style="white-space:pre-wrap;font-size:11px">{{ e.requisicao }}</pre></details>{% endif %}</td><td>{{ e.usuario or "" }}</td></tr>
+{% else %}<tr><td colspan="5" class="suave">Nenhuma comunicação.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{# Materialização do selo digital (CN TJRN, art. 121-G): QR Code à esquerda e as cinco linhas de texto. #}
+<div class="selo-tjrn">
+  <div class="qr">{{ qr_selo(s.codigo) }}</div>
+  <div class="linhas">
+    <span>Poder Judiciário do RN</span>
+    <span>Selo Digital de Fiscalização</span>
+    <span>Selo {{ s.tipo }}{% if s.situacao == "cancelado" %} – CANCELADO{% endif %}</span>
+    <b class="mono">{{ s.codigo }}</b>
+    <span>Confira em: https://selodigital.tjrn.jus.br</span>
+    {% if s.selo_referencia %}<small>Selo referenciado: {{ s.selo_referencia }}</small>{% endif %}
+    {% if s.lote_simulado %}<small><b>SELO SIMULADO DE TREINAMENTO – SEM VALIDADE</b></small>{% endif %}
+  </div>
+</div>

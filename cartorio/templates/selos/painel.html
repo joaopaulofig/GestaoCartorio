@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titulo %}Selos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Selos digitais (SIEX/TJRN)</h1><p>Estoque, lotes e rastreabilidade: selo → ato → protocolo → cobrança → pagamento → caixa. Ambiente: <b>{{ ambiente }}</b>.</p></div>
+<form method="get" class="botoes"><input name="q" placeholder="Código do selo (23 caracteres)" required><button class="secundario">Rastrear</button></form></div>
+<div class="grade g4" style="margin-bottom:16px">
+  {% for t in TIPOS %}<div class="kpi {{ 'alerta' if estoque.get(t, 0) < 50 }}"><span>Selo {{ t }} disponíveis</span><b>{{ estoque.get(t, 0) }}</b></div>{% endfor %}
+  <div class="kpi {{ 'alerta' if alertas.transmissao }}"><span>Selos pendentes ou recusados no SIEX</span><b>{{ alertas.transmissao }}</b></div>
+  <div class="kpi {{ 'alerta' if alertas.sem_selo }}"><span>Atos concluídos sem selo</span><b>{{ alertas.sem_selo }}</b></div>
+</div>
+{% if alertas.cancelado_pago %}<div class="aviso atencao"><span>{{ alertas.cancelado_pago }} selo(s) cancelado(s) com cobrança paga: verifique a restituição no caixa.</span></div>{% endif %}
+{% if simulado %}<div class="aviso atencao"><span><b>Modo simulado:</b> lotes e transmissões são fictícios e nada é enviado ao TJRN. Para usar o SIEX de verdade, informe o login, a senha e o ambiente em <a href="/admin/serventia">Administração → Serventia</a>.</span></div>
+{% elif not siex_ok %}<div class="aviso erro"><span><b>SIEX não configurado:</b> {{ siex_msg }}.</span></div>{% endif %}
+
+{% if pendentes %}
+<div class="cartao"><div class="cabecalho"><h3>Selos aguardando o SIEX</h3>
+  {% if pode("selo.gerir") %}<form method="post" action="/selos/transmitir-pendentes"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Transmitir agora</button></form>{% endif %}</div>
+  <p class="suave">O consumo dos selos deve ser atualizado automaticamente no sistema do TJRN (CN TJRN, art. 118). Selos recusados mostram o motivo devolvido pelo SIEX.</p>
+  <div class="tabela-rolagem"><table><thead><tr><th>Selo</th><th>Serviço</th><th>Situação</th><th>Mensagem</th><th>Utilizado</th></tr></thead><tbody>
+  {% for s in pendentes %}<tr><td><a class="mono" href="/selos/{{ s.codigo }}">{{ s.codigo }}</a></td><td class="mono">{{ s.servico }}</td><td><span class="etiqueta e-{{ s.transmissao }}">{{ TRANS.get(s.transmissao, s.transmissao) }}</span></td><td>{{ s.siex_erro }}</td><td>{{ data_br(s.utilizado_em) }}</td></tr>{% endfor %}
+  </tbody></table></div></div>
+{% endif %}
+
+<div class="grade g2">
+{% if pode("selo.gerir") %}
+<form method="post" action="/selos/solicitar" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Solicitar lote ao SIEX</h3>
+  <p class="suave">Operação gerarLote do manual 2.7: múltiplos de 500, até 100.000 selos. {% if simulado %}Em modo simulado os selos são fictícios.{% endif %}</p>
+  <div class="campos">
+    <div class="campo metade"><label>Tipo</label><select name="tipo">{% for t in TIPOS %}<option value="{{ t }}">Selo {{ t }}</option>{% endfor %}</select></div>
+    <div class="campo metade"><label>Quantidade</label><select name="quantidade">{% for q in [500, 1000, 1500, 2000, 3000, 5000, 10000] %}<option>{{ q }}</option>{% endfor %}</select></div>
+  </div><button>Solicitar</button></form>
+<form method="post" action="/selos/importar" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Cadastrar selos retirados no portal</h3>
+  <p class="suave">Cole os números dos selos (um por linha), como aparecem no SIEX. O sistema confere o formato e o CNS da serventia.</p>
+  <div class="campos">
+    <div class="campo inteira"><label>Selos</label><textarea name="codigos" rows="4" required placeholder="RN2026000954480000101KIL"></textarea></div>
+    <div class="campo metade"><label>Nº do lote no SIEX (opcional)</label><input name="lote_siex" maxlength="40"></div>
+  </div><button class="secundario">Cadastrar</button></form>
+{% endif %}
+</div>
+<div class="cartao"><h3>Lotes</h3><div class="tabela-rolagem"><table><thead><tr><th>Lote</th><th>Tipo</th><th>Sequencial</th><th>Origem</th><th>Lote SIEX</th><th>Recebido</th><th class="num">Qtde.</th><th class="num">Livres</th></tr></thead><tbody>
+{% for l in lotes %}<tr><td>{{ l.id }}</td><td>Selo {{ l.tipo }}</td><td class="mono">{{ l.prefixo }} {{ '%07d'|format(l.inicio) }} a {{ '%07d'|format(l.fim) }}</td><td>{{ l.origem }}</td><td>{{ l.lote_siex }}</td><td>{{ data_br(l.recebido_em) }}</td><td class="num">{{ l.quantidade }}</td><td class="num">{{ l.livres }}</td></tr>
+{% else %}<tr><td colspan="8" class="suave">Nenhum lote cadastrado.</td></tr>{% endfor %}</tbody></table></div></div>
+<div class="cartao"><h3>Últimos selos utilizados</h3><div class="tabela-rolagem"><table><thead><tr><th>Selo</th><th>Tipo</th><th>Serviço</th><th>Situação</th><th>SIEX</th><th>Protocolo</th><th>Data</th></tr></thead><tbody>
+{% for s in recentes %}<tr><td><a class="mono" href="/selos/{{ s.codigo }}">{{ s.codigo }}</a></td><td>{{ s.tipo }}</td><td class="mono">{{ s.servico }}</td><td><span class="etiqueta e-{{ s.situacao }}">{{ SIT[s.situacao] }}</span></td><td><span class="etiqueta e-{{ s.transmissao }}">{{ TRANS.get(s.transmissao, s.transmissao) }}</span></td><td>{% if s.protocolo_id %}<a href="/protocolos/{{ s.protocolo_id }}">{{ s.numero }}</a>{% endif %}</td><td>{{ data_br(s.utilizado_em) }}</td></tr>
+{% else %}<tr><td colspan="7" class="suave">Nenhum selo utilizado ainda.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block titulo %}Revisão · {{ t.nome }}{% endblock %}
+{% block conteudo %}
+{% set revisao = True %}
+<div class="migalha"><a href="/modulo/{{ t.atribuicao }}">{{ ATRIBUICOES[t.atribuicao][0] }}</a> › <a href="/protocolos/{{ p.id }}">Protocolo {{ p.numero }}</a> › {{ t.nome }}</div>
+<div class="cabecalho">
+  <div><h1>{{ t.nome }}</h1><p>Ato #{{ a.id }} · <span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span>{% if a.gratuito %} <span class="etiqueta roxo">isento</span>{% endif %}
+  {% if a.numero_ato %} · {% if a.livro %}Livro {{ a.livro }}, {% endif %}{% if a.folha %}folha {{ a.folha }}, {% endif %}nº {{ a.numero_ato }}{% endif %}</p></div>
+  {% if a.situacao == "selado" %}<a class="botao" href="/atos/{{ a.id }}/documento">Imprimir documento</a>{% endif %}
+</div>
+<div class="assistente">
+  {% set status = [] %}{% for e in t.etapas %}{% set _ = status.append('pendente' if pend.get(loop.index0) else 'ok') %}{% endfor %}
+  {% include "atos/_passos.html" %}
+  <div>
+    {# ---------------- ação da vez ---------------- #}
+    {% if a.situacao == "rascunho" %}
+      {% if pend %}
+        <div class="aviso atencao"><div><b>Há pendências no passo a passo.</b><ul>{% for i, lista in pend.items() %}{% for e in lista %}<li><a href="/atos/{{ a.id }}/etapa/{{ i }}">{{ t.etapas[i].titulo if i < t.etapas|length else "" }}</a>: {{ e }}</li>{% endfor %}{% endfor %}</ul></div></div>
+      {% elif pode("ato.editar") %}
+        <form method="post" action="/atos/{{ a.id }}/enviar" class="cartao destaque"><input type="hidden" name="csrf" value="{{ csrf }}">
+          <h3>Tudo preenchido</h3><p>Revise a minuta e o cálculo abaixo. Ao enviar, o ato fica bloqueado para edição até a conferência.</p>
+          <button>Enviar para conferência</button></form>
+      {% endif %}
+    {% elif a.situacao == "aguardando_conferencia" %}
+      {% if pode("ato.conferir") %}
+      <form method="post" action="/atos/{{ a.id }}/conferir" class="cartao destaque"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <h3>Conferência final</h3>
+        <p>Confira os dados, os requisitos e a minuta. Aprovado, o sistema gera a cobrança e a envia ao caixa{% if t.gratuito_por_lei %} (ato gratuito por lei: segue direto para o selo){% endif %}.</p>
+        {% if not serventia.iss_configurado %}<div class="aviso erro"><span>Informe a alíquota do ISS do município em <a href="/admin/serventia">Administração → Serventia</a> antes de conferir.</span></div>{% endif %}
+        <details><summary>Isenção, redutor tributário, cortesia ou despesas adicionais</summary>
+          <div class="campos">
+            {% if not t.gratuito_por_lei %}
+            <div class="campo metade"><label>Isenção (motivo do SIEX, Tabela 10)</label><select name="motivo_isencao"><option value="">— cobrar normalmente —</option>{% for m in motivos %}<option value="{{ m }}">{{ m }} – {{ MOTIVOS_ISENCAO[m] }}</option>{% endfor %}</select></div>
+            <div class="campo metade"><label>Fundamento e documento comprobatório da isenção</label><input name="fundamento" placeholder="Ex.: ofício nº 12/2026 da Prefeitura; decisão que deferiu a justiça gratuita"></div>
+            {% endif %}
+            {% if redutores %}
+            <div class="campo metade"><label>Redutor tributário (Tabela 13 do SIEX)</label><select name="redutor"><option value="">— nenhum —</option>{% for k, nome in redutores %}<option value="{{ k }}">{{ k }} – {{ nome }}</option>{% endfor %}</select></div>
+            <div class="campo metade"><label>Comprovação do redutor</label><input name="redutor_fundamento" placeholder="Ex.: contrato PMCMV nº …"></div>
+            {% endif %}
+            <div class="campo terco"><label>Cortesia sobre os emolumentos (%)</label><input name="cortesia_pct" inputmode="decimal" placeholder="0"></div>
+            <div class="campo terco"><label>Despesa adicional (descrição)</label><input name="adicional_descricao" placeholder="Ex.: postagem com AR"></div>
+            <div class="campo terco"><label>Valor (R$)</label><input name="adicional_valor" inputmode="decimal" placeholder="0,00"></div>
+          </div>
+          <p class="suave">A cortesia é o valor que o titular abre mão de cobrar (tag valorcortesia). Despesas que não são emolumentos aparecem no recibo separadamente (CN TJRN, art. 108).</p>
+        </details>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400"><input type="checkbox" name="confirmo" value="1" required style="margin-top:4px"> Declaro que conferi os dados, os documentos e os requisitos legais deste ato, e que a minuta está conforme.</label>
+        <div class="botoes"><button class="sucesso">Aprovar conferência</button></div>
+      </form>
+      {% else %}<div class="aviso info">Aguardando conferência por um usuário autorizado.</div>{% endif %}
+    {% elif a.situacao == "aguardando_pagamento" %}
+      <div class="cartao destaque"><h3>Aguardando pagamento</h3>
+        <p>Cobrança de <b>{{ reais(cob.valor if cob else 0) }}</b> enviada ao caixa (pago até agora: {{ reais(pago) }}). O selo será liberado após a quitação.</p>
+        {% if pode("caixa.operar") %}<a class="botao" href="/caixa?protocolo={{ p.numero }}">Ir ao caixa</a>{% endif %}</div>
+    {% elif a.situacao == "pronto_para_selar" %}
+      {% if pode("ato.selar") %}
+      <form method="post" action="/atos/{{ a.id }}/selar" class="cartao destaque"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <h3>Pronto para selar</h3>
+        <p>{% if a.gratuito %}Ato gratuito: {{ a.fundamento_gratuidade }}.{% else %}Pagamento confirmado.{% endif %} Ao selar, o sistema numera o ato{% if t.livro %} no livro{% endif %}{% if t.exige_selo %}, utiliza {{ memoria.quantidade_selos if memoria else 1 }} Selo(s) {{ 'Isento(s)' if a.gratuito else 'Normal(is)' }}{% endif %}{% if t.atualiza %}, atualiza o selo do ato de origem para o status {{ t.atualiza[2] }}{% endif %} e transmite ao SIEX.</p>
+        <button class="sucesso" data-confirmar="Emitir o selo agora? O selo não pode ser reutilizado.">Emitir selo e concluir</button>
+      </form>
+      {% else %}<div class="aviso info">Pronto para selar por um usuário autorizado.</div>{% endif %}
+    {% elif a.situacao == "selado" %}
+      <div class="aviso ok"><span>Ato concluído em {{ data_br(a.concluido_em) }}. Selo(s): {% for s in selos %}<a class="mono" href="/selos/{{ s.codigo }}">{{ s.codigo }}</a> <span class="etiqueta e-{{ s.transmissao }}">{{ TRANS.get(s.transmissao, s.transmissao) }}</span>{{ ", " if not loop.last }}{% else %}sem selo próprio{% endfor %}</span></div>
+    {% elif a.situacao == "cancelado" %}
+      <div class="aviso erro">Ato cancelado: {{ a.cancelado_motivo }}</div>
+    {% endif %}
+
+    {% if a.situacao in ("aguardando_conferencia","aguardando_pagamento","pronto_para_selar") and pode("ato.conferir") %}
+    <details><summary>Devolver para correção</summary>
+      <form method="post" action="/atos/{{ a.id }}/devolver"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="campo"><label>Motivo</label><input name="motivo" required minlength="5"></div><button class="secundario">Devolver</button></form>
+    </details>{% endif %}
+
+    {# ---------------- conteúdo ---------------- #}
+    {% if minuta %}<div class="cartao"><h3>{{ "Texto do ato" if a.situacao == "selado" else "Minuta" }}</h3><div class="minuta">{{ minuta }}</div></div>{% endif %}
+
+    <div class="cartao"><h3>Emolumentos e taxas</h3>
+      {% if memoria %}{% include "atos/_memoria.html" %}
+      <p class="suave" style="margin-top:8px">{{ memoria.quantidade_selos }} serviço(s): cada serviço da tabela recebe o seu selo (manual SIEX 2.7: é proibido lançar serviços distintos no mesmo selo).</p>
+      {% else %}<p class="suave">Sem cálculo: {{ erro_calculo or "verifique a tabela de emolumentos" }}.</p>{% endif %}
+    </div>
+
+    <div class="cartao"><h3>Dados e requisitos</h3>
+      {% for e in t.etapas %}{% set i = loop.index0 %}
+        <h3 style="margin-top:14px;font-size:1rem">{{ loop.index }}. {{ e.titulo }} {% if pend.get(i) %}<span class="etiqueta amarelo">pendente</span>{% else %}<span class="etiqueta verde">ok</span>{% endif %}
+        {% if a.situacao == "rascunho" and pode("ato.editar") %}<a href="/atos/{{ a.id }}/etapa/{{ i }}" class="botao secundario pequeno">editar</a>{% endif %}</h3>
+        <dl class="dl">{% for c in e.campos if ativo(c.quando, dados) and dados.get(c.nome) %}<dt>{{ c.rotulo }}</dt><dd>{{ dados.get(c.nome) }}</dd>{% endfor %}</dl>
+        {% for r in e.requisitos if ativo(r.quando, dados) %}{% set resp = check.get(r.id, {}) %}
+        <p style="margin:.3em 0"><span class="etiqueta {{ 'verde' if resp.estado in ('atendido','atendido_titulo','dispensado','nao_se_aplica') else 'amarelo' }}">{{ ESTADOS.get(resp.estado or "", "Não avaliado") }}</span> {{ r.texto }}{% if resp.obs %} <small class="suave">— {{ resp.obs }}</small>{% endif %}</p>
+        {% endfor %}
+      {% endfor %}
+      {% if anexos %}<h3 style="margin-top:14px;font-size:1rem">Documentos anexados</h3><ul>{% for an in anexos %}<li><a href="/anexos/{{ an.id }}">{{ an.nome }}</a> <small class="fraco">SHA-256 {{ an.sha256[:16] }}…</small></li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    {% if integracoes %}<div class="cartao"><h3>Centrais e SIEX</h3><table><thead><tr><th>Central</th><th>Operação</th><th>Prazo</th><th>Situação</th></tr></thead><tbody>
+      {% for i in integracoes %}<tr><td>{{ i.central }}</td><td>{{ i.operacao }}</td><td>{{ i.prazo }}</td><td><span class="etiqueta e-{{ i.situacao }}">{{ i.situacao }}</span></td></tr>{% endfor %}</tbody></table></div>{% endif %}
+
+    <div class="cartao"><h3>Histórico do ato</h3><ul class="linha-tempo">
+      {% for ev in eventos %}<li><b>{{ ev.evento.replace("_"," ") }}</b> · {{ data_br(ev.quando) }} · {{ ev.nome or "sistema" }}{% if ev.detalhes %}<br><small class="suave">{{ ev.detalhes }}</small>{% endif %}</li>{% endfor %}
+    </ul>{% if conferente %}<p class="suave">Conferido por {{ conferente.nome }} em {{ data_br(a.conferido_em) }}.</p>{% endif %}</div>
+
+    {% if pode("ato.cancelar") and a.situacao != "cancelado" %}
+    <details><summary>Cancelar este ato</summary>
+      <form method="post" action="/atos/{{ a.id }}/cancelar"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <p class="suave">Cancelar um ato selado cancela os selos e comunica o SIEX. Valores pagos não são estornados automaticamente.</p>
+        <div class="campo"><label>Motivo (registrado na auditoria)</label><input name="motivo" required minlength="10"></div>
+        <button class="perigo" data-confirmar="Cancelar o ato? Esta ação fica registrada e não pode ser desfeita.">Cancelar ato</button></form>
+    </details>{% endif %}
+  </div>
+</div>
+{% endblock %}

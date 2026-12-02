@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block titulo %}Cartão de autógrafo nº {{ c.numero }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/balcao">Firmas e autenticações</a> › Cartão de autógrafo nº {{ c.numero }}</div>
+<div class="cabecalho"><div><h1>Cartão de autógrafo nº {{ c.numero }}</h1><p><span class="etiqueta {{ 'verde' if c.situacao == 'ativo' else 'vermelho' }}">{{ c.situacao|replace('_', ' ') }}</span> · aberto em {{ data_br(c.entregue_em) }}</p></div></div>
+{% if c.situacao == "aguardando_assinatura" %}
+<div class="cartao destaque"><h2>Falta assinar e digitalizar</h2>
+  <p>1. Gere o cartão preenchido, imprima e colha as duas assinaturas do signatário (e a digital, se for coletada). 2. Digitalize o cartão assinado e anexe abaixo: sem o digitalizado o cartão não é ativado e o selo do registro de firma não é emitido.</p>
+  <p><a class="botao" href="/balcao/cartoes/{{ c.id }}/modelo" target="_blank" rel="noopener">Gerar cartão para imprimir</a></p>
+  <form method="post" action="/balcao/cartoes/{{ c.id }}/digitalizar" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="campo inteira"><label class="obrigatorio">Cartão assinado digitalizado (PDF, JPG, PNG ou TIFF)</label>
+      <input type="file" name="digitalizacao" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,image/*" capture="environment" multiple required></div>
+    <div class="botoes"><button class="sucesso">Anexar digitalizado e ativar o cartão</button>
+      {% if atend and atend.situacao == "aberto" %}<a class="botao secundario" href="/balcao/{{ atend.id }}">Voltar ao atendimento</a>{% endif %}</div></form>
+</div>
+{% elif c.situacao == "ativo" %}<p class="nao-imprimir"><a class="botao secundario pequeno" href="/balcao/cartoes/{{ c.id }}/modelo" target="_blank" rel="noopener">Reimprimir cartão</a></p>{% endif %}
+<div class="grade g2">
+<div class="cartao"><h3>Signatário</h3>
+  <dl class="dl"><dt>Nome</dt><dd>{{ c.nome }}</dd><dt>CPF</dt><dd>{{ mascarar(c.documento) }}</dd><dt>Nascimento</dt><dd>{{ data_br(c.nascimento) }}</dd>
+  <dt>Filiação</dt><dd>{{ c.filiacao }}</dd><dt>Estado civil</dt><dd>{{ c.estado_civil }}</dd><dt>Nacionalidade</dt><dd>{{ c.nacionalidade }}</dd>
+  <dt>Profissão</dt><dd>{{ c.profissao }}</dd><dt>Endereço</dt><dd>{{ c.endereco }}</dd>
+  <dt>Documento</dt><dd>{{ c.doc_tipo }} nº {{ c.doc_numero }} – {{ c.doc_orgao }}, emitido em {{ data_br(c.doc_emissao) }}</dd>
+  <dt>Digital</dt><dd>{{ "coletada" if c.digital_coletada else "não coletada" }}</dd>{% if c.deficiencia_visual %}<dt>Observação</dt><dd>Signatário com deficiência visual (art. 567)</dd>{% endif %}</dl>
+  <h3>Requisitos conferidos</h3><ul>{% for k, texto, fund in REQ %}<li>{{ texto }} {% if req.get(k) %}<small class="fraco">– {{ req[k].por }} em {{ data_br(req[k].em) }}</small>{% endif %}</li>{% endfor %}</ul>
+</div>
+<div class="cartao"><h3>Assinaturas e documentos digitalizados</h3>
+  {% for d in digitalizacoes %}{% if d.tipo.startswith("image/") and d.tipo != "image/tiff" %}<p><img src="/balcao/digitalizacoes/{{ d.id }}" alt="Digitalização {{ d.nome }}" style="max-width:100%;border:1px solid var(--borda);border-radius:6px"></p>{% endif %}
+  <p><a href="/balcao/digitalizacoes/{{ d.id }}">{{ d.nome }}</a> <small class="fraco">SHA-256 {{ d.sha256[:12] }}…</small></p>
+  {% else %}<p class="suave">Nenhuma digitalização (cartões antigos). Confronte com o cartão físico arquivado.</p>{% endfor %}
+  {% if termos %}<h3>Termos de comparecimento</h3><ul>{% for t in termos %}<li><a href="/balcao/termos/{{ t.id }}">Termo nº {{ t.numero }}</a> <small class="fraco">{{ data_br(t.lavrado_em) }} · {{ t.situacao|replace("_", " ") }}</small></li>{% endfor %}</ul>{% endif %}
+</div></div>
+{% endblock %}

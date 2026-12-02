@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Guia de uso{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Guia de uso</h1><p>Como um ato percorre o sistema, do balcão ao selo.</p></div></div>
+<div class="trilha"><span class="feito">1 · Atendimento e protocolo</span><span class="feito">2 · Passo a passo do ato</span><span class="feito">3 · Conferência</span><span class="feito">4 · Cobrança</span><span class="feito">5 · Pagamento no caixa</span><span class="agora">6 · Selo SIEX</span><span>7 · Documento e centrais</span></div>
+<div class="grade g2">
+<div class="cartao">
+<h3>1. Abra o atendimento</h3>
+<p>Em <b>Novo atendimento</b>, escolha a atribuição, o ato e o apresentante (busque pelo CPF/CNPJ ou nome; se não existir, cadastre com os dados mínimos). O sistema gera o <b>protocolo</b> (ano/número), que reúne todos os atos, cobranças, pagamentos e selos do pedido.</p>
+<h3>2. Preencha o passo a passo</h3>
+<p>Cada etapa mostra os <b>dados necessários</b> e os <b>requisitos</b> do ato, com o fundamento legal. Para cada requisito, marque: <i>Atendido</i>, <i>Não se aplica</i>, <i>Dispensado</i> (exige justificativa) ou, no Registro de Imóveis, <i>Atendido pelo título</i> (CGJ/RN art. 291). Requisitos obrigatórios não podem ficar pendentes: o sistema não deixa avançar.</p>
+<h3>3. Envie para conferência</h3>
+<p>Na revisão, o sistema mostra a minuta, o cálculo dos emolumentos e qualquer pendência. A conferência é feita por quem tem a permissão (tabelião, registrador, substituto ou escrevente autorizado). Se a serventia ativar a <b>dupla conferência</b>, quem elaborou não pode conferir.</p>
+</div>
+<div class="cartao">
+<h3>4 e 5. Cobrança e caixa</h3>
+<p>Conferido o ato, a cobrança vai para o <b>caixa</b>, com a memória de cálculo (emolumento, FDJ, FRMP, FCRCPN, ISS e selo). O caixa recebe pelo número do protocolo, aceita pagamento parcial e misto e exige comprovante para PIX/cartão. Estornos são lançamentos compensatórios; nada é apagado.</p>
+<h3>6. Selo</h3>
+<p>Só com o pagamento confirmado (ou gratuidade fundamentada) o botão <b>Selar</b> é liberado. O sistema numera o ato no livro, consome o selo do estoque, gera o código de verificação e transmite ao SIEX.</p>
+<h3>7. Documento e centrais</h3>
+<p>Após o selo, imprima o documento definitivo com selo e emolumentos discriminados. As comunicações obrigatórias (CENSEC, CRC, SIRC, CENPROT, ONR, DOI, CNIB, COAF) entram na fila de <b>Centrais</b> com o prazo de cada uma.</p>
+<div class="aviso atencao"><span>Em <b>modo simulado</b>, nada é enviado de verdade: a fila mostra o que deve ser enviado. Faça o envio no portal da central e registre o número do recibo em <b>Centrais → Registrar envio manual</b>.</span></div>
+</div>
+</div>
+<div class="cartao">
+<h3>Perfis de acesso</h3>
+<table><thead><tr><th>Perfil</th><th>O que pode fazer</th></tr></thead><tbody>
+{% for chave, pf in PERFIS.items() %}<tr><td><b>{{ pf[0] }}</b></td><td><small>{{ pf[1]|sort|join(", ") }}</small></td></tr>{% endfor %}
+</tbody></table>
+</div>
+{% endblock %}

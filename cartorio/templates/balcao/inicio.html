@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titulo %}Firmas e autenticações{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Firmas e autenticações</h1><p>Balcão de reconhecimento de firmas, autenticações e cartões de autógrafo. O atendimento começa pelo cliente.</p></div></div>
+<div class="trilha"><span class="agora">1 · Cliente</span><span>2 · Serviços e prévia</span><span>3 · Realização, selo e etiqueta</span><span>4 · Encerramento</span><span>5 · Caixa</span></div>
+<div class="grade g2">
+<div>
+  <form method="get" class="cartao destaque" action="/balcao">
+    <h3>Novo atendimento</h3>
+    <p class="suave">Digite o nome ou o CPF/CNPJ do cliente. Se já tiver cadastro, os dados são puxados; se não, o sistema pede os dados obrigatórios da nota fiscal.</p>
+    <div class="botoes"><input name="q" value="{{ q }}" placeholder="Nome ou CPF/CNPJ do cliente" style="flex:1" autofocus required minlength="3" autocomplete="off"><button>Buscar</button></div>
+  </form>
+  {% if q %}
+  <div class="cartao">
+    <h3>Resultado para “{{ q }}”</h3>
+    {% for p in pessoas %}{% set falta = faltando(p) %}
+      <div class="linha-cliente" style="display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--borda);padding:8px 0">
+        <div><b>{{ p.nome }}</b><br><small class="suave">{{ mascarar(p.documento) or "sem CPF/CNPJ" }}{% if p.municipio %} · {{ p.municipio }}/{{ p.uf }}{% endif %}</small>
+          {% if falta %}<br><small class="etiqueta amarelo">Faltam dados da nota fiscal: {{ falta|join(", ") }}</small>{% endif %}</div>
+        {% if falta %}<a class="botao secundario pequeno" href="/balcao/cliente?pessoa_id={{ p.id }}">Completar e iniciar</a>
+        {% else %}<form method="post" action="/balcao/abrir" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="pessoa_id" value="{{ p.id }}"><button class="pequeno">Iniciar atendimento</button></form>{% endif %}
+      </div>
+    {% else %}
+      <p>Nenhum cliente encontrado.</p>
+    {% endfor %}
+    <p style="margin-top:12px"><a class="botao {{ 'secundario' if pessoas }}" href="/balcao/cliente?q={{ q|urlencode }}">+ Cadastrar novo cliente</a></p>
+  </div>
+  {% endif %}
+</div>
+<div class="cartao"><h3>Atendimentos de hoje e pendentes</h3>
+  <div class="tabela-rolagem"><table><thead><tr><th>Protocolo</th><th>Cliente</th><th>Situação</th><th class="num">Total</th></tr></thead><tbody>
+  {% for at in atendimentos %}<tr><td><a href="/balcao/{{ at.id }}">{{ at.protocolo_numero }}</a><br><small class="suave">{{ data_br(at.aberto_em) }} · {{ at.atendente or "" }}</small></td>
+    <td>{{ at.cliente }}</td><td><span class="etiqueta e-{{ at.situacao }}">{{ SIT[at.situacao] }}</span></td><td class="num">{{ reais(at.total) }}</td></tr>
+  {% else %}<tr><td colspan="4" class="suave">Nenhum atendimento em andamento.</td></tr>{% endfor %}
+  </tbody></table></div></div>
+</div>
+{% endblock %}

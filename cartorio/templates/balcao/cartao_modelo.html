@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Cartão de autógrafo nº {{ c.numero }}{% endblock %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:12px"><button type="button" class="secundario" data-imprimir="1">Imprimir</button><a class="botao secundario" href="/balcao/cartoes/{{ c.id }}">Voltar ao cartão</a></div>
+<article class="documento">
+  <header style="text-align:center"><b>{{ serventia.nome }}</b><br><small>CNS {{ serventia.cns }} · {{ serventia.endereco }}</small>
+    <h2 style="margin:14px 0 4px">CARTÃO DE AUTÓGRAFO Nº {{ c.numero }}</h2>
+    <p style="margin:0"><small>Código de Normas Extrajudicial da CGJ/RN, art. 566</small></p></header>
+  <table style="margin-top:18px;width:100%;border-collapse:collapse" class="ficha">
+    <tr><th>Nome</th><td colspan="3">{{ c.nome }}</td></tr>
+    <tr><th>CPF</th><td>{{ c.documento }}</td><th>Nascimento</th><td>{{ data_br(c.nascimento) }}</td></tr>
+    <tr><th>Filiação</th><td colspan="3">{{ c.filiacao }}</td></tr>
+    <tr><th>Estado civil</th><td>{{ c.estado_civil }}</td><th>Nacionalidade</th><td>{{ c.nacionalidade }}</td></tr>
+    <tr><th>Profissão</th><td colspan="3">{{ c.profissao }}</td></tr>
+    <tr><th>Endereço</th><td colspan="3">{{ c.endereco }}</td></tr>
+    <tr><th>Documento</th><td>{{ c.doc_tipo }} nº {{ c.doc_numero }}</td><th>Órgão / emissão</th><td>{{ c.doc_orgao }} · {{ data_br(c.doc_emissao) }}</td></tr>
+    <tr><th>Data</th><td colspan="3">{{ data_br(c.entregue_em) }}</td></tr>
+  </table>
+  {% if c.deficiencia_visual %}<p><small>Signatário com deficiência visual (CN TJRN, art. 567).</small></p>{% endif %}
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:46px">
+    <div style="border-top:1px solid #000;text-align:center;padding-top:4px">1ª assinatura<br><small>{{ c.nome }}</small></div>
+    <div style="border-top:1px solid #000;text-align:center;padding-top:4px">2ª assinatura<br><small>{{ c.nome }}</small></div>
+  </div>
+  <div style="display:grid;grid-template-columns:150px 1fr;gap:28px;margin-top:34px;align-items:end">
+    <div style="border:1px solid #000;height:110px;text-align:center;font-size:.75rem;padding-top:4px">Impressão digital<br>(facultativa)</div>
+    <div style="border-top:1px solid #000;text-align:center;padding-top:4px">Tabelião / escrevente autorizado (preposto)</div>
+  </div>
+  <p style="margin-top:22px"><small>Assinaturas lançadas na presença do preposto, mediante conferência do documento de identidade original.</small></p>
+</article>
+{% endblock %}

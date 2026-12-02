@@ -1,0 +1,205 @@
+"""Aplicação web (FastAPI): infraestrutura comum a todas as rotas."""
+from __future__ import annotations
+
+import json
+import time
+from collections import defaultdict
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from markupsafe import Markup
+
+from . import catalogo, selos, seguranca, servicos
+from . import validacao as v
+from .config import BASE, config
+from .db import conectar, um
+
+COOKIE = "cartorio_sessao"
+templates = Jinja2Templates(directory=str(BASE / "templates"))
+templates.env.globals.update(
+    reais=v.reais, data_br=v.data_br, ATRIBUICOES=catalogo.ATRIBUICOES, SITUACOES_ATO=servicos.SITUACOES_ATO,
+    PERFIS=seguranca.PERFIS, mascarar=seguranca.mascarar_documento, mascarar_texto=seguranca.mascarar_texto,
+)
+templates.env.filters["json"] = lambda s: json.loads(s or "{}")
+
+
+def qr_selo(codigo: str) -> Markup:
+    """QR Code que remete à consulta do ato no portal do TJRN (CN TJRN, arts. 121-G e 121-I)."""
+    try:
+        import segno
+    except ImportError:  # sem a biblioteca, o documento mostra só o endereço de consulta
+        return Markup("")
+    return Markup(segno.make(selos.url_consulta(codigo), error="m").svg_inline(scale=2, border=1, title=f"Selo {codigo}"))
+
+
+templates.env.globals.update(qr_selo=qr_selo, url_consulta=selos.url_consulta)
+
+
+class Redirecionar(Exception):
+    def __init__(self, url: str):
+        self.url = url
+
+
+class Proibido(Exception):
+    def __init__(self, msg: str = "Você não tem permissão para esta ação."):
+        self.msg = msg
+
+
+def ip_de(request: Request) -> str:
+    return request.client.host if request.client else ""
+
+
+def con_de(request: Request):
+    return request.state.con
+
+
+def usuario_de(request: Request):
+    u = getattr(request.state, "usuario", None)
+    if not u:
+        raise Redirecionar("/login?proximo=" + quote(str(request.url.path)))
+    return u
+
+
+def exigir(request: Request, permissao: str, atribuicao: str | None = None):
+    u = usuario_de(request)
+    if not seguranca.pode(u, permissao):
+        raise Proibido(f"Seu perfil não tem a permissão: {seguranca.PERMISSOES.get(permissao, permissao)}.")
+    if atribuicao and not seguranca.atua_em(u, atribuicao):
+        raise Proibido("Você não está habilitado(a) para esta atribuição.")
+    return u
+
+
+async def form_de(request: Request) -> dict:
+    f = await request.form()
+    if not request.state.sessao or f.get("csrf") != request.state.sessao["csrf"]:
+        raise Proibido("Formulário expirado ou inválido (proteção CSRF). Recarregue a página e tente novamente.")
+    return {k: (val if isinstance(val, str) else val) for k, val in f.multi_items()}
+
+
+def pagina(request: Request, nome: str, **ctx) -> HTMLResponse:
+    u = getattr(request.state, "usuario", None)
+    con = request.state.con
+    serv = servicos.serventia(con)
+    ctx.update(
+        request=request, usuario=u, serventia=serv, pode=lambda p: seguranca.pode(u, p),
+        csrf=request.state.sessao["csrf"] if getattr(request.state, "sessao", None) else "",
+        ok=request.query_params.get("ok", ""), erro=ctx.get("erro") or request.query_params.get("erro", ""),
+        tabela_homologada=bool(um(con, "SELECT 1 FROM tabela_emolumentos WHERE homologada = 1 LIMIT 1")),
+        modo_integracoes=config.modo_integracoes,
+    )
+    return templates.TemplateResponse(request, nome, ctx)
+
+
+def voltar(url: str, ok: str = "", erro: str = "") -> RedirectResponse:
+    url, marca, ancora = url.partition("#")
+    sep = "&" if "?" in url else "?"
+    if ok:
+        url += f"{sep}ok={quote(ok)}"
+    elif erro:
+        url += f"{sep}erro={quote(erro)}"
+    return RedirectResponse(url + marca + ancora, status_code=303)
+
+
+# ------------------------------------------------------------------ limitação de tentativas por IP
+_tentativas_ip: dict[str, list[float]] = defaultdict(list)
+
+
+def ip_bloqueado(ip: str) -> bool:
+    agora = time.time()
+    _tentativas_ip[ip] = [t for t in _tentativas_ip[ip] if agora - t < 600]
+    return len(_tentativas_ip[ip]) >= 20
+
+
+def falha_ip(ip: str) -> None:
+    _tentativas_ip[ip].append(time.time())
+
+
+ROTAS_PUBLICAS = ("/login", "/static", "/validar", "/privacidade", "/saude")
+ROTAS_SEM_TROCA = ("/trocar-senha", "/sair", "/mfa")
+
+
+def criar_app(caminho_banco: Path | None = None) -> FastAPI:
+    from .semente import inicializar
+
+    app = FastAPI(title="Sistema Cartorário RN", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.banco = caminho_banco or config.banco
+    con0 = conectar(app.state.banco)
+    senha = inicializar(con0)
+    con0.close()
+    if senha:
+        print("=" * 70)
+        print("  PRIMEIRO ACESSO – usuário: admin   senha provisória:", senha)
+        print("  A troca de senha e o MFA serão exigidos no primeiro login.")
+        print("=" * 70)
+    app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
+
+    @app.middleware("http")
+    async def contexto(request: Request, call_next):
+        con = conectar(app.state.banco)
+        request.state.con = con
+        request.state.usuario = None
+        request.state.sessao = None
+        try:
+            token = request.cookies.get(COOKIE)
+            s = seguranca.obter_sessao(con, token)
+            if s:
+                u = um(con, "SELECT * FROM usuarios WHERE id = ? AND ativo = 1", s["usuario_id"])
+                if u:
+                    request.state.sessao = s
+                    caminho = request.url.path
+                    if s["mfa_pendente"] and not caminho.startswith(("/login", "/static", "/sair", "/mfa")):
+                        return RedirectResponse("/login/mfa", status_code=303)
+                    if not s["mfa_pendente"]:
+                        request.state.usuario = u
+                        if u["trocar_senha"] and not caminho.startswith(ROTAS_SEM_TROCA + ("/static",)):
+                            return RedirectResponse("/trocar-senha", status_code=303)
+                        serv = servicos.serventia(con)
+                        precisa_mfa = serv["mfa_obrigatorio"] and u["perfil"] in seguranca.PERFIS_MFA_OBRIGATORIO and not u["mfa_ativo"]
+                        if precisa_mfa and not u["trocar_senha"] and not caminho.startswith(ROTAS_SEM_TROCA + ("/static",)):
+                            return RedirectResponse("/mfa/configurar?obrigatorio=1", status_code=303)
+            resp = await call_next(request)
+        except Redirecionar as r:
+            resp = RedirectResponse(r.url, status_code=303)
+        finally:
+            con.close()
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["Referrer-Policy"] = "same-origin"
+        resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        resp.headers["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                                                   "script-src 'self'; frame-ancestors 'none'; form-action 'self'")
+        if not request.url.path.startswith("/static"):
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    @app.exception_handler(Redirecionar)
+    async def _redir(request: Request, exc: Redirecionar):
+        return RedirectResponse(exc.url, status_code=303)
+
+    @app.exception_handler(Proibido)
+    async def _proibido(request: Request, exc: Proibido):
+        r = pagina(request, "erro.html", titulo="Acesso negado", mensagem=exc.msg)
+        r.status_code = 403
+        return r
+
+    @app.exception_handler(servicos.ErroFluxo)
+    async def _fluxo(request: Request, exc: servicos.ErroFluxo):
+        ref = request.headers.get("referer") or "/"
+        destino = ref.split("?")[0] if ref.startswith(str(request.base_url)) else "/"
+        return voltar(destino, erro=str(exc))
+
+    @app.exception_handler(404)
+    async def _404(request: Request, exc: HTTPException):
+        r = pagina(request, "erro.html", titulo="Página não encontrada", mensagem="O endereço não existe ou foi removido.")
+        r.status_code = 404
+        return r
+
+    from .rotas import acesso, admin, atos, balcao_rotas, caixa_rotas, lgpd_rotas, painel, pessoas, selos_rotas
+    for m in (acesso, painel, pessoas, balcao_rotas, atos, caixa_rotas, selos_rotas, lgpd_rotas, admin):
+        app.include_router(m.router)
+    return app

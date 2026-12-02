@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block titulo %}Matrícula {{ m.numero }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/modulo/ri">Registro de Imóveis</a> › Matrícula</div>
+<div class="cabecalho"><div><h1>Matrícula nº {{ m.numero }}</h1><p>{{ m.situacao|capitalize }} · aberta em {{ data_br(m.criado_em) }}</p></div></div>
+<div class="cartao"><dl class="dl">
+<dt>Imóvel</dt><dd>{{ m.descricao_imovel }}</dd><dt>Proprietário(s) atual(is)</dt><dd>{{ m.proprietarios }}</dd>
+{% if m.inscricao_municipal %}<dt>Inscrição municipal</dt><dd>{{ m.inscricao_municipal }}</dd>{% endif %}{% if m.ccir %}<dt>CCIR</dt><dd>{{ m.ccir }}</dd>{% endif %}{% if m.car %}<dt>CAR</dt><dd>{{ m.car }}</dd>{% endif %}
+</dl></div>
+<div class="cartao"><h3>Registros e averbações (sequência única – LRP art. 232)</h3>
+{% for l in lancamentos %}<div class="minuta" style="margin-bottom:10px"><b>{{ l.tipo }}-{{ l.sequencia }}/{{ m.numero }}</b> – {{ data_br(l.data) }}{% if l.ato_id %} · <a href="/atos/{{ l.ato_id }}/revisao">ato</a>{% endif %}
+{{ l.texto }}</div>
+{% else %}<p class="suave">Sem lançamentos no sistema (verifique o acervo físico/digitalizado).</p>{% endfor %}
+<p class="suave">Lançamentos não são editados: correções são feitas por averbação retificadora.</p>
+</div>
+{% endblock %}

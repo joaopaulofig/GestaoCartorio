@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Abrir cartão de autógrafo{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/balcao">Firmas e autenticações</a> › <a href="/balcao/{{ a.id }}">Atendimento {{ a.protocolo_numero }}</a> › Cartão de autógrafo</div>
+<div class="cabecalho"><div><h1>Abrir cartão de autógrafo</h1><p>Com o signatário presente. Depois de salvar, gere o cartão preenchido para o signatário assinar e anexe o digitalizado (obrigatório). O cartão é cobrado como registro de firma (Tabela TJRN 2200568).</p></div></div>
+<form method="post" action="/balcao/{{ a.id }}/cartao/novo" enctype="multipart/form-data" class="cartao destaque">
+  <input type="hidden" name="csrf" value="{{ csrf }}">{% if p.id %}<input type="hidden" name="pessoa_id" value="{{ p.id }}">{% endif %}
+  <h3>Qualificação do signatário (CN TJRN, art. 566, I e II)</h3>
+  <div class="campos">
+    <div class="campo inteira"><label class="obrigatorio">Nome completo</label><input name="nome" value="{{ p.nome or '' }}" required minlength="3"></div>
+    <div class="campo terco"><label class="obrigatorio">CPF</label><input name="documento" value="{{ p.documento or '' }}" data-mascara="cpf" inputmode="numeric" required></div>
+    <div class="campo terco"><label class="obrigatorio">Data de nascimento</label><input type="date" name="nascimento" value="{{ p.nascimento or '' }}" required></div>
+    <div class="campo terco"><label class="obrigatorio">Estado civil</label><select name="estado_civil" required><option value="">— selecione —</option>{% for e in ["Solteiro(a)", "Casado(a)", "Divorciado(a)", "Viúvo(a)", "Separado(a)", "União estável"] %}<option {{ "selected" if p.estado_civil == e }}>{{ e }}</option>{% endfor %}</select></div>
+    <div class="campo inteira"><label class="obrigatorio">Filiação</label><input name="filiacao" value="{{ p.filiacao or '' }}" required placeholder="Nome da mãe e do pai"></div>
+    <div class="campo terco"><label class="obrigatorio">Nacionalidade</label><input name="nacionalidade" value="{{ p.nacionalidade or 'Brasileira' }}" required></div>
+    <div class="campo terco"><label class="obrigatorio">Profissão</label><input name="profissao" value="{{ p.profissao or '' }}" required></div>
+    <div class="campo terco"><label>Telefone</label><input name="telefone" value="{{ p.telefone or '' }}"></div>
+    <div class="campo terco"><label class="obrigatorio">Documento de identidade</label><select name="doc_tipo">{% for d in ["RG", "CNH", "Carteira de trabalho", "Passaporte", "Carteira profissional (OAB, CRM…)", "RNM (estrangeiro)"] %}<option>{{ d }}</option>{% endfor %}</select></div>
+    <div class="campo terco"><label class="obrigatorio">Nº do documento</label><input name="rg" value="{{ p.rg or '' }}" required></div>
+    <div class="campo terco"><label class="obrigatorio">Órgão expedidor / UF</label><input name="rg_orgao" value="{{ p.rg_orgao or '' }}" required placeholder="SSP/RN"></div>
+    <div class="campo terco"><label class="obrigatorio">Data de emissão</label><input type="date" name="rg_emissao" value="{{ p.rg_emissao or '' }}" required></div>
+  </div>
+  <h3>Endereço</h3>
+  <div class="campos">
+    <div class="campo terco"><label>CEP</label><input name="cep" value="{{ p.cep or '' }}" inputmode="numeric"></div>
+    <div class="campo metade"><label class="obrigatorio">Logradouro</label><input name="logradouro" value="{{ p.logradouro or '' }}" required></div>
+    <div class="campo terco"><label>Número</label><input name="numero_end" value="{{ p.numero_end or '' }}"></div>
+    <div class="campo terco"><label>Bairro</label><input name="bairro" value="{{ p.bairro or '' }}"></div>
+    <div class="campo terco"><label>Município</label><input name="municipio" value="{{ p.municipio or '' }}"></div>
+    <div class="campo terco"><label>UF</label><select name="uf">{% for uf in UFS %}<option {{ "selected" if (p.uf or "RN") == uf }}>{{ uf }}</option>{% endfor %}</select></div>
+  </div>
+  <h3>Requisitos do cartão</h3>
+  {% for k, texto, fund in REQ %}
+  <div class="requisito obrig"><label class="texto"><input type="checkbox" name="req_{{ k }}" value="1" required {{ "checked" if marcados and marcados.get("req_" ~ k) }}> {{ texto }}</label><div class="fund">{{ fund }}</div></div>
+  {% endfor %}
+  <div class="requisito"><label class="texto"><input type="checkbox" name="digital_coletada" value="1"> Impressão digital coletada (facultativo; o signatário pode recusar)</label><div class="fund">CN TJRN, art. 566, parágrafo único</div></div>
+  <div class="requisito"><label class="texto"><input type="checkbox" name="deficiencia_visual" value="1"> Signatário com deficiência visual</label><div class="fund">CN TJRN, art. 567 (Prov. 177/2018-CGJ/RN)</div></div>
+  <div class="campos">
+    <div class="campo inteira"><label>Observação</label><input name="observacao" maxlength="500"></div>
+  </div>
+  <div class="botoes"><button>Salvar e gerar o cartão</button><a class="botao secundario" href="/balcao/{{ a.id }}#reconhecimento">Voltar</a></div>
+</form>
+{% endblock %}

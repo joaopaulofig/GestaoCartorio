@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Centrais{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Centrais e órgãos</h1><p>Fila única de comunicações obrigatórias, com prazo, tentativas e resposta.</p></div></div>
+{% if modo != "producao" %}<div class="aviso atencao"><span><b>Modo simulado.</b> Nenhuma central é acessada. Para cada item, faça o envio no portal oficial e registre o recibo aqui. O envio automático exige credenciamento e a especificação técnica de cada central (ver README).</span></div>{% endif %}
+<div class="cartao tabela-rolagem"><h3>Centrais configuradas</h3><table><thead><tr><th>Central</th><th>Finalidade</th><th>Credenciamento</th><th>Credenciais</th></tr></thead><tbody>
+{% for sigla, c in CENTRAIS.items() %}<tr><td><a href="?central={{ sigla|urlencode }}"><b>{{ sigla }}</b></a><br><small>{{ c[0] }}</small></td><td><small>{{ c[1] }}</small></td><td><small>{{ c[2] }}</small></td><td>{% if credenciado(sigla) %}<span class="etiqueta verde">configuradas</span>{% else %}<span class="etiqueta amarelo">ausentes</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<form method="get" class="cartao botoes"><select name="central" style="width:auto"><option value="">Todas as centrais</option>{% for s in CENTRAIS %}<option {{ "selected" if central == s }}>{{ s }}</option>{% endfor %}</select>
+<select name="situacao" style="width:auto"><option value="">Todas as situações</option>{% for k, n in SIT.items() %}<option value="{{ k }}" {{ "selected" if sit == k }}>{{ n }}</option>{% endfor %}</select><button class="secundario">Filtrar</button></form>
+<div class="cartao tabela-rolagem"><table><thead><tr><th>#</th><th>Central</th><th>Operação</th><th>Ato</th><th>Prazo</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
+{% for i in itens %}<tr><td>{{ i.id }}</td><td>{{ i.central }}</td><td>{{ i.operacao }}<br><small class="fraco">{{ data_br(i.criado_em) }} · {{ i.tentativas }} tentativa(s)</small><br><small class="suave">{{ i.resposta[:180] }}</small></td>
+<td>{% if i.ato_id %}<a href="/atos/{{ i.ato_id }}/revisao">#{{ i.ato_id }}</a>{% endif %}</td><td>{{ i.prazo }}</td><td><span class="etiqueta e-{{ i.situacao }}">{{ SIT.get(i.situacao, i.situacao) }}</span></td>
+<td>{% if pode("integracao.gerir") and i.situacao not in ("enviado","enviado_manual") %}
+<form method="post" action="/integracoes/{{ i.id }}/reprocessar" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario pequeno">Reprocessar</button></form>
+<details><summary><small>Registrar envio manual</small></summary><form method="post" action="/integracoes/{{ i.id }}/manual"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="protocolo_externo" placeholder="Nº do recibo/protocolo da central" required><button class="pequeno">Registrar</button></form></details>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="suave">Fila vazia.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
