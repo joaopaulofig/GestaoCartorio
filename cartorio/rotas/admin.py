@@ -19,7 +19,7 @@ from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
 
 router = APIRouter()
 
-CAMPOS_SERV = ["nome", "cns", "municipio", "endereco", "oficial", "substituto", "encarregado_nome", "encarregado_email",
+CAMPOS_SERV = ["nome", "cns", "municipio", "encarregado_nome", "encarregado_email",
                "classe_prov213", "url_validacao_selo"]
 
 

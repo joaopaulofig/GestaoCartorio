@@ -418,6 +418,27 @@ COLUNAS_V2 = {
         "certidao_validade_dias": "INTEGER NOT NULL DEFAULT 30",
         "censec_dias_uteis": "INTEGER NOT NULL DEFAULT 5",
         "saldo_206a_dias": "INTEGER NOT NULL DEFAULT 5",
+        # versão 5: cadastro da serventia alinhado ao Justiça Aberta (CNJ, Prov. 218/2026)
+        "cnpj": "TEXT NOT NULL DEFAULT ''",
+        "ja_denominacao_padrao": "TEXT NOT NULL DEFAULT ''",
+        "ja_situacao_serventia": "TEXT NOT NULL DEFAULT 'provida'",
+        "ja_data_instalacao": "TEXT NOT NULL DEFAULT ''",
+        "cep": "TEXT NOT NULL DEFAULT ''",
+        "bairro": "TEXT NOT NULL DEFAULT ''",
+        "comarca": "TEXT NOT NULL DEFAULT ''",
+        "distrito": "TEXT NOT NULL DEFAULT ''",
+        "telefone": "TEXT NOT NULL DEFAULT ''",
+        "email": "TEXT NOT NULL DEFAULT ''",
+        "site": "TEXT NOT NULL DEFAULT ''",
+        "horario_funcionamento": "TEXT NOT NULL DEFAULT ''",
+        "oficial_cpf": "TEXT NOT NULL DEFAULT ''",
+        "ja_situacao_responsavel": "TEXT NOT NULL DEFAULT 'titular'",
+        "oficial_ato": "TEXT NOT NULL DEFAULT ''",
+        "oficial_inicio": "TEXT NOT NULL DEFAULT ''",
+        "ja_unidade_interligada": "TEXT NOT NULL DEFAULT ''",
+        "ja_conferido_em": "TEXT NOT NULL DEFAULT ''",
+        "ja_conferido_por": "TEXT NOT NULL DEFAULT ''",
+        "ja_ultima_consulta": "TEXT NOT NULL DEFAULT ''",
     },
     "tabela_emolumentos": {
         "servico": "TEXT NOT NULL DEFAULT ''",
@@ -465,6 +486,26 @@ COLUNAS_V2 = {
 }
 
 ESQUEMA_V2 = r"""
+CREATE TABLE IF NOT EXISTS serventia_substitutos (
+    id INTEGER PRIMARY KEY,
+    nome TEXT NOT NULL,
+    cpf TEXT NOT NULL DEFAULT '',
+    cargo TEXT NOT NULL DEFAULT 'substituto',
+    ato_designacao TEXT NOT NULL DEFAULT '',
+    inicio TEXT NOT NULL DEFAULT '',
+    fim TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS justica_aberta_envios (
+    id INTEGER PRIMARY KEY,
+    tipo TEXT NOT NULL,
+    referencia TEXT NOT NULL,
+    lancado_em TEXT NOT NULL,
+    usuario_id INTEGER,
+    resumo TEXT NOT NULL DEFAULT '{}',
+    observacao TEXT NOT NULL DEFAULT '',
+    UNIQUE (tipo, referencia)
+);
 CREATE TABLE IF NOT EXISTS selo_eventos (
     id INTEGER PRIMARY KEY,
     selo_id INTEGER NOT NULL REFERENCES selos(id),
