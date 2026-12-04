@@ -9,7 +9,7 @@ Pesquisa feita em 04/12/2026. Para cada central há uma ficha com o protocolo, a
 | SIEX (TJRN) | SOAP/XML | Login e senha do webservice | Pública (manual 2.7) | Cliente completo; falta credencial |
 | ON-RTDPJ (índices) | REST/JSON | Bearer token do Autenticador ONRTDPJ | Pública (nov/2026) | Rotas do manual; falta token |
 | CRC Nacional | SOAP/XML, mensagem assinada em Base64 | Usuário CRC + certificado ICP-Brasil | Pública (2017, pedir versão atual) | Rotas e envelope; falta credencial |
-| ONR / SAEC | SOAP/XML (WS Ofício) | Chave + token de login, SHA-1, IP liberado | Parcial (e-book da Certidão Automática) | Rotas e hash; falta chave e URL |
+| ONR / SAEC | SOAP/XML (WS Ofício) | Chave + token de login, SHA-1, IP liberado | Parcial (e-book da Certidão Automática) | Login, token e hash; falta chave e URL |
 | CENPROT | REST/JSON em lotes | "Autenticação forte" (definida pela central) | Parcial (Prov. CNJ 225/2026, Anexo VIII) | Normalização do leiaute; rotas provisórias |
 | CENSEC | Webservice | Credencial de integrador + ICP-Brasil | Restrita (CNB-CF) | Interface pronta; falta manual |
 | e-Notariado | API | Credencial de integrador | Restrita (CNB-CF) | Interface pronta; falta manual |
@@ -17,7 +17,7 @@ Pesquisa feita em 04/12/2026. Para cada central há uma ficha com o protocolo, a
 | SIRC | Portal e webservice | Certificado ICP-Brasil | Restrita (Dataprev) | Envio manual ou via CRC |
 | Receita (CPF) | Via CRC | Mesma da CRC | Convênio RFB × Arpen | Depende da CRC |
 | CNIB 2.0 | Portal web | Certificado A3 ou em nuvem | Só portal | Checklist e recibo |
-| DOI | Arquivo JSON no DOI-Web | gov.br + certificado/procuração e-CAC | Leiaute público | Checklist; geração do JSON a fazer |
+| DOI | Arquivo JSON no DOI-Web | gov.br + certificado/procuração e-CAC | Leiaute público | Gera o arquivo do mês com pendências por ato |
 | COAF (Siscoaf) | Portal web | gov.br com certificado | Só portal | Checklist e recibo |
 
 ## 2. Como o sistema trata as credenciais
@@ -59,6 +59,7 @@ Pesquisa feita em 04/12/2026. Para cada central há uma ficha com o protocolo, a
 - **Protocolo:** SOAP (namespace WSOficio). Métodos ObterXMLSolicitacoes_v4, DevolverCertidao, EnviarAnexoCertidao_DocID, FinalizarRespostaCertidao, InformarCustasCertidao.
 - **Autenticação:** o Login devolve um token de 6 caracteres, de uso único e válido por 8 horas; cada chamada leva SHA-1(chave + token). Acesso restrito por IP. Anexos em PDF ou P7S assinados com ICP-Brasil.
 - **Manual:** e-book "Integração da Certidão Automática" (onr.org.br).
+- **No sistema:** antes de cada chamada o adaptador faz o Login, lê o token da resposta e envia o hash SHA-1(chave + token).
 - **Como obter:** pedir a chave e a liberação do IP fixo do servidor a oficioeletronico@onr.org.br.
 - **Pedir ao ONR:** WSDL e URLs de homologação e produção, manual do e-Protocolo (títulos) e do SREI.
 - **Variáveis:** `CARTORIO_ONR_CHAVE`, `CARTORIO_ONR_URL`.
@@ -108,7 +109,7 @@ Pesquisa feita em 04/12/2026. Para cada central há uma ficha com o protocolo, a
 - **Protocolo:** DOI-Web (`https://doi.rfb.gov.br/`) com importação de arquivo JSON (JSON Schema 2020-12; leiaute em `doi.rfb.gov.br/api/layout-doiweb.json`). Sem webservice nem homologação.
 - **Autenticação:** gov.br prata ou ouro e certificado do titular ou de procurador com procuração digital no e-CAC.
 - **Prazo:** último dia útil do mês seguinte ao ato.
-- **Próximo passo no código:** gerar o JSON no leiaute a partir dos atos do mês.
+- **No sistema:** Centrais → "DOI do mês" lista os atos com DOI, mostra o que falta em cada um (CIB, código IBGE, endereço, CPF/CNPJ válido etc.) e baixa o arquivo `doi-AAAA-MM.json` só com as declarações completas. Antes de usar em produção, validar um arquivo contra o schema oficial (doi.rfb.gov.br/api/layout-doiweb.json), porque o manual não traz o nome exato dos contêineres de alienantes e adquirentes.
 
 ### COAF – Siscoaf
 - **Protocolo:** portal web, sem webservice para notários e registradores.

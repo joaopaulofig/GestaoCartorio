@@ -226,3 +226,25 @@ async def manual(request: Request, iid: int):
     integracoes.registrar_envio_manual(con, iid, proto[:120], u["login"])
     auditoria.registrar(con, "integracao.manual", u, "integracao", iid, {"protocolo_externo": proto}, ip_de(request))
     return voltar("/integracoes", ok="Envio manual registrado.")
+
+
+@router.get("/integracoes/doi")
+def doi_mes(request: Request, ano: int = 0, mes: int = 0, baixar: int = 0):
+    """DOI do mês: relatório de pendências por ato e arquivo JSON para importar no DOI-Web."""
+    from datetime import date as _d
+    from fastapi.responses import Response
+    from ..integracoes import doi
+    con = con_de(request)
+    u = exigir(request, "integracao.gerir")
+    hoje = _d.today()
+    if not ano or not mes:
+        ano, mes = (hoje.year, hoje.month - 1) if hoje.month > 1 else (hoje.year - 1, 12)
+    serv = um(con, "SELECT * FROM serventia WHERE id = 1")
+    ibge = (serv["nfse_cod_municipio"] if serv and "nfse_cod_municipio" in serv.keys() else "") or ""
+    conteudo, relatorio = doi.arquivo_do_mes(con, ano, mes, ibge)
+    if baixar:
+        auditoria.registrar(con, "doi.arquivo", u, "doi", f"{ano}-{mes:02d}", {"atos": len(relatorio)}, ip_de(request))
+        return Response(conteudo, media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="doi-{ano}-{mes:02d}.json"'})
+    prontas = sum(1 for r in relatorio if not r["pendencias"])
+    return pagina(request, "integracoes/doi.html", ano=ano, mes=mes, relatorio=relatorio, prontas=prontas)

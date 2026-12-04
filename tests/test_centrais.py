@@ -74,3 +74,43 @@ def test_operacoes_do_catalogo_sao_roteadas():
     assert resolver_operacao("CENSEC", "Comunicação ao RCTO – Registro Central de Testamentos On-line") == "comunicar_rcto"
     assert resolver_operacao("CENSEC", "Comunicação à CESDI") == "comunicar_cesdi"
     assert resolver_operacao("CRC", "Pedido de certidão via CRC (e-Protocolo)") == "obter2aViaCertidaoPendente"
+
+
+def test_onr_faz_login_e_usa_hash_do_token(monkeypatch):
+    import hashlib
+    monkeypatch.setenv("CARTORIO_ONR_HML_CHAVE", "CHAVE")
+    monkeypatch.setenv("CARTORIO_ONR_HML_URL", "https://hml.onr")
+    chamadas = []
+
+    def transporte(req, amb):
+        chamadas.append(req)
+        if req.cabecalhos["SOAPAction"].endswith("Login"):
+            return 200, b"<s:Envelope><s:Body><LoginResponse><LoginResult>X1Y2Z3</LoginResult></LoginResponse></s:Body></s:Envelope>"
+        return 200, b"<ok/>"
+    r = adaptador("ONR").enviar("Pedido recebido pelo SAEC (certidão digital)", {}, "homologacao", transporte)
+    assert r.situacao == "enviado" and len(chamadas) == 2
+    assert hashlib.sha1(b"CHAVEX1Y2Z3").hexdigest() in chamadas[1].corpo.decode()
+
+
+def test_doi_monta_declaracao_e_aponta_pendencias():
+    from cartorio.integracoes import doi
+    ato = {"atribuicao": "notas", "tipo": "NOT-ESC-CV", "folha": "12", "livro": "L-50", "numero_ato": "7",
+           "concluido_em": "2026-11-10T10:00:00", "criado_em": "2026-11-10"}
+    dados = {"vend_cpf": "529.982.247-25", "comp_cpf": "11144477735", "valor_negocio": "250.000,00", "valor_venal": "200000",
+             "matricula": "1234", "cib": "ABCD1234", "inscricao": "01.02.003", "tipo_logradouro": "Rua", "logradouro": "das Flores",
+             "numero_imovel": "10", "bairro": "Centro", "cep": "59650-000", "tipo_imovel": "Casa"}
+    dec, pend = doi.declaracao(ato, dados, "2400208")
+    assert pend == []
+    assert dec["tipoDeclaracao"] == "0" and dec["tipoServico"] == "1" and dec["tipoOperacaoImobiliaria"] == "11"
+    assert dec["valorOperacaoImobiliaria"] == 250000.0 and dec["matricula"] == "0001234" and dec["tipoImovel"] == "67"
+    assert dec["alienantes"][0]["ni"] == "52998224725" and dec["adquirentes"][0]["participacao"] == 100
+    dec2, pend2 = doi.declaracao(ato, {"vend_cpf": "123", "valor_negocio": ""}, "")
+    assert any("CIB" in p for p in pend2) and any("inválido" in p for p in pend2) and dec2["indicadorNaoConstaValorOperacaoImobiliaria"]
+
+
+def test_tela_doi_do_mes(cliente):
+    cliente.entrar("oficial")
+    r = cliente.get("/integracoes/doi?ano=2026&mes=11")
+    assert r.status_code == 200 and "DOI" in r.text
+    r = cliente.get("/integracoes/doi?ano=2026&mes=11&baixar=1")
+    assert r.status_code == 200 and r.json() == {"declaracoes": []}

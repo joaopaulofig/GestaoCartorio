@@ -277,8 +277,27 @@ class ONRWSOficio(AdaptadorSoap):
     """WS Ofício do SAEC: login devolve token de 6 caracteres (uso único, 8 h); cada chamada leva SHA-1(chave+token)."""
     namespace = "http://tempuri.org/WSOficio"
     servicos = {op: ("/WSOficio.asmx", f"http://tempuri.org/WSOficio/{op}") for op in (
-        "ObterXMLSolicitacoes_v4", "DevolverCertidao", "EnviarAnexoCertidao_DocID", "FinalizarRespostaCertidao",
+        "Login", "ObterXMLSolicitacoes_v4", "DevolverCertidao", "EnviarAnexoCertidao_DocID", "FinalizarRespostaCertidao",
         "InformarCustasCertidao")}
+
+    def login(self, ambiente: str, transporte=None) -> str:
+        """Chama o serviço Login com a chave do cartório e devolve o token de 6 caracteres."""
+        import re as _re
+        req = self.montar("Login", {"Chave": self._var("CHAVE", ambiente)}, ambiente)
+        status, corpo = (transporte or self._transporte)(req, ambiente)
+        texto = corpo.decode("utf-8", "replace")
+        m = _re.search(r"<(?:\w+:)?(?:LoginResult|Token)>\s*([A-Za-z0-9]{6})\s*<", texto)
+        if status >= 300 or not m:
+            raise ErroConfiguracao(f"Login no ONR falhou (HTTP {status}): {texto[:300]}")
+        return m.group(1)
+
+    def enviar(self, operacao, payload, ambiente, transporte=None):
+        if ambiente != "simulado" and operacao != "Login" and not self.faltando(ambiente):
+            try:
+                payload = {**payload, "_token": self.login(ambiente, transporte), "_ambiente": ambiente}
+            except Exception as e:
+                return Resultado("erro", str(e))
+        return super().enviar(operacao, payload, ambiente, transporte)
 
     def hash_acesso(self, token: str, ambiente: str) -> str:
         return hashlib.sha1((self._var("CHAVE", ambiente) + token).encode("utf-8")).hexdigest()
@@ -288,6 +307,7 @@ class ONRWSOficio(AdaptadorSoap):
         token = dados.pop("_token", "")
         if token:
             dados = {"Hash": self.hash_acesso(token, dados.pop("_ambiente", "producao")), **dados}
+        dados.pop("_ambiente", None)
         return dados
 
 
