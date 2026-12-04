@@ -16,6 +16,7 @@
     <a href="/" class="{{ 'ativo' if caminho == '/' }}">{{ icone("painel") }} Painel</a>
     {% if pode("protocolo.ver") %}<a href="/protocolos" class="{{ 'ativo' if caminho.startswith('/protocolos') }}">{{ icone("protocolo") }} Protocolos</a>{% endif %}
     {% if pode("pessoa.ver") %}<a href="/pessoas" class="{{ 'ativo' if caminho.startswith('/pessoas') }}">{{ icone("pessoa") }} Pessoas</a>{% endif %}
+    {% if pode("protocolo.ver") %}<a href="/tarefas" class="{{ 'ativo' if caminho.startswith('/tarefas') }}">{{ icone("lista") }} Minhas tarefas</a><a href="/prazos" class="{{ 'ativo' if caminho.startswith('/prazos') }}">{{ icone("livro") }} Prazos</a>{% endif %}
     {% if pode("protocolo.criar") and "notas" in serventia.atribuicoes.split(",") %}<a href="/balcao" class="{{ 'ativo' if caminho.startswith('/balcao') }}">{{ icone("pena") }} Firmas e autenticações</a>{% endif %}
     {% if pode("protocolo.ver") %}
     <div class="grupo">Atribuições</div>

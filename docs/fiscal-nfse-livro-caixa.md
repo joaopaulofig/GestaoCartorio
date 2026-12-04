@@ -48,3 +48,21 @@ Feriados municipais e pontos facultativos cadastráveis; os prazos de prenotaç�
 ## 7. O que continua fora (planos 10 e 11)
 
 Ondas 1 a 7 do plano de implementação (motor de procedimento, exigências, prazos por especialidade, habilitação do Registro Civil, lote de protesto e demais) **não** foram feitas nesta versão; o plano continua válido.
+
+## 8. Onda 1 (motor de procedimento) – primeira entrega
+
+Implementado em 04/12/2026 (`cartorio/procedimentos.py`, testes em `tests/test_procedimentos.py`).
+
+**Feito**
+- Visão `pedidos` (o protocolo atual é o Pedido). Cada ato não-balcão ganha um **Procedimento** (migração automática e idempotente dos atos existentes, sem alterar nenhum ato selado), com número jurídico (prenotação no RI) e histórico somente inclusão.
+- **Eixos de situação** lado a lado na tela do procedimento: fase, qualificação, escrituração, financeiro, selo, livro e entrega. São derivados do estado real do ato, da cobrança e dos selos, para nunca divergirem.
+- **Prazos** (painel com vence hoje, em 3 dias, vencidos): RI (10 e 20 dias úteis, com o calendário da serventia), cumprimento de exigência (data informada) e retirada (configuração operacional de 30 dias, não é prazo legal). Prazo vencido gera **tarefa para o oficial** e nunca cancela nada.
+- **Tarefas e Minhas tarefas** por papel (atendente, escrevente, oficial, caixa), por prazo e, no RI, pela ordem da prenotação. Criadas e encerradas automaticamente conforme a fase.
+- **Exigências, rodadas e nota devolutiva**: exigência com fundamento; reingresso abre nova rodada preservando a anterior; exigência em rodada posterior exige justificativa (LRP art. 198); nota devolutiva imprimível.
+- **Entrega**: retirada com nome e documento, só depois de formalizado e quitado.
+
+**Ainda falta na onda 1**
+- Cobrança no momento certo por especialidade (hoje continua a regra anterior: cobrança na conferência).
+- Fases configuráveis por tipo de ato (as fases hoje são derivadas e iguais para todos) e distribuição manual de tarefas.
+- Aviso ao cliente, "dúvida" como procedimento ligado, reunião de prenotação e registros num único procedimento, `minutas` e `participacoes`.
+- Prazos legais por espécie além do RI, pendentes das conferências do capítulo 12.

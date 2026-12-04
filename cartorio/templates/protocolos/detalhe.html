@@ -24,7 +24,7 @@
   </form>{% endif %}</div>
   <table><thead><tr><th>Ato</th><th>Livro / folha / nº</th><th>Selos</th><th>Situação</th><th class="num">Valor</th></tr></thead><tbody>
   {% for a in atos %}{% set t = catalogo.tipo(a.tipo) %}
-  <tr><td><a href="/atos/{{ a.id }}"><b>{{ t.nome }}</b></a><br><small class="suave">#{{ a.id }}{% if prazos.get(a.id) %} · registro até {{ prazos[a.id].registro.strftime("%d/%m/%Y") }} · eficácia até {{ prazos[a.id].eficacia.strftime("%d/%m/%Y") }}{% endif %}</small></td>
+  <tr><td><a href="/atos/{{ a.id }}"><b>{{ t.nome }}</b></a><br><small class="suave">#{{ a.id }} · <a href="/atos/{{ a.id }}/procedimento">procedimento</a>{% if prazos.get(a.id) %} · registro até {{ prazos[a.id].registro.strftime("%d/%m/%Y") }} · eficácia até {{ prazos[a.id].eficacia.strftime("%d/%m/%Y") }}{% endif %}</small></td>
   <td>{% if a.numero_ato %}{{ a.livro or "—" }} / {{ a.folha or "—" }} / {{ a.numero_ato }}{% else %}—{% endif %}</td>
   <td>{% for s in selos if s.ato_id == a.id %}<a href="/selos/{{ s.codigo }}" class="mono">{{ s.codigo }}</a>{% if s.situacao == "cancelado" %} <span class="etiqueta vermelho">cancelado</span>{% endif %}<br>{% else %}—{% endfor %}</td>
   <td><span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span>{% if a.gratuito %} <span class="etiqueta roxo">gratuito</span>{% endif %}</td>

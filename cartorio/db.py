@@ -410,6 +410,7 @@ COLUNAS_V2 = {
         "tec_versao": "TEXT NOT NULL DEFAULT 'v4.0'",
         "tec_contato": "TEXT NOT NULL DEFAULT ''",
         "livro_ano_abertura": "TEXT NOT NULL DEFAULT ''",
+        "prazo_retirada_dias": "INTEGER NOT NULL DEFAULT 30",
     },
     "tabela_emolumentos": {
         "servico": "TEXT NOT NULL DEFAULT ''",
@@ -600,6 +601,83 @@ CREATE TRIGGER IF NOT EXISTS livro_despesas_sem_delete BEFORE DELETE ON livro_de
 BEGIN SELECT RAISE(ABORT, 'despesa não se apaga: lance um estorno'); END;
 CREATE TRIGGER IF NOT EXISTS livro_despesas_sem_update BEFORE UPDATE ON livro_despesas
 BEGIN SELECT RAISE(ABORT, 'despesa não se altera: lance um estorno e um novo lançamento'); END;
+
+-- versão 4, onda 1: motor de procedimento (o protocolo atual é o Pedido; ver docs/03)
+CREATE VIEW IF NOT EXISTS pedidos AS SELECT * FROM protocolos;
+
+CREATE TABLE IF NOT EXISTS procedimentos (
+    id INTEGER PRIMARY KEY,
+    pedido_id INTEGER NOT NULL REFERENCES protocolos(id),
+    ato_id INTEGER NOT NULL UNIQUE REFERENCES atos(id),
+    atribuicao TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    numero_juridico TEXT NOT NULL,
+    responsavel_id INTEGER REFERENCES usuarios(id),
+    rodada INTEGER NOT NULL DEFAULT 1,
+    entrega_em TEXT,
+    entregue_nome TEXT NOT NULL DEFAULT '',
+    entregue_documento TEXT NOT NULL DEFAULT '',
+    entregue_por INTEGER,
+    criado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_proc_pedido ON procedimentos(pedido_id);
+
+CREATE TABLE IF NOT EXISTS procedimento_eventos (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    quando TEXT NOT NULL,
+    usuario_id INTEGER,
+    evento TEXT NOT NULL,
+    detalhes TEXT NOT NULL DEFAULT ''
+);
+CREATE TRIGGER IF NOT EXISTS proc_eventos_sem_update BEFORE UPDATE ON procedimento_eventos BEGIN SELECT RAISE(ABORT, 'histórico somente inclusão'); END;
+CREATE TRIGGER IF NOT EXISTS proc_eventos_sem_delete BEFORE DELETE ON procedimento_eventos BEGIN SELECT RAISE(ABORT, 'histórico somente inclusão'); END;
+
+CREATE TABLE IF NOT EXISTS prazos (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    chave TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    base_legal TEXT NOT NULL DEFAULT '',
+    inicio TEXT NOT NULL,
+    fim TEXT NOT NULL,
+    regra TEXT NOT NULL DEFAULT '',
+    cumprido_em TEXT,
+    cumprido_por INTEGER,
+    UNIQUE (procedimento_id, chave)
+);
+
+CREATE TABLE IF NOT EXISTS tarefas (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    chave TEXT NOT NULL,
+    titulo TEXT NOT NULL,
+    papel TEXT NOT NULL,
+    pessoa_id INTEGER REFERENCES usuarios(id),
+    vencimento TEXT,
+    situacao TEXT NOT NULL DEFAULT 'aberta',
+    criada_em TEXT NOT NULL,
+    concluida_em TEXT,
+    UNIQUE (procedimento_id, chave)
+);
+CREATE INDEX IF NOT EXISTS idx_tarefas_situacao ON tarefas(situacao, papel);
+
+CREATE TABLE IF NOT EXISTS exigencias (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    rodada INTEGER NOT NULL,
+    item TEXT NOT NULL,
+    fundamento TEXT NOT NULL,
+    justificativa TEXT NOT NULL DEFAULT '',
+    prazo_ate TEXT,
+    situacao TEXT NOT NULL DEFAULT 'aberta',
+    formulada_por INTEGER,
+    formulada_em TEXT NOT NULL,
+    resolvida_por INTEGER,
+    resolvida_em TEXT,
+    observacao TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_exigencias_proc ON exigencias(procedimento_id);
 
 CREATE TABLE IF NOT EXISTS feriados (
     data TEXT PRIMARY KEY,

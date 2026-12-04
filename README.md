@@ -227,3 +227,8 @@ python -m pytest -q
 - **Livro caixa**: Livro Diário Auxiliar da Receita e da Despesa (Prov. CNJ 45/2015), com despesas, balanço anual, CSV e termos.
 - **Administração → Calendário**: feriados municipais que alteram os prazos do RI.
 Detalhes e pendências em `docs/fiscal-nfse-livro-caixa.md`.
+
+## Onda 1: procedimento
+
+- **Minhas tarefas** e **Prazos** no menu; cada ato tem a tela do **procedimento** (link "procedimento" no protocolo) com eixos de situação, exigências, rodadas, nota devolutiva e entrega.
+- A migração dos atos existentes é automática na inicialização e não altera atos selados.

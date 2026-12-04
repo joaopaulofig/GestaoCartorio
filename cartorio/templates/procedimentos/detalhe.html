@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titulo %}Procedimento {{ p.numero_juridico }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/protocolos/{{ p.pedido_id }}">Pedido</a> › Procedimento {{ p.numero_juridico }}</div>
+<div class="cabecalho"><div><h1>{{ nome_ato }}</h1><p>Procedimento <b>{{ p.numero_juridico }}</b> · {{ ATRIBUICOES[p.atribuicao][0] }} · rodada de qualificação {{ p.rodada }}</p></div>
+<div class="botoes"><a class="botao secundario" href="/atos/{{ ato.id }}">Abrir o ato</a><a class="botao secundario" href="/procedimentos/{{ p.id }}/nota-devolutiva">Nota devolutiva</a></div></div>
+<h3>Eixos de situação</h3>
+<div class="grade g4" style="margin-bottom:16px">
+  <div class="kpi"><span>Fase</span><b style="font-size:1rem">{{ e.fase_nome }}</b></div>
+  <div class="kpi"><span>Qualificação</span><b style="font-size:1rem">{{ e.qualificacao }}</b><small>{{ e.exigencias_abertas }} exigência(s) aberta(s)</small></div>
+  <div class="kpi"><span>Escrituração</span><b style="font-size:1rem">{{ e.escrituracao }}</b></div>
+  <div class="kpi {{ 'alerta' if e.financeiro in ('cobrança emitida','parcial') else 'ok' if e.financeiro in ('quitada','gratuita') }}"><span>Financeiro</span><b style="font-size:1rem">{{ e.financeiro }}</b></div>
+  <div class="kpi"><span>Selo</span><b style="font-size:1rem">{{ e.selo }}</b></div>
+  <div class="kpi"><span>Livro</span><b style="font-size:1rem">{{ e.livro }}</b></div>
+  <div class="kpi"><span>Entrega</span><b style="font-size:1rem">{{ e.entrega }}</b></div>
+  <div class="kpi"><span>Ato</span><b style="font-size:1rem">{{ SITUACOES_ATO[ato.situacao] }}</b></div>
+</div>
+{% if tarefas %}<div class="aviso info"><span><b>Tarefas abertas:</b> {% for t in tarefas %}{{ t.titulo }} ({{ PAPEIS[t.papel] }}){% if not loop.last %}; {% endif %}{% endfor %}</span></div>{% endif %}
+<div class="grade g2">
+<div class="cartao"><h3>Prazos</h3><table><tbody>{% for z in prazos %}<tr><td>{{ z.tipo }}<br><small class="suave">{{ z.base_legal }}</small></td><td>{{ data_br(z.fim) }}</td><td><span class="etiqueta e-{{ 'erro' if z.situacao == 'vencido' else z.situacao }}">{{ z.situacao }}</span></td></tr>{% else %}<tr><td class="suave">Sem prazos para este procedimento.</td></tr>{% endfor %}</tbody></table></div>
+<div class="cartao"><h3>Entrega ao cliente</h3>
+{% if p.entrega_em %}<p>Retirado em {{ data_br(p.entrega_em) }} por <b>{{ p.entregue_nome }}</b> (doc. {{ p.entregue_documento }}).</p>
+{% elif ato.situacao == "selado" and pode("protocolo.criar") %}<form method="post" action="/procedimentos/{{ p.id }}/entrega"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="campos"><div class="campo metade"><label>Nome de quem retira</label><input name="nome" required></div><div class="campo metade"><label>Documento de identificação</label><input name="documento" required></div></div><button>Registrar retirada</button></form>
+{% else %}<p class="suave">O documento fica disponível depois que o ato é formalizado e selado.</p>{% endif %}</div>
+</div>
+<div class="cartao"><h3>Exigências e rodadas</h3>
+<table><thead><tr><th>Rodada</th><th>Exigência</th><th>Fundamento</th><th>Situação</th><th></th></tr></thead><tbody>
+{% for x in exigencias %}<tr><td>{{ x.rodada }}</td><td>{{ x.item }}{% if x.justificativa %}<br><small class="suave">Justificativa: {{ x.justificativa }}</small>{% endif %}{% if x.prazo_ate %}<br><small class="suave">prazo até {{ data_br(x.prazo_ate) }}</small>{% endif %}</td><td>{{ x.fundamento }}</td><td><span class="etiqueta e-{{ x.situacao }}">{{ x.situacao }}</span>{% if x.observacao %}<br><small class="suave">{{ x.observacao }}</small>{% endif %}</td>
+<td>{% if x.situacao == "aberta" and pode("ato.editar") %}<form method="post" action="/procedimentos/exigencias/{{ x.id }}" style="display:flex;gap:4px;flex-wrap:wrap;margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><select name="situacao"><option value="cumprida">Cumprida</option><option value="superada">Superada</option><option value="nao_atendida">Não atendida</option></select><input name="observacao" placeholder="motivo (se não cumprida)"><button class="pequeno">Salvar</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="suave">Nenhuma exigência.</td></tr>{% endfor %}</tbody></table>
+{% if pode("ato.editar") and ato.situacao not in ("selado", "cancelado") %}
+<form method="post" action="/procedimentos/{{ p.id }}/exigencia" style="margin-top:12px"><input type="hidden" name="csrf" value="{{ csrf }}"><h4>Formular exigência (rodada {{ p.rodada }})</h4>
+<div class="campos"><div class="campo metade"><label>Exigência</label><input name="item" required></div><div class="campo metade"><label>Fundamento legal</label><input name="fundamento" required></div>
+{% if p.rodada > 1 %}<div class="campo inteira"><label>Justificativa (obrigatória em rodada posterior, LRP art. 198)</label><input name="justificativa" required></div>{% endif %}
+<div class="campo terco"><label>Prazo para cumprimento (opcional)</label><input type="date" name="prazo_ate"></div></div><button>Formular</button></form>
+<form method="post" action="/procedimentos/{{ p.id }}/reingresso" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Registrar reingresso (nova rodada)</button></form>{% endif %}</div>
+<div class="cartao"><h3>Histórico (somente inclusão)</h3><table><tbody>{% for ev in eventos %}<tr><td>{{ data_br(ev.quando) }}</td><td>{{ ev.nome or "sistema" }}</td><td>{{ ev.evento }}</td><td>{{ ev.detalhes }}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Prazos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Painel de prazos</h1><p>Prazo vencido gera tarefa para o oficial decidir; nada é cancelado automaticamente.</p></div>
+<div class="botoes">{% for k, n in [("abertos","Em aberto"),("hoje","Vencem hoje"),("3dias","Em 3 dias"),("vencidos","Vencidos"),("todos","Todos")] %}<a class="botao {{ '' if filtro == k else 'secundario' }}" href="/prazos?f={{ k }}">{{ n }}</a>{% endfor %}</div></div>
+<div class="cartao"><div class="tabela-rolagem"><table><thead><tr><th>Procedimento</th><th>Prazo</th><th>Base</th><th>Início</th><th>Fim</th><th>Situação</th><th></th></tr></thead><tbody>
+{% for p in prazos %}<tr><td><a href="/procedimentos/{{ p.proc }}">{{ p.numero_juridico }}</a><br><small class="suave">{{ ATRIBUICOES[p.atribuicao][0] }}</small></td><td>{{ p.tipo }}<br><small class="suave">{{ p.regra }}</small></td><td><small>{{ p.base_legal }}</small></td><td>{{ data_br(p.inicio) }}</td><td>{{ data_br(p.fim) }}{% if p.situacao == "correndo" %}<br><small class="suave">{{ p.dias }} dia(s)</small>{% endif %}</td>
+<td><span class="etiqueta e-{{ 'erro' if p.situacao == 'vencido' else p.situacao }}">{{ p.situacao }}</span></td>
+<td>{% if p.situacao != "cumprido" and pode("ato.conferir") %}<form method="post" action="/prazos/{{ p.id }}/cumprir" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="pequeno secundario">Marcar cumprido</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="suave">Nenhum prazo neste filtro.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}
