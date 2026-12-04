@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}Minhas tarefas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Minhas tarefas</h1><p>{% if papel %}Fila do papel <b>{{ PAPEIS[papel] }}</b>{% else %}Suas tarefas{% endif %}, por prazo; no Registro de Imóveis, pela ordem da prenotação.</p></div>
+{% if pode("ato.conferir") %}<div class="botoes"><a class="botao secundario" href="/tarefas{{ '' if todas else '?todas=1' }}">{{ "Só as minhas" if todas else "Ver todas" }}</a></div>{% endif %}</div>
+<div class="cartao"><div class="tabela-rolagem"><table><thead><tr><th>Tarefa</th><th>Papel</th><th>Procedimento</th><th>Vencimento</th></tr></thead><tbody>
+{% for t in tarefas %}<tr><td>{{ t.titulo }}</td><td>{{ PAPEIS[t.papel] }}</td><td><a href="/procedimentos/{{ t.proc }}">{{ t.numero_juridico }}</a> · {{ ATRIBUICOES[t.atribuicao][0] }}</td>
+<td>{% if t.vencimento %}{{ data_br(t.vencimento) }}{% if t.vencimento < hoje %} <span class="etiqueta e-erro">vencida</span>{% endif %}{% else %}—{% endif %}</td></tr>
+{% else %}<tr><td colspan="4" class="suave">Nenhuma tarefa aberta.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

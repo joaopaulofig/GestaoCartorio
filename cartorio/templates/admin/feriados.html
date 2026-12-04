@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Calendário{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Administração</h1><p>Dias sem expediente além dos feriados nacionais e do feriado estadual de 3 de outubro.</p></div></div>
+{% include "admin/_abas.html" %}
+<form method="post" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}"><h3>Cadastrar dia sem expediente</h3>
+<div class="campos"><div class="campo quarto"><label>Data</label><input type="date" name="data" required></div>
+<div class="campo terco"><label>Descrição</label><input name="descricao" placeholder="ex.: aniversário do município" required></div>
+<div class="campo quarto"><label>Tipo</label><select name="tipo"><option value="municipal">Feriado municipal</option><option value="facultativo">Ponto facultativo / sem expediente</option></select></div></div>
+<button>Salvar</button><p class="suave">Os prazos em dias úteis (prenotação do RI) passam a pular estes dias. Confirme no ato do TJRN antes de cadastrar pontos facultativos.</p></form>
+<div class="cartao"><table><thead><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th></th></tr></thead><tbody>
+{% for i in itens %}<tr><td>{{ data_br(i.data) }}</td><td>{{ i.descricao }}</td><td>{{ i.tipo }}</td><td><form method="post" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="data" value="{{ i.data }}"><input type="hidden" name="descricao" value="remover"><input type="hidden" name="acao" value="remover"><button class="pequeno secundario">Remover</button></form></td></tr>
+{% else %}<tr><td colspan="4" class="suave">Nenhum dia cadastrado.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

@@ -111,3 +111,32 @@ def somar_dias_uteis(inicio: date, n: int, extras: set[date] | None = None) -> d
         if dia_util(d, extras):
             contados += 1
     return d
+
+
+# ------------------------------------------------------------------ CNPJ alfanumérico (IN RFB 2.229/2024; NT 009 da NFS-e)
+
+def _valor_cnpj(c: str) -> int:
+    return ord(c) - 48  # '0'-'9' -> 0-9 e 'A'-'Z' -> 17-42
+
+
+def cnpj_normalizar(v: str) -> str:
+    return re.sub(r"[^0-9A-Za-z]", "", v or "").upper()
+
+
+def cnpj_alfa_valido(v: str) -> bool:
+    """Valida CNPJ numérico ou alfanumérico: 12 posições (raiz+ordem) + 2 dígitos verificadores (módulo 11, pesos 2 a 9)."""
+    d = cnpj_normalizar(v)
+    if len(d) != 14 or not re.fullmatch(r"[0-9A-Z]{12}[0-9]{2}", d) or d == d[0] * 14:
+        return False
+    for pos in (12, 13):
+        pesos = [(i % 8) + 2 for i in range(pos)][::-1]
+        s = sum(_valor_cnpj(d[i]) * pesos[i] for i in range(pos))
+        dv = 0 if s % 11 < 2 else 11 - s % 11
+        if dv != int(d[pos]):
+            return False
+    return True
+
+
+def cnpj_alfa_formatar(v: str) -> str:
+    d = cnpj_normalizar(v)
+    return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}" if len(d) == 14 else v

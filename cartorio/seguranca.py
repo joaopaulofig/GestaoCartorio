@@ -141,6 +141,10 @@ PERMISSOES = {
     "caixa.operar": "Abrir/fechar caixa e receber pagamentos",
     "caixa.estornar": "Estornar pagamentos",
     "caixa.relatorios": "Relatórios de caixa e conciliação selos × caixa",
+    "nfse.ver": "Consultar notas fiscais de serviço (NFS-e)",
+    "nfse.emitir": "Emitir e cancelar NFS-e",
+    "livro.ver": "Consultar o Livro Diário Auxiliar da Receita e da Despesa",
+    "livro.lancar": "Lançar despesas no Livro Diário Auxiliar",
     "selo.ver": "Consultar selos e rastreabilidade",
     "selo.gerir": "Cadastrar lotes de selos e cancelar selos",
     "integracao.ver": "Consultar fila das centrais",
@@ -158,10 +162,10 @@ _OPERACAO = {"protocolo.criar", "protocolo.ver", "ato.editar", "pessoa.ver", "pe
 PERFIS = {
     "admin": ("Administrador da serventia", set(PERMISSOES)),
     "oficial": ("Tabelião / Registrador / Substituto", set(PERMISSOES) - {"admin.usuarios", "admin.backup"}),
-    "escrevente": ("Escrevente autorizado", _OPERACAO | {"ato.conferir", "ato.selar", "selo.ver", "integracao.ver", "pessoa.revelar"}),
+    "escrevente": ("Escrevente autorizado", _OPERACAO | {"nfse.ver", "ato.conferir", "ato.selar", "selo.ver", "integracao.ver", "pessoa.revelar"}),
     "atendente": ("Atendente / auxiliar", _OPERACAO | {"selo.ver"}),
-    "caixa": ("Caixa", {"protocolo.ver", "pessoa.ver", "caixa.operar", "caixa.relatorios", "selo.ver"}),
-    "auditor": ("Auditor / correição (somente leitura)", {"protocolo.ver", "pessoa.ver", "selo.ver", "caixa.relatorios", "integracao.ver", "auditoria.ver"}),
+    "caixa": ("Caixa", {"protocolo.ver", "pessoa.ver", "caixa.operar", "caixa.relatorios", "selo.ver", "nfse.ver", "nfse.emitir"}),
+    "auditor": ("Auditor / correição (somente leitura)", {"protocolo.ver", "pessoa.ver", "selo.ver", "caixa.relatorios", "integracao.ver", "auditoria.ver", "nfse.ver", "livro.ver"}),
     "encarregado": ("Encarregado de dados (DPO)", {"pessoa.ver", "pessoa.revelar", "lgpd.gerir", "auditoria.ver"}),
 }
 

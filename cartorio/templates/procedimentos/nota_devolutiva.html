@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Nota devolutiva{% endblock %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:16px"><button data-imprimir>Imprimir</button><a class="botao secundario" href="/procedimentos/{{ p.id }}">Voltar</a></div>
+<article class="documento">
+  <div class="cab"><b>{{ serventia.nome }}</b><span>{{ serventia.endereco }}{% if serventia.cns %} · CNS {{ serventia.cns }}{% endif %}</span></div>
+  <h2 style="text-align:center">NOTA DEVOLUTIVA / EXIGÊNCIA</h2>
+  <p>Procedimento <b>{{ p.numero_juridico }}</b> – {{ nome_ato }} · Apresentante: <b>{{ ped.apresentante or "—" }}</b> · Rodada {{ p.rodada }} · {{ data_br(hoje) }}</p>
+  {% if ex %}<p>Para prosseguir com o procedimento, deve ser cumprido o seguinte:</p>
+  <ol>{% for x in ex %}<li><b>{{ x.item }}</b><br><small>Fundamento: {{ x.fundamento }}{% if x.prazo_ate %} · prazo até {{ data_br(x.prazo_ate) }}{% endif %}</small></li>{% endfor %}</ol>
+  {% else %}<p class="suave">Não há exigências abertas nesta rodada.</p>{% endif %}
+  <p style="margin-top:36px">Ciente em ____/____/______   ______________________________ (apresentante)</p>
+  <p style="margin-top:36px;text-align:center">______________________________________<br>{{ serventia.oficial or "Oficial / Escrevente autorizado" }}</p>
+</article>
+{% endblock %}

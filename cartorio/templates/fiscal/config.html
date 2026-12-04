@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Fiscal e NFS-e{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Administração</h1><p>Nota fiscal de serviço (NFS-e) e identificação técnica do sistema emissor.</p></div></div>
+{% include "admin/_abas.html" %}
+{% if pendencias %}<div class="aviso atencao"><span><b>Para emitir notas, falta:</b> {{ pendencias|join("; ") }}.</span></div>{% else %}<div class="aviso ok">Configuração completa para emissão em modo {{ serventia.nfse_ambiente }}.</div>{% endif %}
+<div class="aviso info"><span><b>Sem credenciais, nada é transmitido.</b> Nos modos simulado e homologação o sistema gera e guarda o XML (DPS/NFS-e simplificada) com chave e hash, mas não envia à Prefeitura nem ao Ambiente Nacional. A transmissão real exige certificado digital e adesão do município ao padrão nacional.</span></div>
+<form method="post" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+<h3>Emitente</h3>
+<div class="campos">
+  <div class="campo terco"><label>Identificar o emitente por</label><select name="emitente_tipo"><option value="cnpj" {{ "selected" if serventia.nfse_emitente_tipo == "cnpj" }}>CNPJ da serventia (recomendado)</option><option value="cpf" {{ "selected" if serventia.nfse_emitente_tipo == "cpf" }}>CPF do titular (transitório)</option></select></div>
+  <div class="campo terco"><label>CNPJ ou CPF do emitente</label><input name="emitente_doc" value="{{ serventia.nfse_emitente_doc }}" placeholder="aceita CNPJ alfanumérico"></div>
+  <div class="campo terco"><label>Inscrição municipal</label><input name="nfse_im" value="{{ serventia.nfse_im }}"></div>
+  <div class="campo terco"><label>Código IBGE do município (7 dígitos)</label><input name="nfse_cod_municipio" value="{{ serventia.nfse_cod_municipio }}" inputmode="numeric"></div>
+  <div class="campo terco"><label>Série</label><input name="nfse_serie" value="{{ serventia.nfse_serie }}"></div>
+  <div class="campo terco"><label>Ambiente</label><select name="nfse_ambiente">{% for k, n in AMBIENTES.items() %}<option value="{{ k }}" {{ "selected" if serventia.nfse_ambiente == k }}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="campo terco"><label>Código de tributação nacional (cTribNac)</label><input name="nfse_ctribnac" value="{{ serventia.nfse_ctribnac }}"><small class="ajuda">Item 21.01 da LC 116/2003 (registros públicos, cartorários e notariais). Confirme com o município.</small></div>
+  <div class="campo terco"><label>NBS (opcional)</label><input name="nfse_nbs" value="{{ serventia.nfse_nbs }}"></div>
+</div>
+<h3>IBS e CBS (Reforma Tributária)</h3>
+<label style="font-weight:400;display:flex;gap:8px"><input type="checkbox" name="destacar" value="1" {{ "checked" if serventia.nfse_destacar_ibscbs }}> Destacar IBS e CBS na nota (informativo no período de teste de 2026)</label>
+<div class="campos"><div class="campo terco"><label>Alíquota IBS (%)</label><input name="nfse_ibs_pct" value="{{ serventia.nfse_ibs_pct|string|replace('.', ',') }}"></div>
+<div class="campo terco"><label>Alíquota CBS (%)</label><input name="nfse_cbs_pct" value="{{ serventia.nfse_cbs_pct|string|replace('.', ',') }}"></div></div>
+<p class="suave">Alíquotas de teste configuráveis (0,1% e 0,9%). Confirme o regime e as alíquotas vigentes na NT da NFS-e antes de usar em produção (pendência PEN-16).</p>
+<h3>CNPJ técnico (identificação do sistema emissor)</h3>
+<p class="suave">Interpretação adotada: CNPJ do <b>desenvolvedor/integrador (software house)</b> do sistema que emite a nota. Não é o CNPJ do cartório. Fica gravado em cada nota (bloco infTecnico do XML) para rastreio. Aceita CNPJ alfanumérico.</p>
+<div class="campos">
+  <div class="campo terco"><label>CNPJ técnico</label><input name="tec_cnpj" value="{{ serventia.tec_cnpj }}"></div>
+  <div class="campo terco"><label>Razão social do desenvolvedor</label><input name="tec_razao" value="{{ serventia.tec_razao }}"></div>
+  <div class="campo terco"><label>Contato técnico</label><input name="tec_contato" value="{{ serventia.tec_contato }}"></div>
+  <div class="campo terco"><label>Nome do sistema</label><input name="tec_sistema" value="{{ serventia.tec_sistema }}"></div>
+  <div class="campo terco"><label>Versão</label><input name="tec_versao" value="{{ serventia.tec_versao }}"></div>
+</div>
+<div class="botoes"><button>Salvar</button></div>
+</form>
+{% endblock %}

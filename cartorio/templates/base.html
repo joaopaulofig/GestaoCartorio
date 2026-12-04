@@ -16,6 +16,7 @@
     <a href="/" class="{{ 'ativo' if caminho == '/' }}">{{ icone("painel") }} Painel</a>
     {% if pode("protocolo.ver") %}<a href="/protocolos" class="{{ 'ativo' if caminho.startswith('/protocolos') }}">{{ icone("protocolo") }} Protocolos</a>{% endif %}
     {% if pode("pessoa.ver") %}<a href="/pessoas" class="{{ 'ativo' if caminho.startswith('/pessoas') }}">{{ icone("pessoa") }} Pessoas</a>{% endif %}
+    {% if pode("protocolo.ver") %}<a href="/tarefas" class="{{ 'ativo' if caminho.startswith('/tarefas') }}">{{ icone("lista") }} Minhas tarefas</a><a href="/prazos" class="{{ 'ativo' if caminho.startswith('/prazos') }}">{{ icone("livro") }} Prazos</a>{% endif %}
     {% if pode("protocolo.criar") and "notas" in serventia.atribuicoes.split(",") %}<a href="/balcao" class="{{ 'ativo' if caminho.startswith('/balcao') }}">{{ icone("pena") }} Firmas e autenticações</a>{% endif %}
     {% if pode("protocolo.ver") %}
     <div class="grupo">Atribuições</div>
@@ -26,6 +27,8 @@
     <div class="grupo">Financeiro e fiscalização</div>
     {% if pode("caixa.operar") %}<a href="/caixa" class="{{ 'ativo' if caminho == '/caixa' }}">{{ icone("caixa") }} Caixa</a>{% endif %}
     {% if pode("caixa.relatorios") %}<a href="/caixa/relatorios" class="{{ 'ativo' if caminho.startswith('/caixa/relatorios') }}">{{ icone("lista") }} Conciliação</a>{% endif %}
+    {% if pode("nfse.ver") %}<a href="/fiscal/nfse" class="{{ 'ativo' if caminho.startswith('/fiscal') }}">{{ icone("protocolo") }} Notas fiscais (NFS-e)</a>{% endif %}
+    {% if pode("livro.ver") %}<a href="/livro" class="{{ 'ativo' if caminho.startswith('/livro') }}">{{ icone("livro") }} Livro caixa</a>{% endif %}
     {% if pode("selo.ver") %}<a href="/selos" class="{{ 'ativo' if caminho.startswith('/selos') }}">{{ icone("selo") }} Selos (SIEX)</a>{% endif %}
     {% if pode("integracao.ver") %}<a href="/integracoes" class="{{ 'ativo' if caminho.startswith('/integracoes') }}">{{ icone("rede") }} Centrais</a>{% endif %}
     <div class="grupo">Governança</div>

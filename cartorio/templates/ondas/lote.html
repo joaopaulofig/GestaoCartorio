@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block titulo %}Lote{% endblock %}{% block conteudo %}
+<div class="cabecalho"><div><h1>Lote {{ lote.nome_arquivo }}</h1><p>SHA-256 {{ lote.sha256[:16] }}…</p></div>
+<div class="botoes"><form method="post" action="/protesto/lote/{{ lote.id }}/gerar"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Gerar apontamentos das linhas válidas</button></form></div></div>
+<div class="cartao"><table><thead><tr><th>Linha</th><th>Título</th><th>Situação</th></tr></thead><tbody>{% for i in itens %}<tr><td>{{ i.linha }}</td><td><small>{{ i.dados }}</small></td><td>{% if i.erro %}<span class="etiqueta e-erro">{{ i.erro }}</span>{% elif i.ato_id %}<a href="/atos/{{ i.ato_id }}">apontado</a>{% else %}válida{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

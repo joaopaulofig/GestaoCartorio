@@ -4,7 +4,7 @@
 <div class="migalha"><a href="/protocolos">Protocolos</a> › {{ p.numero }}</div>
 <div class="cabecalho">
   <div><h1>Protocolo {{ p.numero }}</h1><p>{{ ATRIBUICOES[p.atribuicao][0] }} · aberto em {{ data_br(p.criado_em) }} · <span class="etiqueta e-{{ p.situacao }}">{{ p.situacao }}</span></p></div>
-  <div class="botoes"><a class="botao secundario" href="/protocolos/{{ p.id }}/recibo">Recibo detalhado</a>{% if pode("caixa.operar") and saldo.aberto %}<a class="botao" href="/caixa?protocolo={{ p.numero }}">Receber {{ reais(saldo.aberto) }}</a>{% endif %}</div>
+  <div class="botoes"><a class="botao secundario" href="/protocolos/{{ p.id }}/recibo">Recibo detalhado</a>{% if pode("nfse.emitir") and notas_pendentes %}<form method="post" action="/fiscal/nfse/protocolo/{{ p.id }}" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Emitir NFS-e ({{ notas_pendentes }})</button></form>{% endif %}{% if pode("caixa.operar") and saldo.aberto %}<a class="botao" href="/caixa?protocolo={{ p.numero }}">Receber {{ reais(saldo.aberto) }}</a>{% endif %}</div>
 </div>
 <div class="grade g4" style="margin-bottom:18px">
   <div class="kpi"><span>Apresentante</span><b style="font-size:1rem">{% if p.apresentante_id %}<a href="/pessoas/{{ p.apresentante_id }}">{{ p.apresentante }}</a>{% else %}—{% endif %}</b><small>{{ mascarar(p.apresentante_doc) }}</small></div>
@@ -24,7 +24,7 @@
   </form>{% endif %}</div>
   <table><thead><tr><th>Ato</th><th>Livro / folha / nº</th><th>Selos</th><th>Situação</th><th class="num">Valor</th></tr></thead><tbody>
   {% for a in atos %}{% set t = catalogo.tipo(a.tipo) %}
-  <tr><td><a href="/atos/{{ a.id }}"><b>{{ t.nome }}</b></a><br><small class="suave">#{{ a.id }}{% if prazos.get(a.id) %} · registro até {{ prazos[a.id].registro.strftime("%d/%m/%Y") }} · eficácia até {{ prazos[a.id].eficacia.strftime("%d/%m/%Y") }}{% endif %}</small></td>
+  <tr><td><a href="/atos/{{ a.id }}"><b>{{ t.nome }}</b></a><br><small class="suave">#{{ a.id }} · <a href="/atos/{{ a.id }}/procedimento">procedimento</a>{% if prazos.get(a.id) %} · registro até {{ prazos[a.id].registro.strftime("%d/%m/%Y") }} · eficácia até {{ prazos[a.id].eficacia.strftime("%d/%m/%Y") }}{% endif %}</small></td>
   <td>{% if a.numero_ato %}{{ a.livro or "—" }} / {{ a.folha or "—" }} / {{ a.numero_ato }}{% else %}—{% endif %}</td>
   <td>{% for s in selos if s.ato_id == a.id %}<a href="/selos/{{ s.codigo }}" class="mono">{{ s.codigo }}</a>{% if s.situacao == "cancelado" %} <span class="etiqueta vermelho">cancelado</span>{% endif %}<br>{% else %}—{% endfor %}</td>
   <td><span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span>{% if a.gratuito %} <span class="etiqueta roxo">gratuito</span>{% endif %}</td>

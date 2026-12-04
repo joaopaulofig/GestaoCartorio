@@ -8,7 +8,7 @@ import re
 from fastapi import APIRouter, Request, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import auditoria, caixa, catalogo, emolumentos, selos, servicos
+from .. import auditoria, caixa, catalogo, emolumentos, nfse, selos, servicos
 from .. import validacao as v
 from ..catalogo.base import ESTADOS_REQUISITO, MOTIVOS_GERAIS, ativo, preencher_modelo, validar_etapa
 from ..config import config
@@ -87,9 +87,10 @@ def protocolo(request: Request, pid: int):
     cobs = todos(con, "SELECT * FROM cobrancas WHERE protocolo_id = ? ORDER BY id", pid)
     pags = todos(con, "SELECT pg.*, u.nome AS operador FROM pagamentos pg LEFT JOIN usuarios u ON u.id = pg.usuario_id WHERE protocolo_id = ? ORDER BY pg.id", pid)
     integ = todos(con, "SELECT * FROM integracoes WHERE protocolo_id = ? ORDER BY id", pid)
-    prazos = {a["id"]: servicos.prazos_ri(a) for a in atos if a["tipo"] == "RI-PREN"}
+    prazos = {a["id"]: servicos.prazos_ri(a, con) for a in atos if a["tipo"] == "RI-PREN"}
     return pagina(request, "protocolos/detalhe.html", p=p, atos=atos, selos=selos_, cobrancas=cobs, pagamentos=pags, integracoes=integ,
                   saldo=caixa.saldo_protocolo(con, pid), tipos=catalogo.por_atribuicao(p["atribuicao"]), catalogo=catalogo, prazos=prazos,
+                  notas_pendentes=len(nfse.atos_emitiveis(con, pid)),
                   pago_de=lambda cid: caixa.pago_da_cobranca(con, cid))
 
 
