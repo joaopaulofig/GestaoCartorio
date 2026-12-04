@@ -418,6 +418,11 @@ COLUNAS_V2 = {
         "certidao_validade_dias": "INTEGER NOT NULL DEFAULT 30",
         "censec_dias_uteis": "INTEGER NOT NULL DEFAULT 5",
         "saldo_206a_dias": "INTEGER NOT NULL DEFAULT 5",
+        # check-lists de qualificação: parâmetros dos conflitos CN RN x lei (cartorio/qualificacao.py)
+        "par_itbi_escritura": "TEXT NOT NULL DEFAULT 'exigir'",
+        "par_prazos_ri": "TEXT NOT NULL DEFAULT 'lei'",
+        "par_mp_habilitacao": "TEXT NOT NULL DEFAULT 'lei'",
+        "par_intimacao_eletronica": "TEXT NOT NULL DEFAULT 'permitir'",
         # versão 5: cadastro da serventia alinhado ao Justiça Aberta (CNJ, Prov. 218/2026)
         "cnpj": "TEXT NOT NULL DEFAULT ''",
         "ja_denominacao_padrao": "TEXT NOT NULL DEFAULT ''",
@@ -673,6 +678,7 @@ CREATE TABLE IF NOT EXISTS procedimentos (
     avisado_em TEXT,
     avisado_canal TEXT NOT NULL DEFAULT '',
     apto_em TEXT,
+    qualificacao_ok_rodada INTEGER NOT NULL DEFAULT 0,
     criado_em TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_proc_pedido ON procedimentos(pedido_id);
@@ -1027,6 +1033,22 @@ CREATE TABLE IF NOT EXISTS livro_termos (
 """
 
 
+COLUNAS_V3 = {"procedimentos": {"qualificacao_ok_rodada": "INTEGER NOT NULL DEFAULT 0"}}
+ESQUEMA_V3 = r"""
+CREATE TABLE IF NOT EXISTS qualificacao_itens (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    rodada INTEGER NOT NULL,
+    item_id TEXT NOT NULL,
+    estado TEXT NOT NULL DEFAULT '',
+    observacao TEXT NOT NULL DEFAULT '',
+    marcado_por INTEGER REFERENCES usuarios(id),
+    marcado_em TEXT,
+    UNIQUE(procedimento_id, rodada, item_id)
+);
+"""
+
+
 def _colunas(con: sqlite3.Connection, tabela: str) -> set[str]:
     return {r[1] for r in con.execute(f"PRAGMA table_info({tabela})")}
 
@@ -1039,6 +1061,12 @@ def criar_esquema(con: sqlite3.Connection) -> None:
             if nome not in existentes:
                 con.execute(f"ALTER TABLE {tabela} ADD COLUMN {nome} {decl}")
     con.executescript(ESQUEMA_V2)
+    for tabela, cols in COLUNAS_V3.items():
+        existentes = _colunas(con, tabela)
+        for nome, decl in cols.items():
+            if nome not in existentes:
+                con.execute(f"ALTER TABLE {tabela} ADD COLUMN {nome} {decl}")
+    con.executescript(ESQUEMA_V3)
 
 
 @contextmanager

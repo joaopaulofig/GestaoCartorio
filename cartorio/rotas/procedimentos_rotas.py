@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Request
 
-from .. import catalogo, procedimentos as pr
+from .. import catalogo, procedimentos as pr, qualificacao as ql
 from ..db import todos, um
 from . import ondas
 from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
@@ -77,6 +77,7 @@ def ver(request: Request, proc_id: int):
                   exigencias=todos(con, "SELECT * FROM exigencias WHERE procedimento_id = ? ORDER BY rodada, id", proc_id),
                   eventos=todos(con, "SELECT ev.*, u.nome FROM procedimento_eventos ev LEFT JOIN usuarios u ON u.id = ev.usuario_id WHERE procedimento_id = ? ORDER BY ev.id DESC", proc_id),
                   tarefas=todos(con, "SELECT * FROM tarefas WHERE procedimento_id = ? AND situacao = 'aberta'", proc_id), PAPEIS=pr.PAPEIS,
+                  q=ql.situacao(con, p) if ql.exige_qualificacao(p["tipo"]) else None, ESTADOS_Q=ql.ESTADOS,
                   **ondas.contexto_extra(con, p))
 
 
@@ -150,3 +151,34 @@ async def entrega(request: Request, proc_id: int):
     except pr.ErroProc as e:
         return voltar(f"/procedimentos/{proc_id}", erro=str(e))
     return voltar(f"/procedimentos/{proc_id}", ok="Entrega registrada.")
+
+
+@router.post("/procedimentos/{proc_id}/qualificacao")
+async def qualificacao_salvar(request: Request, proc_id: int):
+    """Guia de exame e qualificação: grava as marcações e, se pedido, conclui o exame da rodada."""
+    con = con_de(request)
+    u = exigir(request, "ato.editar")
+    f = await form_de(request)
+    p = _proc(con, proc_id)
+    if not p:
+        return voltar("/tarefas", erro="Procedimento não encontrado")
+    exigir(request, "ato.editar", p["atribuicao"])
+    marc = {}
+    for i in ql.itens(con, p["tipo"]):
+        est = f.get(f"q_{i.id}", "")
+        if est:
+            marc[i.id] = (est, f.get(f"o_{i.id}", ""))
+    url = f"/procedimentos/{proc_id}#qualificacao"
+    try:
+        erros = ql.marcar(con, u, proc_id, marc, ip_de(request)) if marc else []
+        if erros:
+            return voltar(url, erro=" ".join(erros[:6]))
+        if f.get("acao") == "concluir":
+            r = ql.concluir(con, u, proc_id, ip_de(request))
+            if r["resultado"] == "positiva":
+                return voltar(url, ok="Qualificação positiva: todos os itens confirmados. O ato pode seguir para a conferência.")
+            return voltar(f"/procedimentos/{proc_id}/nota-devolutiva",
+                          ok=f"Qualificação negativa: {r['exigencias']} exigência(s) fundamentada(s) lançada(s) na nota devolutiva.")
+    except (ql.ErroQualif, pr.ErroProc) as e:
+        return voltar(url, erro=str(e))
+    return voltar(url, ok="Check-list salvo.")
