@@ -529,6 +529,11 @@ def definir_ambiente_central(con, usuario, sigla: str, ambiente: str, credencial
     atual = um(con, "SELECT * FROM centrais_config WHERE sigla = ?", sigla)
     if ambiente != "simulado" and not credencial_ok:
         raise Erro("Sem credencial cadastrada, a central só pode ficar em modo simulado.")
+    if ambiente != "simulado":
+        from .integracoes.adaptadores import adaptador
+        falta = adaptador(sigla).faltando(ambiente)
+        if falta:
+            raise Erro("Configure no servidor as variáveis da central antes de sair do simulado: " + ", ".join(falta))
     if ambiente == "producao" and not (atual and atual["homologacao_testada_em"]):
         raise Erro("Cada central é testada em homologação antes da produção: registre o teste de homologação primeiro.")
     con.execute("INSERT INTO centrais_config(sigla, ambiente, credencial_ok, atualizado_em) VALUES (?,?,?,?) ON CONFLICT(sigla) DO UPDATE SET ambiente = excluded.ambiente, credencial_ok = excluded.credencial_ok, atualizado_em = excluded.atualizado_em",
