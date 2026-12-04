@@ -16,48 +16,35 @@ import os
 from ..config import config
 from ..db import agora, um
 
-# sigla: (nome, finalidade, quem credencia, variáveis de ambiente necessárias)
-CENTRAIS = {
-    "SIEX": ("SIEX – Selo Digital do TJRN", "Selos digitais (manual de integração 2.7): gerarLote, transmitirLote, consultarSelos e cancelarLote. "
-             "Configure login, senha e ambiente em Administração → Serventia", "Corregedoria-Geral de Justiça do TJRN (chamado via Agile)",
-             ["CARTORIO_SIEX_LOGIN", "CARTORIO_SIEX_SENHA"]),
-    "CONECTA+RN": ("CONECTA+RN", "Plataforma estadual de serviços eletrônicos dos cartórios do RN (CN TJRN, arts. 60-L a 60-Q)",
-                   "Corregedoria-Geral de Justiça do TJRN", ["CARTORIO_CONECTA_URL", "CARTORIO_CONECTA_TOKEN"]),
-    "ONR": ("ONR – SAEC / SREI", "Títulos eletrônicos, pedidos de certidão e escrituração eletrônica do Registro de Imóveis",
-            "Operador Nacional do Registro Eletrônico de Imóveis", ["CARTORIO_ONR_URL", "CARTORIO_ONR_TOKEN"]),
-    "CNIB": ("CNIB – Indisponibilidade de Bens", "Consulta obrigatória de indisponibilidade antes de atos de alienação/oneração",
-             "ONR / CNJ", ["CARTORIO_CNIB_URL", "CARTORIO_CNIB_TOKEN"]),
-    "CENSEC": ("CENSEC – CEP, RCTO e CESDI", "Comunicação de escrituras, procurações, testamentos, separações, divórcios e inventários",
-               "Colégio Notarial do Brasil – Conselho Federal", ["CARTORIO_CENSEC_URL", "CARTORIO_CENSEC_TOKEN"]),
-    "e-Notariado": ("e-Notariado", "Atos notariais eletrônicos, videoconferência e assinatura notarizada",
-                    "Colégio Notarial do Brasil – Conselho Federal", ["CARTORIO_ENOTARIADO_TOKEN"]),
-    "DOI": ("DOI – Receita Federal", "Declaração sobre Operações Imobiliárias (notas e registro de imóveis)",
-            "Receita Federal do Brasil (certificado digital da serventia)", ["CARTORIO_DOI_CERTIFICADO"]),
-    "CRC": ("CRC / ON-RCPN", "Central de Informações do Registro Civil: comunicações, certidões e averbações entre cartórios",
-            "Operador Nacional do Registro Civil de Pessoas Naturais / ARPEN-Brasil", ["CARTORIO_CRC_URL", "CARTORIO_CRC_TOKEN"]),
-    "SIRC": ("SIRC – Governo Federal", "Envio de nascimentos, casamentos e óbitos (INSS, IBGE, TSE, RFB)",
-             "Ministério da Previdência / INSS (certificado digital)", ["CARTORIO_SIRC_CERTIFICADO"]),
-    "CENPROT": ("CENPROT – IEPTB", "Central de protestos: protestos, cancelamentos e ordens judiciais (Prov. CNJ 225/2026)",
-                "Instituto de Estudos de Protesto de Títulos do Brasil", ["CARTORIO_CENPROT_URL", "CARTORIO_CENPROT_TOKEN"]),
-    "ONRTDPJ": ("ONRTDPJ – Central RTDPJ", "Registros e pedidos eletrônicos de Títulos e Documentos e Pessoas Jurídicas",
-                "Operador Nacional do RTDPJ", ["CARTORIO_ONRTDPJ_URL", "CARTORIO_ONRTDPJ_TOKEN"]),
-    "Receita Federal": ("Receita Federal – CPF/CNPJ", "Inscrição de CPF no registro de nascimento e CNPJ de pessoas jurídicas",
-                        "Receita Federal (convênio)", ["CARTORIO_RFB_CERTIFICADO"]),
-    "COAF": ("COAF – SISCOAF", "Comunicação de operações suspeitas (PLD/FTP)", "Conselho de Controle de Atividades Financeiras",
-             ["CARTORIO_SISCOAF_USUARIO"]),
-}
+from .adaptadores import AMBIENTES, FICHAS, adaptador  # noqa: E402
+
+# sigla: (nome, finalidade, quem credencia, variáveis de ambiente de produção) – derivado das fichas técnicas
+CENTRAIS = {s: (f.nome, f.finalidade, f.gestor, [f"CARTORIO_{f.prefixo}_{c}" for c in f.campos]) for s, f in FICHAS.items()}
 
 SITUACOES = {
     "pendente": "Pendente",
     "simulado": "Simulado (não enviado de verdade)",
     "enviado_manual": "Enviado manualmente",
     "enviado": "Enviado",
+    "aguardando_manual": "Aguardando envio no portal da central",
     "erro": "Erro",
 }
 
 
-def credenciado(sigla: str) -> bool:
-    return all(os.environ.get(v) for v in CENTRAIS.get(sigla, ("", "", "", ["X"]))[3])
+def ambiente_da_central(con, sigla: str) -> str:
+    """Ambiente escolhido em Administração → Centrais; sem escolha, segue CARTORIO_INTEGRACOES (simulado por padrão)."""
+    if con is not None:
+        try:
+            c = um(con, "SELECT ambiente FROM centrais_config WHERE sigla = ?", sigla)
+            if c and c["ambiente"] in AMBIENTES:
+                return c["ambiente"]
+        except Exception:
+            pass
+    return "producao" if config.modo_integracoes == "producao" else "simulado"
+
+
+def credenciado(sigla: str, ambiente: str = "producao") -> bool:
+    return sigla in FICHAS and not adaptador(sigla).faltando(ambiente)
 
 
 def enfileirar(con, central: str, operacao: str, payload: dict, ato_id=None, protocolo_id=None, prazo: str = "") -> int:
@@ -74,19 +61,16 @@ def enfileirar(con, central: str, operacao: str, payload: dict, ato_id=None, pro
     return cur.lastrowid
 
 
-def processar(con, integracao_id: int) -> str:
+def processar(con, integracao_id: int, transporte=None) -> str:
     """Tenta enviar um item da fila. Em modo simulado, registra a simulação de forma explícita."""
     it = um(con, "SELECT * FROM integracoes WHERE id = ?", integracao_id)
     if not it or it["situacao"] in ("enviado", "enviado_manual"):
         return it["situacao"] if it else "inexistente"
-    if config.modo_integracoes != "producao":
-        sit, resp = "simulado", (f"MODO SIMULADO: nada foi enviado a {it['central']}. O envio real exige credenciamento junto a "
-                                 f"{CENTRAIS.get(it['central'], ('', '', 'a central'))[2]} e a especificação técnica vigente.")
-    elif not credenciado(it["central"]):
-        sit, resp = "erro", "Credenciais ausentes: configure " + ", ".join(CENTRAIS[it["central"]][3])
+    if it["central"] not in FICHAS:
+        sit, resp = "erro", f"Central desconhecida: {it['central']}"
     else:
-        sit, resp = "erro", ("Adaptador de produção não habilitado nesta versão: implemente o cliente conforme o manual técnico vigente "
-                             "da central (ver cartorio/integracoes/__init__.py) ou registre o envio manual.")
+        r = adaptador(it["central"]).enviar(it["operacao"], json.loads(it["payload"]), ambiente_da_central(con, it["central"]), transporte)
+        sit, resp = r.situacao, (r.resposta + (f" | protocolo {r.protocolo_externo}" if r.protocolo_externo else ""))
     con.execute("UPDATE integracoes SET situacao = ?, resposta = ?, tentativas = tentativas + 1, atualizado_em = ? WHERE id = ?",
                 (sit, resp, agora(), integracao_id))
     return sit
