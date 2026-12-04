@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Termo de {{ tipo }}{% endblock %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:16px"><button data-imprimir>Imprimir</button><a class="botao secundario" href="/livro?ano={{ ano }}">Voltar</a></div>
+<article class="documento">
+  <div class="cab"><b>{{ serventia.nome }}</b><span>{{ serventia.endereco }}{% if serventia.cns %} · CNS {{ serventia.cns }}{% endif %}</span></div>
+  <h2 style="text-align:center">TERMO DE {{ tipo|upper }}</h2>
+  <p>Este livro, destinado ao <b>Diário Auxiliar da Receita e da Despesa</b> (Provimento CNJ nº 45/2015, art. 1º, "b"), referente ao exercício de <b>{{ ano }}</b>, contém
+  <b>{{ termo.folhas if termo and termo.folhas else "____" }}</b> folhas numeradas, por mim rubricadas, e tem o número <b>{{ termo.numero_livro if termo and termo.numero_livro else "____" }}</b>.
+  {% if tipo == "abertura" %}Fica aberto nesta data para a escrituração diária.{% else %}Fica encerrado nesta data, com o balanço anual lançado mês a mês.{% endif %}</p>
+  <p style="margin-top:40px">{{ serventia.municipio }}/{{ serventia.uf }}, ____ de ______________ de {{ ano }}.</p>
+  <p style="margin-top:50px;text-align:center">______________________________________<br>{{ serventia.oficial or "Delegatário(a)" }}</p>
+  {% if tipo == "encerramento" %}<p style="margin-top:30px"><b>Visto da autoridade judiciária:</b> ______________________________ (até o 10º dia útil de fevereiro, art. 11)</p>{% endif %}
+</article>
+{% if pode("admin.config") %}<form method="post" action="/livro/termo/{{ tipo }}?ano={{ ano }}" class="cartao nao-imprimir"><input type="hidden" name="csrf" value="{{ csrf }}"><h3>Registrar a lavratura</h3>
+<div class="campos"><div class="campo terco"><label>Nº do livro</label><input name="numero_livro" value="{{ termo.numero_livro if termo }}"></div><div class="campo terco"><label>Nº de folhas</label><input name="folhas" value="{{ termo.folhas if termo }}"></div></div>
+<button>Registrar</button>{% if termo %}<p class="suave">Registrado em {{ data_br(termo.lavrado_em) }}.</p>{% endif %}</form>{% endif %}
+{% endblock %}

@@ -520,9 +520,15 @@ def cancelar(con, usuario, ato_id: int, motivo: str, ip: str = "", motivo_siex: 
             siex.cancelar(con, serventia(con), cancelar_no_siex, usuario["id"])
 
 
-def prazos_ri(ato) -> dict | None:
+def feriados_extras(con) -> set[date]:
+    """Feriados municipais, pontos facultativos e dias sem expediente cadastrados pela serventia."""
+    return {date.fromisoformat(r["data"]) for r in todos(con, "SELECT data FROM feriados")}
+
+
+def prazos_ri(ato, con=None) -> dict | None:
     """Prazos da prenotação (LRP arts. 9º, §1º, 188 e 205, contados em dias úteis). JUR-001: homologar exceções."""
     if ato["tipo"] != "RI-PREN" or not ato["concluido_em"]:
         return None
     inicio = date.fromisoformat(ato["concluido_em"][:10])
-    return {"registro": v.somar_dias_uteis(inicio, 10), "eficacia": v.somar_dias_uteis(inicio, 20)}
+    extras = feriados_extras(con) if con is not None else None
+    return {"registro": v.somar_dias_uteis(inicio, 10, extras), "eficacia": v.somar_dias_uteis(inicio, 20, extras)}

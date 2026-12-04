@@ -266,3 +266,29 @@ def baixar(request: Request, bid: int):
         return voltar("/admin/backup", erro="Backup não encontrado")
     auditoria.registrar(con, "admin.backup_baixar", u, "backup", bid, None, ip_de(request))
     return FileResponse(b["arquivo"], filename=Path(b["arquivo"]).name, media_type="application/octet-stream")
+
+
+@router.get("/admin/feriados")
+def feriados(request: Request):
+    con = con_de(request)
+    exigir(request, "admin.config")
+    return pagina(request, "admin/feriados.html", itens=todos(con, "SELECT * FROM feriados ORDER BY data"))
+
+
+@router.post("/admin/feriados")
+async def feriados_salvar(request: Request):
+    con = con_de(request)
+    u = exigir(request, "admin.config")
+    f = await form_de(request)
+    d = v.ler_data(f.get("data", ""))
+    desc = (f.get("descricao") or "").strip()[:120]
+    if not d or len(desc) < 3:
+        return voltar("/admin/feriados", erro="Informe a data e a descrição.")
+    if f.get("acao") == "remover":
+        con.execute("DELETE FROM feriados WHERE data = ?", (d.isoformat(),))
+        auditoria.registrar(con, "admin.feriado_remover", u, "feriados", d.isoformat(), {}, ip_de(request))
+        return voltar("/admin/feriados", ok="Dia removido do calendário.")
+    con.execute("INSERT INTO feriados(data, descricao, tipo, criado_em) VALUES (?,?,?,?) ON CONFLICT(data) DO UPDATE SET descricao = excluded.descricao",
+                (d.isoformat(), desc, "facultativo" if f.get("tipo") == "facultativo" else "municipal", agora()))
+    auditoria.registrar(con, "admin.feriado", u, "feriados", d.isoformat(), {"descricao": desc}, ip_de(request))
+    return voltar("/admin/feriados", ok="Dia sem expediente salvo. Os prazos do RI passam a considerá-lo.")

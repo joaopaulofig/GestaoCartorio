@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titulo %}NFS-e {{ n.numero }}{% endblock %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:16px"><button data-imprimir>Imprimir</button><a class="botao secundario" href="/fiscal/nfse/{{ n.id }}/xml">Baixar XML</a><a class="botao secundario" href="/fiscal/nfse">Voltar</a></div>
+<article class="documento">
+  {% if n.ambiente != "producao" %}<div class="marca-dagua">{{ "SIMULAÇÃO" if n.ambiente == "simulado" else "HOMOLOGAÇÃO" }} – SEM VALOR FISCAL</div>{% endif %}
+  {% if n.situacao == "cancelada" %}<div class="marca-dagua">CANCELADA</div>{% endif %}
+  <div class="cab"><b>{{ serventia.nome }}</b><span>{{ serventia.endereco }} · {{ serventia.municipio }}/{{ serventia.uf }}{% if serventia.cns %} · CNS {{ serventia.cns }}{% endif %}</span></div>
+  <h2 style="text-align:center">NOTA FISCAL DE SERVIÇO ELETRÔNICA – NFS-e</h2>
+  <table><tbody>
+  <tr><td>Número / série</td><td><b>{{ n.numero }}</b> / {{ n.serie }}</td><td>Competência</td><td>{{ data_br(n.competencia) }}</td></tr>
+  <tr><td>Emissão</td><td>{{ data_br(n.emitida_em) }}</td><td>Selo do ato</td><td class="mono">{{ n.selo_codigo or "—" }}</td></tr>
+  <tr><td>Chave de acesso</td><td colspan="3" class="mono" style="word-break:break-all">{{ n.chave }}</td></tr>
+  </tbody></table>
+  <h3>Prestador</h3>
+  <p>{{ serventia.nome }} · {{ "CNPJ" if n.emitente_tipo == "cnpj" else "CPF" }} {{ n.emitente_doc }}{% if serventia.nfse_im %} · IM {{ serventia.nfse_im }}{% endif %} · {{ serventia.municipio }}/{{ serventia.uf }}</p>
+  <h3>Tomador</h3>
+  <p>{{ n.tomador_nome or "Consumidor não identificado" }}{% if n.tomador_doc %} · {{ mascarar(n.tomador_doc) }}{% endif %}</p>
+  <h3>Serviço</h3>
+  <p>{{ n.descricao }}<br><small class="suave">Item 21.01 da LC 116/2003 · cTribNac {{ serventia.nfse_ctribnac }}</small></p>
+  <table><thead><tr><th>Tributos e valores</th><th class="num">Base / alíquota</th><th class="num">Valor</th></tr></thead><tbody>
+  <tr><td>Valor do serviço (emolumentos)</td><td></td><td class="num"><b>{{ reais(n.valor_servico) }}</b></td></tr>
+  <tr><td>ISS</td><td class="num">{{ n.aliquota_iss|string|replace(".", ",") }}%</td><td class="num">{{ reais(n.valor_iss) }}</td></tr>
+  {% if n.ibs_pct or n.cbs_pct %}<tr><td>IBS (informativo, período de teste)</td><td class="num">{{ n.ibs_pct|string|replace(".", ",") }}%</td><td class="num">{{ reais(n.valor_ibs) }}</td></tr>
+  <tr><td>CBS (informativo, período de teste)</td><td class="num">{{ n.cbs_pct|string|replace(".", ",") }}%</td><td class="num">{{ reais(n.valor_cbs) }}</td></tr>{% endif %}
+  <tr><td>Repasses e taxas (FDJ, FRMP, FCRCPN, FUNAF) – fora do valor do serviço</td><td></td><td class="num">{{ reais(n.valor_repasses) }}</td></tr>
+  </tbody></table>
+  {% if n.tec_cnpj %}<p class="suave" style="font-size:.8rem">Sistema emissor: {{ serventia.tec_sistema }} {{ serventia.tec_versao }} · CNPJ técnico (desenvolvedor) {{ n.tec_cnpj }}</p>{% endif %}
+  <p class="suave" style="font-size:.8rem">Hash SHA-256 do XML: <span class="mono">{{ n.hash }}</span>. Modelo de visualização do sistema; o DANFSe oficial só existe após a autorização no Ambiente Nacional ou no município.</p>
+  {% if n.situacao == "cancelada" %}<p><b>Cancelada em {{ data_br(n.cancelada_em) }}:</b> {{ n.cancelamento_motivo }}</p>{% endif %}
+</article>
+{% if n.situacao == "emitida" and pode("nfse.emitir") %}<form method="post" action="/fiscal/nfse/{{ n.id }}/cancelar" class="cartao nao-imprimir"><input type="hidden" name="csrf" value="{{ csrf }}"><h3>Cancelar nota</h3><div class="campos"><div class="campo inteira"><label>Motivo</label><input name="motivo" minlength="15" required></div></div><button class="perigo">Cancelar nota</button></form>{% endif %}
+{% endblock %}

@@ -218,3 +218,12 @@ python -m pytest -q
 
 - **Troco:** ao receber em dinheiro (no caixa ou no balcão), informe o dinheiro entregue pelo cliente. O sistema mostra o troco na hora, avisa na confirmação e grava recebido/troco no pagamento; só o valor líquido entra como receita e no dinheiro esperado da gaveta.
 - **Cartão de autógrafo:** após o cadastro, o botão **Gerar cartão para imprimir** abre o modelo já preenchido (qualificação, documento, duas assinaturas, digital facultativa e preposto). A **digitalização do cartão assinado é obrigatória**: só ao anexá-la o cartão fica ativo e o selo do registro de firma é emitido. Cartão sem digitalizado não vincula firma e impede o encerramento do atendimento.
+
+
+## Versão 4: fiscal
+
+- **Administração → Fiscal e NFS-e**: emitente (CNPJ da serventia ou CPF do titular), código IBGE, série, IBS/CBS e o **CNPJ técnico** (CNPJ do desenvolvedor do sistema emissor).
+- **Notas fiscais (NFS-e)**: emissão por ato pago, em modo simulado ou homologação (nada é transmitido sem certificado e adesão do município). XML e visualização com marca de "sem valor fiscal".
+- **Livro caixa**: Livro Diário Auxiliar da Receita e da Despesa (Prov. CNJ 45/2015), com despesas, balanço anual, CSV e termos.
+- **Administração → Calendário**: feriados municipais que alteram os prazos do RI.
+Detalhes e pendências em `docs/fiscal-nfse-livro-caixa.md`.

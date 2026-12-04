@@ -392,6 +392,24 @@ COLUNAS_V2 = {
         "siex_senha": "TEXT NOT NULL DEFAULT ''",
         "siex_ambiente": "TEXT NOT NULL DEFAULT 'simulado'",
         "siex_transmissao_automatica": "INTEGER NOT NULL DEFAULT 1",
+        # versão 4: NFS-e (modo simulado/homologação) e identificação técnica do sistema emissor
+        "nfse_ambiente": "TEXT NOT NULL DEFAULT 'simulado'",
+        "nfse_emitente_tipo": "TEXT NOT NULL DEFAULT 'cnpj'",
+        "nfse_emitente_doc": "TEXT NOT NULL DEFAULT ''",
+        "nfse_im": "TEXT NOT NULL DEFAULT ''",
+        "nfse_cod_municipio": "TEXT NOT NULL DEFAULT ''",
+        "nfse_serie": "TEXT NOT NULL DEFAULT '1'",
+        "nfse_ctribnac": "TEXT NOT NULL DEFAULT '210101'",
+        "nfse_nbs": "TEXT NOT NULL DEFAULT ''",
+        "nfse_destacar_ibscbs": "INTEGER NOT NULL DEFAULT 1",
+        "nfse_ibs_pct": "REAL NOT NULL DEFAULT 0.1",
+        "nfse_cbs_pct": "REAL NOT NULL DEFAULT 0.9",
+        "tec_cnpj": "TEXT NOT NULL DEFAULT ''",
+        "tec_razao": "TEXT NOT NULL DEFAULT ''",
+        "tec_sistema": "TEXT NOT NULL DEFAULT 'Sistema Cartorário RN'",
+        "tec_versao": "TEXT NOT NULL DEFAULT 'v4.0'",
+        "tec_contato": "TEXT NOT NULL DEFAULT ''",
+        "livro_ano_abertura": "TEXT NOT NULL DEFAULT ''",
     },
     "tabela_emolumentos": {
         "servico": "TEXT NOT NULL DEFAULT ''",
@@ -525,6 +543,81 @@ CREATE TABLE IF NOT EXISTS digitalizacoes (
     enviado_em TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_digitalizacoes_atendimento ON digitalizacoes(atendimento_id);
+
+-- versão 4: nota fiscal de serviço e Livro Diário Auxiliar da Receita e da Despesa
+CREATE TABLE IF NOT EXISTS nfse (
+    id INTEGER PRIMARY KEY,
+    numero INTEGER NOT NULL,
+    serie TEXT NOT NULL,
+    protocolo_id INTEGER NOT NULL REFERENCES protocolos(id),
+    ato_id INTEGER REFERENCES atos(id),
+    ambiente TEXT NOT NULL,
+    situacao TEXT NOT NULL DEFAULT 'emitida',
+    competencia TEXT NOT NULL,
+    emitida_em TEXT NOT NULL,
+    emitente_tipo TEXT NOT NULL,
+    emitente_doc TEXT NOT NULL,
+    tec_cnpj TEXT NOT NULL DEFAULT '',
+    tomador_nome TEXT NOT NULL DEFAULT '',
+    tomador_doc TEXT NOT NULL DEFAULT '',
+    descricao TEXT NOT NULL,
+    valor_servico INTEGER NOT NULL,
+    valor_repasses INTEGER NOT NULL DEFAULT 0,
+    aliquota_iss REAL NOT NULL DEFAULT 0,
+    valor_iss INTEGER NOT NULL DEFAULT 0,
+    ibs_pct REAL NOT NULL DEFAULT 0,
+    cbs_pct REAL NOT NULL DEFAULT 0,
+    valor_ibs INTEGER NOT NULL DEFAULT 0,
+    valor_cbs INTEGER NOT NULL DEFAULT 0,
+    chave TEXT NOT NULL,
+    xml TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    selo_codigo TEXT NOT NULL DEFAULT '',
+    cancelada_em TEXT,
+    cancelamento_motivo TEXT NOT NULL DEFAULT '',
+    usuario_id INTEGER,
+    UNIQUE (ambiente, serie, numero)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_nfse_ato_ativa ON nfse(ato_id) WHERE situacao = 'emitida' AND ato_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_nfse_protocolo ON nfse(protocolo_id);
+
+CREATE TABLE IF NOT EXISTS livro_despesas (
+    id INTEGER PRIMARY KEY,
+    data TEXT NOT NULL,
+    categoria TEXT NOT NULL,
+    descricao TEXT NOT NULL,
+    fornecedor TEXT NOT NULL DEFAULT '',
+    comprovante TEXT NOT NULL DEFAULT '',
+    valor INTEGER NOT NULL,
+    dedutivel_ir INTEGER NOT NULL DEFAULT 1,
+    estorno_de INTEGER REFERENCES livro_despesas(id),
+    motivo TEXT NOT NULL DEFAULT '',
+    usuario_id INTEGER,
+    criado_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_livro_despesas_data ON livro_despesas(data);
+CREATE TRIGGER IF NOT EXISTS livro_despesas_sem_delete BEFORE DELETE ON livro_despesas
+BEGIN SELECT RAISE(ABORT, 'despesa não se apaga: lance um estorno'); END;
+CREATE TRIGGER IF NOT EXISTS livro_despesas_sem_update BEFORE UPDATE ON livro_despesas
+BEGIN SELECT RAISE(ABORT, 'despesa não se altera: lance um estorno e um novo lançamento'); END;
+
+CREATE TABLE IF NOT EXISTS feriados (
+    data TEXT PRIMARY KEY,
+    descricao TEXT NOT NULL,
+    tipo TEXT NOT NULL DEFAULT 'municipal',
+    criado_em TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS livro_termos (
+    id INTEGER PRIMARY KEY,
+    ano INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    numero_livro TEXT NOT NULL DEFAULT '',
+    folhas INTEGER NOT NULL DEFAULT 0,
+    lavrado_em TEXT NOT NULL,
+    usuario_id INTEGER,
+    UNIQUE (ano, tipo)
+);
 """
 
 
