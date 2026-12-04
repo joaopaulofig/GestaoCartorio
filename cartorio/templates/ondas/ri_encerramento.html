@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block titulo %}Encerramento diário{% endblock %}{% block conteudo %}
+<div class="cabecalho"><div><h1>Encerramento diário do Livro 1</h1><p>Termo ao fim de cada dia com os títulos prenotados.</p></div></div>
+{% if pendentes %}<div class="aviso erro"><span>Dias sem termo: {{ pendentes|map("data_br")|join(", ") }}</span></div>{% endif %}
+<div class="cartao"><form method="get" style="display:flex;gap:6px"><input type="date" name="dia" value="{{ dia }}"><button class="pequeno secundario">Ver dia</button></form>
+<p>{{ titulos|length }} título(s) em {{ data_br(dia) }}.</p><ul>{% for t in titulos %}<li>{{ t.numero_ato }}</li>{% endfor %}</ul>
+{% if pode("ato.conferir") %}<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="dia" value="{{ dia }}"><button>Lavrar termo de encerramento</button></form>{% endif %}</div>
+<div class="cartao"><h3>Termos lavrados</h3><table><tbody>{% for e in feitos %}<tr><td>{{ data_br(e.data) }}</td><td>{{ e.total_titulos }} título(s)</td><td>{{ e.primeiro }} a {{ e.ultimo }}</td></tr>{% else %}<tr><td class="suave">Nenhum.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

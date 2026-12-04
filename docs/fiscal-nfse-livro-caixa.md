@@ -66,3 +66,9 @@ Implementado em 04/12/2026 (`cartorio/procedimentos.py`, testes em `tests/test_p
 - Fases configuráveis por tipo de ato (as fases hoje são derivadas e iguais para todos) e distribuição manual de tarefas.
 - Aviso ao cliente, "dúvida" como procedimento ligado, reunião de prenotação e registros num único procedimento, `minutas` e `participacoes`.
 - Prazos legais por espécie além do RI, pendentes das conferências do capítulo 12.
+
+## 9. Ondas 0 a 7 (implementação)
+
+Telas novas: `/livros` (termos de volume), `/ri/encerramento`, `/ri/indicadores`, `/protesto/painel` e lote CSV, `/notas/agenda`, `/rcpn/anotacoes`, `/rcpj/entidades`, `/indices`, `/relatorios/mensal` (CSV), `/admin/centrais`, `/admin/fluxos` e a consulta pública `/andamento`. Na tela do procedimento: documentos com SHA-256 e conferência, participantes com qualificação congelada, minuta versionada com aprovação, e blocos por especialidade (RI: apto, dúvida, desistência com devolução; Protesto: intimação, sustação, repasse; Notas: verificações, PLD/COAF, traslado; RCPN: habilitação, edital, oposição, certidão; RTD: diligências).
+
+Limites: centrais e assinatura continuam simuladas; valores normativos não confirmados são parâmetros da serventia (PEN-xx, capítulo 12); novas famílias de atos (doação, hipoteca, alienação fiduciária etc.) ainda não foram cadastradas no catálogo.

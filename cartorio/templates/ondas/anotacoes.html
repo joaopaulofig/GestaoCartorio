@@ -1,0 +1,3 @@
+{% extends "base.html" %}{% block titulo %}Anotações e comunicações{% endblock %}{% block conteudo %}
+<div class="cabecalho"><div><h1>Anotações e comunicações do Registro Civil</h1><p>Averbações e anotações a fazer em outros registros e a comunicar a outros cartórios.</p></div></div>
+<div class="cartao"><table><tbody>{% for a in itens %}<tr><td>{{ a.destino }}</td><td>{{ a.texto }}</td><td>{{ data_br(a.criada_em) }}</td><td>{% if pode("ato.editar") %}<form method="post" action="/registro/anotacao_concluir/{{ a.id }}" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="pequeno secundario">Concluir</button></form>{% endif %}</td></tr>{% else %}<tr><td class="suave">Nenhuma pendência.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

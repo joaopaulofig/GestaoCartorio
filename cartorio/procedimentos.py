@@ -17,6 +17,7 @@ from .db import agora, todos, transacao, um
 FASES = {
     "elaboracao": "Qualificação e elaboração",
     "exigencia": "Em exigência",
+    "duvida": "Dúvida suscitada",
     "conferencia": "Conferência e aprovação",
     "financeiro": "Acerto financeiro",
     "selos": "Atribuição de selos",
@@ -81,8 +82,10 @@ def eixos(con, proc, ato=None) -> dict:
     else:
         selo = "atribuído"
     sit = ato["situacao"]
-    if sit == "cancelado":
+    if sit == "cancelado" or proc["encerramento"]:
         fase = "encerrado"
+    elif um(con, "SELECT 1 FROM duvidas WHERE procedimento_id = ? AND decisao = ''", proc["id"]):
+        fase = "duvida"
     elif abertas:
         fase = "exigencia"
     elif sit == "rascunho":
@@ -139,8 +142,17 @@ def sincronizar(con) -> None:
         retirada = serv["prazo_retirada_dias"] if "prazo_retirada_dias" in serv.keys() else 0
         for proc in todos(con, "SELECT * FROM procedimentos"):
             ato = um(con, "SELECT * FROM atos WHERE id = ?", proc["ato_id"])
+            if not proc["pai_id"]:
+                pren = json.loads(ato["dados"] or "{}").get("prenotacao") if ato["atribuicao"] == "ri" and ato["tipo"] != "RI-PREN" else None
+                if pren:
+                    pai = um(con, "SELECT p.id FROM procedimentos p JOIN atos a ON a.id = p.ato_id WHERE a.tipo = 'RI-PREN' AND a.numero_ato = ?", str(pren))
+                    if pai:
+                        con.execute("UPDATE procedimentos SET pai_id = ? WHERE id = ?", (pai["id"], proc["id"]))
+                        evento(con, proc["id"], None, "vinculado", f"Reunido ao procedimento da prenotação {pren}")
             e = eixos(con, proc, ato)
             pid = proc["id"]
+            from . import motores
+            motores.sincronizar_procedimento(con, proc, ato, e)
             if proc["tipo"] == "RI-PREN" and ato["concluido_em"]:
                 ini = date.fromisoformat(ato["concluido_em"][:10])
                 _prazo(con, pid, "ri_registro", "Qualificação e registro da prenotação", "LRP arts. 188 e 205 (PEN-01 a confirmar)", ini,
@@ -151,7 +163,7 @@ def sincronizar(con) -> None:
                 ini = date.fromisoformat(ato["concluido_em"][:10])
                 _prazo(con, pid, "retirada", "Retirada do documento pelo cliente", "Configuração operacional da serventia (não é prazo legal)", ini,
                        ini + timedelta(days=retirada), f"{retirada} dias corridos")
-            ativo = ato["situacao"] != "cancelado"
+            ativo = ato["situacao"] != "cancelado" and not proc["encerramento"]
             _tarefa(con, pid, "conferir", f"Conferir {proc['tipo']} {proc['numero_juridico']}", "oficial", ativa=ativo and ato["situacao"] == "aguardando_conferencia")
             _tarefa(con, pid, "receber", f"Receber pagamento do protocolo {proc['numero_juridico']}", "caixa", ativa=ativo and e["fase"] == "financeiro")
             _tarefa(con, pid, "selar", f"Atribuir selos e formalizar {proc['tipo']} {proc['numero_juridico']}", "escrevente", ativa=ativo and ato["situacao"] == "pronto_para_selar")
@@ -272,3 +284,76 @@ def tarefas_do_usuario(con, usuario, todas: bool = False):
 
 def todos_(con, sql, args):
     return con.execute(sql, args).fetchall()
+
+
+# ------------------------------------------------------------------ ondas 1 e 2: encerramento, distribuição, aviso e fluxos
+
+CAUSAS_ENCERRAMENTO = {"desistencia": "Desistência do apresentante", "sem_eficacia": "Prenotação sem eficácia (omissão do interessado)",
+                       "devolvido": "Título devolvido", "outro": "Outro motivo fundamentado"}
+
+
+def encerrar(con, usuario, proc_id: int, causa: str, texto: str, ip: str = "") -> None:
+    proc = um(con, "SELECT * FROM procedimentos WHERE id = ?", proc_id)
+    if not proc or proc["encerramento"]:
+        raise ErroProc("Procedimento não encontrado ou já encerrado.")
+    if causa not in CAUSAS_ENCERRAMENTO:
+        raise ErroProc("Causa inválida.")
+    if len(texto.strip()) < 15:
+        raise ErroProc("Registre a causa do encerramento (mínimo de 15 caracteres): o prazo não cancela nada sozinho, a decisão é do oficial.")
+    ato = um(con, "SELECT situacao FROM atos WHERE id = ?", proc["ato_id"])
+    if ato["situacao"] == "selado" and causa != "outro":
+        raise ErroProc("Ato já formalizado: não há desistência nem cessação de eficácia.")
+    with transacao(con):
+        con.execute("UPDATE procedimentos SET encerramento = ?, encerramento_causa = ?, encerrado_em = ? WHERE id = ?", (causa, texto.strip(), agora(), proc_id))
+        evento(con, proc_id, usuario, "encerrado", f"{CAUSAS_ENCERRAMENTO[causa]}: {texto.strip()[:150]}")
+        auditoria.registrar(con, "procedimento.encerrar", usuario, "procedimento", proc_id, {"causa": causa}, ip)
+    sincronizar(con)
+
+
+def atribuir_tarefa(con, usuario, tarefa_id: int, pessoa_id: int | None, ip: str = "") -> None:
+    t = um(con, "SELECT * FROM tarefas WHERE id = ?", tarefa_id)
+    if not t:
+        raise ErroProc("Tarefa não encontrada.")
+    if pessoa_id and not um(con, "SELECT 1 FROM usuarios WHERE id = ? AND ativo = 1", pessoa_id):
+        raise ErroProc("Usuário inválido.")
+    con.execute("UPDATE tarefas SET pessoa_id = ? WHERE id = ?", (pessoa_id, tarefa_id))
+    evento(con, t["procedimento_id"], usuario, "tarefa_atribuida", f"{t['titulo'][:80]} → usuário {pessoa_id or 'fila do papel'}")
+    auditoria.registrar(con, "tarefa.atribuir", usuario, "tarefa", tarefa_id, {"pessoa": pessoa_id}, ip)
+
+
+def avisar_cliente(con, usuario, proc_id: int, canal: str, ip: str = "") -> None:
+    proc = um(con, "SELECT * FROM procedimentos WHERE id = ?", proc_id)
+    ato = um(con, "SELECT situacao FROM atos WHERE id = ?", proc["ato_id"]) if proc else None
+    if not proc or ato["situacao"] != "selado":
+        raise ErroProc("O aviso só vale para documento pronto para retirada.")
+    ped = um(con, "SELECT pe.nome, pe.email, pe.telefone FROM protocolos p JOIN pessoas pe ON pe.id = p.apresentante_id WHERE p.id = ?", proc["pedido_id"])
+    if canal not in ("e-mail", "telefone", "mensagem", "balcao"):
+        raise ErroProc("Canal inválido.")
+    if canal in ("e-mail", "mensagem") and not (ped and (ped["email"] or ped["telefone"])):
+        raise ErroProc("Sem contato do apresentante para este canal.")
+    con.execute("UPDATE procedimentos SET avisado_em = ?, avisado_canal = ? WHERE id = ?", (agora(), canal, proc_id))
+    evento(con, proc_id, usuario, "cliente_avisado", f"Canal: {canal} (registro; o envio automático depende de integração de e-mail/mensagem)")
+    auditoria.registrar(con, "procedimento.aviso", usuario, "procedimento", proc_id, {"canal": canal}, ip)
+
+
+FLUXO_PADRAO = ["elaboracao", "exigencia", "duvida", "conferencia", "financeiro", "selos", "formalizado", "entregue"]
+FASES_OBRIGATORIAS = {"elaboracao", "formalizado", "entregue"}
+
+
+def fluxo_da(con, atribuicao: str) -> list[str]:
+    import json as _j
+    cfg = um(con, "SELECT texto FROM modelos_minuta WHERE nome = ?", f"__fluxo__{atribuicao}")
+    if cfg:
+        try:
+            return [f for f in FLUXO_PADRAO if f in set(_j.loads(cfg["texto"]))]
+        except ValueError:
+            pass
+    return FLUXO_PADRAO
+
+
+def salvar_fluxo(con, usuario, atribuicao: str, fases: list[str]) -> None:
+    import json as _j
+    fases = [f for f in FLUXO_PADRAO if f in set(fases) | FASES_OBRIGATORIAS]
+    con.execute("INSERT INTO modelos_minuta(nome, atribuicao, tipo_ato, texto) VALUES (?,?,?,?) ON CONFLICT(nome) DO UPDATE SET texto = excluded.texto",
+                (f"__fluxo__{atribuicao}", atribuicao, "", _j.dumps(fases)))
+    auditoria.registrar(con, "admin.fluxo", usuario, "fluxo", atribuicao, {"fases": fases})

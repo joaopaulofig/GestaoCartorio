@@ -34,5 +34,6 @@
 {% if p.rodada > 1 %}<div class="campo inteira"><label>Justificativa (obrigatória em rodada posterior, LRP art. 198)</label><input name="justificativa" required></div>{% endif %}
 <div class="campo terco"><label>Prazo para cumprimento (opcional)</label><input type="date" name="prazo_ate"></div></div><button>Formular</button></form>
 <form method="post" action="/procedimentos/{{ p.id }}/reingresso" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Registrar reingresso (nova rodada)</button></form>{% endif %}</div>
+{% include "procedimentos/_ondas.html" %}
 <div class="cartao"><h3>Histórico (somente inclusão)</h3><table><tbody>{% for ev in eventos %}<tr><td>{{ data_br(ev.quando) }}</td><td>{{ ev.nome or "sistema" }}</td><td>{{ ev.evento }}</td><td>{{ ev.detalhes }}</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

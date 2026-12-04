@@ -37,7 +37,9 @@ def inicializar(con, demo: bool = False) -> str | None:
             auditoria.registrar(con, "sistema.inicializar", None, "serventia", 1, {"demo": demo})
     if demo:
         semear_demo(con)
-    from . import procedimentos
+    from . import acervo, procedimentos
+    with transacao(con):
+        acervo.semear_modelos(con)
     procedimentos.sincronizar(con)  # migração onda 1: um procedimento por ato existente
     return senha_admin
 

@@ -411,6 +411,13 @@ COLUNAS_V2 = {
         "tec_contato": "TEXT NOT NULL DEFAULT ''",
         "livro_ano_abertura": "TEXT NOT NULL DEFAULT ''",
         "prazo_retirada_dias": "INTEGER NOT NULL DEFAULT 30",
+        "repasse_dias_uteis": "INTEGER NOT NULL DEFAULT 1",
+        "notif_max_tentativas": "INTEGER NOT NULL DEFAULT 3",
+        "edital_oposicao_dias": "INTEGER NOT NULL DEFAULT 15",
+        "habilitacao_validade_dias": "INTEGER NOT NULL DEFAULT 90",
+        "certidao_validade_dias": "INTEGER NOT NULL DEFAULT 30",
+        "censec_dias_uteis": "INTEGER NOT NULL DEFAULT 5",
+        "saldo_206a_dias": "INTEGER NOT NULL DEFAULT 5",
     },
     "tabela_emolumentos": {
         "servico": "TEXT NOT NULL DEFAULT ''",
@@ -618,6 +625,13 @@ CREATE TABLE IF NOT EXISTS procedimentos (
     entregue_nome TEXT NOT NULL DEFAULT '',
     entregue_documento TEXT NOT NULL DEFAULT '',
     entregue_por INTEGER,
+    pai_id INTEGER REFERENCES procedimentos(id),
+    encerramento TEXT NOT NULL DEFAULT '',
+    encerramento_causa TEXT NOT NULL DEFAULT '',
+    encerrado_em TEXT,
+    avisado_em TEXT,
+    avisado_canal TEXT NOT NULL DEFAULT '',
+    apto_em TEXT,
     criado_em TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_proc_pedido ON procedimentos(pedido_id);
@@ -678,6 +692,279 @@ CREATE TABLE IF NOT EXISTS exigencias (
     observacao TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_exigencias_proc ON exigencias(procedimento_id);
+
+-- ===== ondas 0 a 7 =====
+CREATE TABLE IF NOT EXISTS livro_volumes (
+    id INTEGER PRIMARY KEY,
+    chave TEXT NOT NULL,
+    volume INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    folhas INTEGER NOT NULL DEFAULT 0,
+    lavrado_em TEXT NOT NULL,
+    usuario_id INTEGER,
+    UNIQUE (chave, volume, tipo)
+);
+CREATE TABLE IF NOT EXISTS documentos (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER REFERENCES procedimentos(id),
+    pessoa_id INTEGER REFERENCES pessoas(id),
+    nome TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    tamanho INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    caminho TEXT NOT NULL,
+    face TEXT NOT NULL DEFAULT 'unica',
+    conferencia TEXT NOT NULL DEFAULT 'nao_conferido',
+    conferido_por INTEGER,
+    enviado_por INTEGER,
+    enviado_em TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS representacoes (
+    id INTEGER PRIMARY KEY,
+    representado_id INTEGER NOT NULL REFERENCES pessoas(id),
+    representante_id INTEGER NOT NULL REFERENCES pessoas(id),
+    tipo TEXT NOT NULL,
+    poderes TEXT NOT NULL DEFAULT '',
+    documento TEXT NOT NULL DEFAULT '',
+    validade TEXT,
+    revogada_em TEXT,
+    criado_em TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS participacoes (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    pessoa_id INTEGER NOT NULL REFERENCES pessoas(id),
+    papel TEXT NOT NULL,
+    representante_id INTEGER REFERENCES pessoas(id),
+    snapshot TEXT NOT NULL,
+    criado_em TEXT NOT NULL,
+    criado_por INTEGER
+);
+CREATE TABLE IF NOT EXISTS minutas (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    versao INTEGER NOT NULL,
+    texto TEXT NOT NULL,
+    autor_id INTEGER,
+    criada_em TEXT NOT NULL,
+    base_marca INTEGER NOT NULL DEFAULT 0,
+    aprovada_por INTEGER,
+    aprovada_em TEXT,
+    UNIQUE (procedimento_id, versao)
+);
+CREATE TABLE IF NOT EXISTS modelos_minuta (
+    id INTEGER PRIMARY KEY,
+    nome TEXT NOT NULL UNIQUE,
+    atribuicao TEXT NOT NULL,
+    tipo_ato TEXT NOT NULL DEFAULT '',
+    texto TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS duvidas (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    suscitada_em TEXT NOT NULL,
+    suscitada_por INTEGER,
+    juizo TEXT NOT NULL DEFAULT '',
+    remessa_em TEXT,
+    decisao TEXT NOT NULL DEFAULT '',
+    decidida_em TEXT,
+    observacao TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS encerramentos_diarios (
+    id INTEGER PRIMARY KEY,
+    livro TEXT NOT NULL,
+    data TEXT NOT NULL,
+    total_titulos INTEGER NOT NULL,
+    primeiro TEXT NOT NULL DEFAULT '',
+    ultimo TEXT NOT NULL DEFAULT '',
+    lavrado_em TEXT NOT NULL,
+    usuario_id INTEGER,
+    UNIQUE (livro, data)
+);
+CREATE TABLE IF NOT EXISTS devolucoes (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    valor INTEGER NOT NULL,
+    motivo TEXT NOT NULL,
+    base_legal TEXT NOT NULL DEFAULT '',
+    registrada_em TEXT NOT NULL,
+    registrada_por INTEGER,
+    paga_em TEXT
+);
+CREATE TABLE IF NOT EXISTS intimacoes (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    tipo TEXT NOT NULL,
+    expedida_em TEXT NOT NULL,
+    rastreio TEXT NOT NULL DEFAULT '',
+    retorno TEXT NOT NULL DEFAULT '',
+    retorno_em TEXT,
+    motivo_edital TEXT NOT NULL DEFAULT '',
+    publicado_em TEXT,
+    usuario_id INTEGER
+);
+CREATE TABLE IF NOT EXISTS repasses (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    credor TEXT NOT NULL,
+    valor INTEGER NOT NULL,
+    prazo_ate TEXT NOT NULL,
+    repassado_em TEXT,
+    comprovante TEXT NOT NULL DEFAULT '',
+    usuario_id INTEGER
+);
+CREATE TABLE IF NOT EXISTS sustacoes (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    ordem TEXT NOT NULL,
+    inicio TEXT NOT NULL,
+    fim TEXT,
+    resultado TEXT NOT NULL DEFAULT '',
+    usuario_id INTEGER
+);
+CREATE TABLE IF NOT EXISTS lotes_titulos (
+    id INTEGER PRIMARY KEY,
+    nome_arquivo TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    recebido_em TEXT NOT NULL,
+    usuario_id INTEGER,
+    total INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS lote_itens (
+    id INTEGER PRIMARY KEY,
+    lote_id INTEGER NOT NULL REFERENCES lotes_titulos(id),
+    linha INTEGER NOT NULL,
+    dados TEXT NOT NULL,
+    erro TEXT NOT NULL DEFAULT '',
+    ato_id INTEGER REFERENCES atos(id)
+);
+CREATE TABLE IF NOT EXISTS agenda (
+    id INTEGER PRIMARY KEY,
+    inicio TEXT NOT NULL,
+    fim TEXT NOT NULL,
+    responsavel_id INTEGER NOT NULL REFERENCES usuarios(id),
+    titulo TEXT NOT NULL,
+    pessoa_nome TEXT NOT NULL DEFAULT '',
+    procedimento_id INTEGER REFERENCES procedimentos(id),
+    situacao TEXT NOT NULL DEFAULT 'agendado',
+    criado_em TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS verificacoes (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    tipo TEXT NOT NULL,
+    resultado TEXT NOT NULL DEFAULT '',
+    realizada_em TEXT,
+    validade_ate TEXT,
+    realizada_por INTEGER
+);
+CREATE TABLE IF NOT EXISTS pld (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL UNIQUE REFERENCES procedimentos(id),
+    beneficiario_final TEXT NOT NULL,
+    pep INTEGER NOT NULL DEFAULT 0,
+    risco TEXT NOT NULL,
+    meio_pagamento TEXT NOT NULL DEFAULT '',
+    comunicar_coaf INTEGER NOT NULL DEFAULT 0,
+    coaf_protocolo TEXT NOT NULL DEFAULT '',
+    aprovado_por INTEGER,
+    aprovado_em TEXT,
+    registrado_por INTEGER,
+    registrado_em TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS traslados (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    numero INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    emitido_em TEXT NOT NULL,
+    entregue_a TEXT NOT NULL DEFAULT '',
+    usuario_id INTEGER
+);
+CREATE TABLE IF NOT EXISTS habilitacoes (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL UNIQUE REFERENCES procedimentos(id),
+    nubente1 TEXT NOT NULL,
+    nubente2 TEXT NOT NULL,
+    gratuita INTEGER NOT NULL DEFAULT 0,
+    edital_em TEXT,
+    oposicao_ate TEXT,
+    oposicao TEXT NOT NULL DEFAULT '',
+    decisao TEXT NOT NULL DEFAULT '',
+    certidao_em TEXT,
+    valida_ate TEXT,
+    criada_em TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS anotacoes (
+    id INTEGER PRIMARY KEY,
+    registro_ato_id INTEGER REFERENCES atos(id),
+    origem_ato_id INTEGER NOT NULL REFERENCES atos(id),
+    destino TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    criada_em TEXT NOT NULL,
+    feita_em TEXT,
+    comunicada_em TEXT,
+    UNIQUE (origem_ato_id, destino)
+);
+CREATE TABLE IF NOT EXISTS diligencias (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    tentativa INTEGER NOT NULL,
+    quando TEXT NOT NULL,
+    endereco TEXT NOT NULL DEFAULT '',
+    resultado TEXT NOT NULL,
+    observacao TEXT NOT NULL DEFAULT '',
+    agente_id INTEGER
+);
+CREATE TABLE IF NOT EXISTS entidades (
+    id INTEGER PRIMARY KEY,
+    nome TEXT NOT NULL,
+    cnpj TEXT NOT NULL DEFAULT '',
+    sede TEXT NOT NULL DEFAULT '',
+    finalidade TEXT NOT NULL DEFAULT '',
+    registro_ato_id INTEGER REFERENCES atos(id),
+    situacao TEXT NOT NULL DEFAULT 'ativa',
+    criada_em TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS diretoria (
+    id INTEGER PRIMARY KEY,
+    entidade_id INTEGER NOT NULL REFERENCES entidades(id),
+    nome TEXT NOT NULL,
+    documento TEXT NOT NULL DEFAULT '',
+    cargo TEXT NOT NULL,
+    inicio TEXT NOT NULL,
+    fim TEXT NOT NULL,
+    ato_id INTEGER REFERENCES atos(id)
+);
+CREATE TABLE IF NOT EXISTS indices (
+    id INTEGER PRIMARY KEY,
+    atribuicao TEXT NOT NULL,
+    ato_id INTEGER NOT NULL REFERENCES atos(id),
+    nome TEXT NOT NULL,
+    documento TEXT NOT NULL DEFAULT '',
+    papel TEXT NOT NULL DEFAULT '',
+    referencia TEXT NOT NULL DEFAULT '',
+    criado_em TEXT NOT NULL,
+    UNIQUE (ato_id, nome, papel)
+);
+CREATE INDEX IF NOT EXISTS idx_indices_nome ON indices(atribuicao, nome COLLATE NOCASE);
+CREATE TABLE IF NOT EXISTS assinaturas (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER REFERENCES procedimentos(id),
+    documento TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    tipo TEXT NOT NULL,
+    assinatura TEXT NOT NULL,
+    assinada_por INTEGER,
+    assinada_em TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS centrais_config (
+    sigla TEXT PRIMARY KEY,
+    ambiente TEXT NOT NULL DEFAULT 'simulado',
+    credencial_ok INTEGER NOT NULL DEFAULT 0,
+    homologacao_testada_em TEXT,
+    atualizado_em TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS feriados (
     data TEXT PRIMARY KEY,

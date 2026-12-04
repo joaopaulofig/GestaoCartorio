@@ -413,6 +413,10 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
         raise ErroFluxo("O ato não está pronto para selar")
     if not ato["conferido_por"]:
         raise ErroFluxo("Ato sem conferência registrada")
+    from . import bloqueios
+    bloq = bloqueios.verificar(con, ato, "selar") if not antes_do_pagamento else []
+    if bloq:
+        raise ErroFluxo(" ".join(bloq))
     if pendencias(ato):
         raise ErroFluxo("Há pendências no passo a passo")
     if not ato["gratuito"] and ato["valor_total"] > 0 and not antes_do_pagamento:

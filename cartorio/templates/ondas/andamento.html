@@ -1,0 +1,4 @@
+{% extends "publico.html" %}{% block titulo %}Andamento{% endblock %}{% block corpo %}
+<div class="conteudo" style="max-width:640px;margin:40px auto"><div class="cartao"><h1>Acompanhar andamento</h1><p class="suave">Informe o número da prenotação, apontamento ou protocolo. Nenhum dado pessoal é exibido.</p>
+<form method="get"><input name="numero" value="{{ n }}" required><button>Consultar</button></form>
+{% if info %}<p><b>{{ info.numero }}</b>: {{ info.fase }}{% if info.entrega %} — entrega: {{ info.entrega }}{% endif %}</p>{% elif n %}<p class="suave">Número não encontrado.</p>{% endif %}</div></div>{% endblock %}
