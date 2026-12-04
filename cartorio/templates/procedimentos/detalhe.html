@@ -23,6 +23,21 @@
 {% elif ato.situacao == "selado" and pode("protocolo.criar") %}<form method="post" action="/procedimentos/{{ p.id }}/entrega"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="campos"><div class="campo metade"><label>Nome de quem retira</label><input name="nome" required></div><div class="campo metade"><label>Documento de identificação</label><input name="documento" required></div></div><button>Registrar retirada</button></form>
 {% else %}<p class="suave">O documento fica disponível depois que o ato é formalizado e selado.</p>{% endif %}</div>
 </div>
+{% if q %}
+<div class="cartao" id="qualificacao"><h3>Guia de exame e qualificação · rodada {{ p.rodada }}</h3>
+<p class="suave">Marque todos os itens. O ato só segue para a conferência com o exame concluído e todos os itens confirmados. Item não conforme exige a descrição do que falta e vira exigência fundamentada na nota devolutiva. “Não se aplica” só vale para itens situacionais; dispensa só para itens de alerta (A), com justificativa.</p>
+<p><b>{{ q.marcados }} de {{ q.total }}</b> itens marcados · {{ q.nao_conformes }} não conforme(s) · {% if q.positivo %}<span class="etiqueta e-cumprida">qualificação positiva</span>{% else %}<span class="etiqueta e-aberta">exame em aberto</span>{% endif %}</p>
+{% set editavel = pode("ato.editar") and ato.situacao == "rascunho" and not q.positivo and not p.encerramento %}
+<form method="post" action="/procedimentos/{{ p.id }}/qualificacao"><input type="hidden" name="csrf" value="{{ csrf }}">
+<table><thead><tr><th>Item</th><th>Verificação</th><th>Fundamento</th><th>Marcação</th><th>Constatação / justificativa</th></tr></thead><tbody>
+{% for i in q.itens %}{% set r = q.respostas.get(i.id) %}{% set est = r.estado if r else "" %}
+<tr><td><b>{{ i.id }}</b><br><small class="suave">{{ "bloqueia" if i.tipo == "B" else "alerta" }}{{ " · situacional" if i.situacional }}</small></td><td>{{ i.texto }}</td><td><small>{{ i.fundamento }}</small></td>
+<td>{% if editavel %}<select name="q_{{ i.id }}"><option value="" {{ 'selected' if not est }}>—</option><option value="conforme" {{ 'selected' if est == 'conforme' }}>Conforme</option><option value="nao_conforme" {{ 'selected' if est == 'nao_conforme' }}>Não conforme</option>{% if i.situacional %}<option value="nao_se_aplica" {{ 'selected' if est == 'nao_se_aplica' }}>Não se aplica</option>{% endif %}{% if i.tipo == "A" %}<option value="dispensado" {{ 'selected' if est == 'dispensado' }}>Dispensado</option>{% endif %}</select>{% else %}{{ ESTADOS_Q[est] }}{% endif %}</td>
+<td>{% if editavel %}<input name="o_{{ i.id }}" value="{{ r.observacao if r else '' }}" placeholder="obrigatório se não conforme/dispensado">{% else %}{{ r.observacao if r else "" }}{% endif %}</td></tr>
+{% endfor %}</tbody></table>
+{% if editavel %}<div class="botoes" style="margin-top:10px"><button name="acao" value="salvar" class="secundario">Salvar marcações</button><button name="acao" value="concluir">Concluir exame</button></div>{% endif %}
+</form></div>
+{% endif %}
 <div class="cartao"><h3>Exigências e rodadas</h3>
 <table><thead><tr><th>Rodada</th><th>Exigência</th><th>Fundamento</th><th>Situação</th><th></th></tr></thead><tbody>
 {% for x in exigencias %}<tr><td>{{ x.rodada }}</td><td>{{ x.item }}{% if x.justificativa %}<br><small class="suave">Justificativa: {{ x.justificativa }}</small>{% endif %}{% if x.prazo_ate %}<br><small class="suave">prazo até {{ data_br(x.prazo_ate) }}</small>{% endif %}</td><td>{{ x.fundamento }}</td><td><span class="etiqueta e-{{ x.situacao }}">{{ x.situacao }}</span>{% if x.observacao %}<br><small class="suave">{{ x.observacao }}</small>{% endif %}</td>

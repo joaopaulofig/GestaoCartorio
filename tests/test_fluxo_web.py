@@ -18,6 +18,15 @@ def _abrir(c, atr, tipo):
     return _id(r, r"/atos/(\d+)/etapa/0")
 
 
+
+def _qualificar(c, aid):
+    """Conclui a guia de qualificação marcando todos os itens como conformes (quando o tipo exige)."""
+    r = c.get(f"/atos/{aid}/procedimento")
+    itens = re.findall(r'<select name="q_([^"]+)"', r.text)
+    m = re.search(r'action="/procedimentos/(\d+)/qualificacao"', r.text)
+    if itens and m:
+        c.post(f"/procedimentos/{m.group(1)}/qualificacao", {**{f"q_{i}": "conforme" for i in itens}, "acao": "concluir"})
+
 def _preencher_tudo(c, aid, tipo_codigo, extra=None):
     """Preenche cada etapa com valores válidos e marca os requisitos como atendidos."""
     t = catalogo.tipo(tipo_codigo)
@@ -73,6 +82,7 @@ def test_fluxo_autenticacao_ate_selo(cliente):
     _preencher_tudo(cliente, aid, "NOT-AUT", {0: {"quantidade": "2"}})
     r = cliente.post(f"/atos/{aid}/selar")
     assert "não está pronto" in r.text
+    _qualificar(cliente, aid)
     cliente.post(f"/atos/{aid}/enviar")
     r = cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     assert "Cobrança enviada ao caixa" in r.text
@@ -124,6 +134,7 @@ def test_escritura_compra_e_venda_com_faixa(cliente):
     cliente.entrar("oficial")
     aid = _abrir(cliente, "notas", "NOT-ESC-CV")
     _preencher_tudo(cliente, aid, "NOT-ESC-CV", {3: {"pld_suspeita": "Não", "valor_venal": "", "modalidade": "Presencial"}})
+    _qualificar(cliente, aid)
     cliente.post(f"/atos/{aid}/enviar")
     r = cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     assert "Cobrança enviada" in r.text
@@ -140,6 +151,7 @@ def test_nascimento_gratuito_sem_caixa(cliente):
     _preencher_tudo(cliente, aid, "RCPN-NASC", {0: {"data_nascimento": hoje, "tem_dnv": "Sim", "dnv": "12345678901", "registro_tardio": "Não",
                                                     "distante": "Não"},
                                                 1: {"pai_presente": "Sim"}})
+    _qualificar(cliente, aid)
     cliente.post(f"/atos/{aid}/enviar")
     r = cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     assert "gratuito pronto para selar" in r.text
@@ -174,6 +186,7 @@ def test_ri_prenotacao_e_registro_na_matricula(cliente):
     cliente.entrar("oficial")
     aid = _abrir(cliente, "ri", "RI-PREN")
     _preencher_tudo(cliente, aid, "RI-PREN", {0: {"canal": "Balcão"}})
+    _qualificar(cliente, aid)
     cliente.post(f"/atos/{aid}/enviar")
     cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     cliente.post("/caixa/abrir", {"saldo_inicial": "0"})
@@ -192,6 +205,7 @@ def test_ri_prenotacao_e_registro_na_matricula(cliente):
     r = cliente.post(f"/protocolos/{pid}/atos", {"tipo": "RI-REG-CV"})
     aid2 = _id(r, r"/atos/(\d+)/etapa/0")
     _preencher_tudo(cliente, aid2, "RI-REG-CV", {0: {"prenotacao": pren, "matricula": "1"}, 3: {"resultado": "Apto ao registro"}})
+    _qualificar(cliente, aid2)
     cliente.post(f"/atos/{aid2}/enviar")
     cliente.post(f"/atos/{aid2}/conferir", {"confirmo": "1"})
     valor = con.execute("SELECT valor FROM cobrancas WHERE ato_id = ?", (aid2,)).fetchone()[0]
@@ -215,6 +229,7 @@ def test_permissoes_por_perfil(novo_cliente):
     a.entrar("atendente")
     aid = _abrir(a, "notas", "NOT-AUT")
     _preencher_tudo(a, aid, "NOT-AUT")
+    _qualificar(a, aid)
     a.post(f"/atos/{aid}/enviar")
     assert a.post(f"/atos/{aid}/conferir", {"confirmo": "1"}).status_code == 403
     aud = novo_cliente()
@@ -234,6 +249,7 @@ def test_cancelamento_cancela_selo(cliente):
     aid = _abrir(cliente, "rcpn", "RCPN-OBITO")
     from datetime import date
     _preencher_tudo(cliente, aid, "RCPN-OBITO", {0: {"data_obito": date.today().isoformat(), "cremacao": "Não", "fora_prazo": "Não"}})
+    _qualificar(cliente, aid)
     cliente.post(f"/atos/{aid}/enviar")
     cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     r = cliente.post(f"/atos/{aid}/selar")
@@ -276,6 +292,7 @@ def test_protesto_postergado_cobrado_no_pagamento(cliente):
     cliente.entrar("oficial")
     aid = _abrir(cliente, "protesto", "PROT-APONT")
     _preencher_tudo(cliente, aid, "PROT-APONT", {0: {"valor": "3000,00"}, 1: {"postergar": "Sim"}})
+    _qualificar(cliente, aid)
     cliente.post(f"/atos/{aid}/enviar")
     r = cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     assert "postergado" in r.text
@@ -287,6 +304,7 @@ def test_protesto_postergado_cobrado_no_pagamento(cliente):
     assert apont["situacao"] == "selado" and selo_apont["status_siex"] == 20
     pid = _abrir(cliente, "protesto", "PROT-PAGO")
     _preencher_tudo(cliente, pid, "PROT-PAGO", {0: {"protocolo_titulo": apont["numero_ato"]}})
+    _qualificar(cliente, pid)
     cliente.post(f"/atos/{pid}/enviar")
     r = cliente.post(f"/atos/{pid}/conferir", {"confirmo": "1"})
     assert "Postergado do apontamento" in r.text and "Cobrança enviada" in r.text

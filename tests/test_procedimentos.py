@@ -7,6 +7,8 @@ from cartorio.db import conectar, todos, um
 
 from .test_fiscal import _atendimento_pago
 
+from tests.test_fluxo_web import _qualificar
+
 
 def _novo_ato(cliente, atribuicao="notas", tipo=None):
     from cartorio import catalogo
@@ -107,6 +109,7 @@ def test_ato_selado_prazos_ri_e_entrega(cliente):
     cliente.entrar("oficial")
     aid = _abrir(cliente, "ri", "RI-PREN")
     _preencher_tudo(cliente, aid, "RI-PREN", {0: {"canal": "Balcão"}})
+    _qualificar(cliente, aid)
     cliente.post(f"/atos/{aid}/enviar")
     cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     cliente.post("/caixa/abrir", {"saldo_inicial": "0"})

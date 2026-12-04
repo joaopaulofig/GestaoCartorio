@@ -292,3 +292,29 @@ async def feriados_salvar(request: Request):
                 (d.isoformat(), desc, "facultativo" if f.get("tipo") == "facultativo" else "municipal", agora()))
     auditoria.registrar(con, "admin.feriado", u, "feriados", d.isoformat(), {"descricao": desc}, ip_de(request))
     return voltar("/admin/feriados", ok="Dia sem expediente salvo. Os prazos do RI passam a considerá-lo.")
+
+
+@router.get("/admin/parametros")
+def parametros(request: Request):
+    from .. import qualificacao as ql
+    con = con_de(request)
+    exigir(request, "admin.config")
+    return pagina(request, "admin/parametros.html", PARAMS=ql.PARAMETROS, atual={k: ql.parametro(con, k) for k in ql.PARAMETROS})
+
+
+@router.post("/admin/parametros")
+async def parametros_salvar(request: Request):
+    from .. import qualificacao as ql
+    con = con_de(request)
+    u = exigir(request, "admin.config")
+    f = await form_de(request)
+    novos = {}
+    for k, (_, opcoes, _) in ql.PARAMETROS.items():
+        val = f.get(k, "")
+        if val not in opcoes:
+            return voltar("/admin/parametros", erro="Opção inválida.")
+        novos[k] = val
+    con.execute("UPDATE serventia SET " + ", ".join(f"{k} = ?" for k in novos) + " WHERE id = 1", tuple(novos.values()))
+    auditoria.registrar(con, "admin.parametros_normativos", u, "serventia", 1, novos, ip_de(request))
+    con.commit()
+    return voltar("/admin/parametros", ok="Parâmetros normativos salvos.")

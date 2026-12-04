@@ -155,10 +155,17 @@ def sincronizar(con) -> None:
             motores.sincronizar_procedimento(con, proc, ato, e)
             if proc["tipo"] == "RI-PREN" and ato["concluido_em"]:
                 ini = date.fromisoformat(ato["concluido_em"][:10])
-                _prazo(con, pid, "ri_registro", "Qualificação e registro da prenotação", "LRP arts. 188 e 205 (PEN-01 a confirmar)", ini,
-                       v.somar_dias_uteis(ini, 10, extras), "10 dias úteis, com calendário da serventia")
-                _prazo(con, pid, "ri_eficacia", "Eficácia da prenotação", "LRP art. 205 (PEN-01 a confirmar)", ini,
-                       v.somar_dias_uteis(ini, 20, extras), "20 dias úteis, com calendário da serventia")
+                from . import qualificacao
+                if qualificacao.parametro(con, "par_prazos_ri") == "cn_rn":
+                    _prazo(con, pid, "ri_registro", "Qualificação e registro da prenotação", "CN RN art. 281 (parâmetro da serventia)", ini,
+                           ini + timedelta(days=15), "15 dias corridos para qualificar; ato até o 30º dia")
+                    _prazo(con, pid, "ri_eficacia", "Eficácia da prenotação", "CN RN art. 286 (parâmetro da serventia)", ini,
+                           ini + timedelta(days=30), "30 dias corridos")
+                else:
+                    _prazo(con, pid, "ri_registro", "Qualificação e registro da prenotação", "LRP art. 188 (Lei 14.382/2022)", ini,
+                           v.somar_dias_uteis(ini, 10, extras), "10 dias úteis, com calendário da serventia")
+                    _prazo(con, pid, "ri_eficacia", "Eficácia da prenotação", "LRP art. 205 (Lei 14.382/2022)", ini,
+                           v.somar_dias_uteis(ini, 20, extras), "20 dias úteis, com calendário da serventia")
             if ato["situacao"] == "selado" and retirada and not proc["entrega_em"] and ato["concluido_em"]:
                 ini = date.fromisoformat(ato["concluido_em"][:10])
                 _prazo(con, pid, "retirada", "Retirada do documento pelo cliente", "Configuração operacional da serventia (não é prazo legal)", ini,

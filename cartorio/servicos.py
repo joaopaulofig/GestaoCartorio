@@ -141,6 +141,10 @@ def enviar_conferencia(con, usuario, ato_id: int, ip: str = "") -> None:
     p = pendencias(ato)
     if p:
         raise ErroFluxo("Há etapas com pendências: " + "; ".join(sum(p.values(), [])[:5]))
+    from . import qualificacao
+    q = qualificacao.pendencias(con, ato)
+    if q:
+        raise ErroFluxo(" ".join(q))
     with transacao(con):
         con.execute("UPDATE atos SET situacao = 'aguardando_conferencia' WHERE id = ?", (ato_id,))
         evento(con, ato_id, usuario, "enviado_conferencia")
