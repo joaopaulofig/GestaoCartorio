@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block titulo %}Cadastro CNJ (Justiça Aberta){% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Administração</h1><p>Cadastro da serventia no padrão do Justiça Aberta do CNJ e lançamentos periódicos (Prov. CNJ 218/2026).</p></div></div>
+{% include "admin/_abas.html" %}
+
+{% if serventia.ja_conferido_em %}
+<div class="aviso ok"><span><b>Cadastro conferido com o Justiça Aberta</b> em {{ data_br(serventia.ja_conferido_em) }} por {{ serventia.ja_conferido_por }}.</span></div>
+{% elif pendencias %}
+<div class="aviso erro"><span><b>Faltam {{ pendencias|length }} campo(s) obrigatório(s) do Justiça Aberta:</b> {{ pendencias|join(", ") }}.</span></div>
+{% else %}
+<div class="aviso atencao"><span><b>Cadastro completo, mas ainda não conferido.</b> Abra a ficha da serventia no <a href="{{ PORTAL }}" target="_blank" rel="noopener">Justiça Aberta</a>, compare e marque como conferido.</span></div>
+{% endif %}
+
+{% if proposta is defined %}
+<form method="post" action="/admin/justica-aberta/aplicar" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Dados encontrados ({{ origem }})</h3>
+  {% if proposta %}
+  <p class="suave">Marque o que deve substituir o cadastro atual. Nada é gravado sem a sua confirmação.</p>
+  <table class="tabela"><thead><tr><th></th><th>Campo</th><th>No sistema</th><th>No Justiça Aberta</th></tr></thead><tbody>
+  {% for c, rot, atual, novo in proposta %}
+  <tr><td><input type="checkbox" name="usar_{{ c }}" value="1" {{ "checked" if not atual }}><input type="hidden" name="novo_{{ c }}" value="{{ novo }}"></td>
+      <td>{{ rot }}</td><td>{{ atual or "—" }}</td><td><b>{{ novo }}</b></td></tr>
+  {% endfor %}</tbody></table>
+  <div class="botoes"><button>Aplicar campos marcados</button><a class="botao secundario" href="/admin/justica-aberta">Descartar</a></div>
+  {% else %}<p>O cadastro já está igual aos dados encontrados.</p>{% endif %}
+</form>
+{% endif %}
+
+<div class="cartao">
+  <h3>Buscar no Justiça Aberta</h3>
+  <p class="suave">A consulta pública do CNJ é feita pelo CNS. O CNJ não oferece API para sistemas de terceiros; se a rede do cartório bloquear a consulta, copie os dados do portal e cole o JSON abaixo, ou preencha à mão.</p>
+  <form method="post" action="/admin/justica-aberta/consultar" class="botoes"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="cns" value="{{ serventia.cns }}" placeholder="00.000-0" style="max-width:140px">
+    <button class="secundario" {{ "disabled" if not pode_consultar }}>Consultar pelo CNS</button>
+    <a class="botao secundario" href="{{ PORTAL }}" target="_blank" rel="noopener">Abrir o portal</a>
+  </form>
+  {% if not pode_consultar %}<small class="ajuda">Integrações em modo simulado (CARTORIO_INTEGRACOES): a consulta automática fica desligada.</small>{% endif %}
+  <details style="margin-top:8px"><summary>Importar JSON copiado do portal</summary>
+  <form method="post" action="/admin/justica-aberta/importar"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea name="json" rows="5" style="width:100%" placeholder='{"cns": "...", "denominacao": "...", "cnpj": "..."}'></textarea>
+    <div class="botoes"><button class="secundario">Comparar com o cadastro</button></div></form></details>
+</div>
+
+<form method="post" action="/admin/justica-aberta" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+<h3>Dados cadastrais</h3>
+<div class="campos">
+  <div class="campo terco"><label>CNS *</label><input name="cns" value="{{ serventia.cns }}" placeholder="00.000-0"></div>
+  <div class="campo terco"><label>CNPJ *</label><input name="cnpj" value="{{ serventia.cnpj }}" placeholder="00.000.000/0000-00"></div>
+  <div class="campo terco"><label>Situação jurídica da serventia *</label><select name="ja_situacao_serventia">{% for k, n in SIT_SERV.items() %}<option value="{{ k }}" {{ "selected" if serventia.ja_situacao_serventia == k }}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="campo inteira"><label>Denominação *</label><input name="nome" value="{{ serventia.nome }}" required></div>
+  <div class="campo metade"><label>Denominação padrão (CNJ)</label><input name="ja_denominacao_padrao" value="{{ serventia.ja_denominacao_padrao }}"><small class="ajuda">Como o CNJ registra a serventia, se diferente</small></div>
+  <div class="campo metade"><label>Data de instalação/criação</label><input type="date" name="ja_data_instalacao" value="{{ serventia.ja_data_instalacao }}"></div>
+</div>
+<h3>Localização e contato</h3>
+<div class="campos">
+  <div class="campo terco"><label>CEP *</label><input name="cep" value="{{ serventia.cep }}" placeholder="00000-000"></div>
+  <div class="campo terco"><label>Município *</label><input name="municipio" value="{{ serventia.municipio }}"></div>
+  <div class="campo terco"><label>UF *</label><input name="uf" value="{{ serventia.uf }}" maxlength="2"></div>
+  <div class="campo inteira"><label>Endereço (logradouro, número, complemento) *</label><input name="endereco" value="{{ serventia.endereco }}"></div>
+  <div class="campo terco"><label>Bairro *</label><input name="bairro" value="{{ serventia.bairro }}"></div>
+  <div class="campo terco"><label>Comarca *</label><input name="comarca" value="{{ serventia.comarca }}"></div>
+  <div class="campo terco"><label>Distrito/subdistrito</label><input name="distrito" value="{{ serventia.distrito }}"></div>
+  <div class="campo terco"><label>Telefone *</label><input name="telefone" value="{{ serventia.telefone }}"></div>
+  <div class="campo terco"><label>E-mail *</label><input type="email" name="email" value="{{ serventia.email }}"></div>
+  <div class="campo terco"><label>Site</label><input name="site" value="{{ serventia.site }}"></div>
+  <div class="campo inteira"><label>Horário de funcionamento *</label><input name="horario_funcionamento" value="{{ serventia.horario_funcionamento }}" placeholder="seg. a sex., 8h às 17h"></div>
+</div>
+<h3>Responsável pela delegação</h3>
+<div class="campos">
+  <div class="campo metade"><label>Nome *</label><input name="oficial" value="{{ serventia.oficial }}"></div>
+  <div class="campo terco"><label>CPF *</label><input name="oficial_cpf" value="{{ serventia.oficial_cpf }}"></div>
+  <div class="campo terco"><label>Situação *</label><select name="ja_situacao_responsavel">{% for k, n in SIT_RESP.items() %}<option value="{{ k }}" {{ "selected" if serventia.ja_situacao_responsavel == k }}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="campo terco"><label>Ato de delegação/designação</label><input name="oficial_ato" value="{{ serventia.oficial_ato }}" placeholder="ex.: Portaria nº / Ato TJRN"></div>
+  <div class="campo terco"><label>Início do exercício</label><input type="date" name="oficial_inicio" value="{{ serventia.oficial_inicio }}"></div>
+</div>
+{% if serventia.ja_situacao_responsavel == "interino" %}<p class="aviso atencao"><span>Interino: o Justiça Aberta pede também a <b>arrecadação do interino</b> e a justificativa de despesas (teto remuneratório), lançadas no portal.</span></p>{% endif %}
+<h3>Tipos de atribuição *</h3>
+<div class="botoes">{% for k, n in ATRIBUICOES_JA.items() %}<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" name="atr_{{ k }}" value="1" {{ "checked" if k in serventia.atribuicoes.split(",") }}> {{ n }}</label>{% endfor %}</div>
+<label style="font-weight:400;display:flex;gap:8px;margin-top:8px"><input type="checkbox" name="ja_unidade_interligada" value="1" {{ "checked" if serventia.ja_unidade_interligada }}> Participa de Unidade Interligada (registro de nascimento em maternidade)</label>
+<div class="botoes"><button>Salvar cadastro</button></div>
+</form>
+
+<form method="post" action="/admin/justica-aberta/conferir" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <h3>Conferência com o portal</h3>
+  <p class="suave">Depois de comparar com a ficha no Justiça Aberta, registre a conferência. Qualquer alteração posterior no cadastro desfaz a marca.</p>
+  <button class="secundario" {{ "disabled" if pendencias }}>Marcar como conferido</button>
+</form>
+
+<div class="cartao" id="substitutos">
+  <h3>Substitutos e prepostos</h3>
+  <table class="tabela"><thead><tr><th>Nome</th><th>CPF</th><th>Função</th><th>Ato</th><th>Início</th><th>Fim</th><th></th></tr></thead><tbody>
+  {% for s in substitutos %}<tr><td>{{ s.nome }}</td><td>{{ s.cpf }}</td><td>{{ {"substituto":"Substituto","escrevente":"Escrevente","oficial_cumprimento":"Oficial de cumprimento"}[s.cargo] }}</td><td>{{ s.ato_designacao }}</td><td>{{ data_br(s.inicio) if s.inicio }}</td><td>{{ data_br(s.fim) if s.fim }}</td>
+    <td>{% if not s.fim %}<form method="post" action="/admin/justica-aberta/substitutos/{{ s.id }}/desligar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Desligar</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="suave">Nenhum substituto cadastrado.</td></tr>{% endfor %}</tbody></table>
+  <form method="post" action="/admin/justica-aberta/substitutos" class="campos"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="campo metade"><label>Nome</label><input name="nome"></div>
+    <div class="campo terco"><label>CPF</label><input name="cpf"></div>
+    <div class="campo terco"><label>Função</label><select name="cargo"><option value="substituto">Substituto</option><option value="escrevente">Escrevente</option><option value="oficial_cumprimento">Oficial de cumprimento</option></select></div>
+    <div class="campo terco"><label>Ato de designação</label><input name="ato"></div>
+    <div class="campo terco"><label>Início</label><input type="date" name="inicio"></div>
+    <div class="campo inteira"><button class="secundario">Incluir</button></div>
+  </form>
+</div>
+
+<div class="cartao" id="envios">
+  <h3>Lançamentos no Justiça Aberta</h3>
+  <p class="suave">O CNJ recebe os dados só pelo portal, com o login do responsável. O sistema calcula os números e controla os prazos do Prov. CNJ 218/2026.</p>
+  <table class="tabela"><thead><tr><th>Envio</th><th>Referência</th><th>Prazo</th><th>Situação</th><th></th></tr></thead><tbody>
+  <tr><td>Informações gerais (mensal)</td><td>{{ mes_ref }}</td><td>{{ prazo_mes.strftime("%d/%m/%Y") }}</td><td>{{ "Lançado" if mes_feito else "Pendente" }}</td>
+    <td>{% if not mes_feito %}<form method="post" action="/admin/justica-aberta/lancamento"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="tipo" value="mensal"><input type="hidden" name="referencia" value="{{ mes_ref }}"><button class="secundario">Registrar lançamento</button></form>{% endif %}</td></tr>
+  <tr><td>Produtividade e arrecadação (semestral)</td><td>{{ prod.ano }}, {{ prod.semestre }}º semestre</td><td>{{ prazo_sem.strftime("%d/%m/%Y") }}</td><td>{{ "Lançado" if sem_feito else "Pendente" }}</td>
+    <td>{% if not sem_feito %}<form method="post" action="/admin/justica-aberta/lancamento"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="tipo" value="semestral"><input type="hidden" name="referencia" value="{{ ref_sem }}"><button class="secundario">Registrar lançamento</button></form>{% endif %}</td></tr>
+  </tbody></table>
+  <h4>Números do {{ prod.semestre }}º semestre de {{ prod.ano }} para lançar no portal</h4>
+  <table class="tabela"><thead><tr><th>Atribuição</th><th>Atos praticados</th><th>Gratuitos</th><th>Emolumentos brutos</th></tr></thead><tbody>
+  {% for i in prod.itens if i.atribuicao in serventia.atribuicoes.split(",") or i.atos %}<tr><td>{{ i.nome }}</td><td>{{ i.atos }}</td><td>{{ i.gratuitos }}</td><td>{{ reais(i.valor) }}</td></tr>{% endfor %}
+  <tr><td><b>Total</b></td><td><b>{{ prod.total_atos }}</b></td><td></td><td><b>{{ reais(prod.total_valor) }}</b></td></tr></tbody></table>
+  <div class="botoes"><a class="botao secundario" href="/admin/justica-aberta/produtividade.csv?ref={{ ref_sem }}">Baixar CSV</a></div>
+  <small class="ajuda">Atos com selo concluídos no período, por atribuição. Custeio, despesas e a classe da arrecadação são informados direto no portal.</small>
+  {% if envios %}<h4>Histórico</h4><ul>{% for e in envios %}<li>{{ e.tipo|capitalize }} {{ e.referencia }} lançado em {{ data_br(e.lancado_em) }}{% if e.usuario %} por {{ e.usuario }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endblock %}

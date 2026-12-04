@@ -12,9 +12,7 @@
   <div class="campo terco"><label>Alíquota do ISS do município (%)</label><input name="iss_percentual" inputmode="decimal" required
      value="{{ (serventia.iss_percentual|string).replace('.', ',') if serventia.iss_configurado else '' }}" placeholder="ex.: 5">
      <small class="ajuda">Calculado sobre os emolumentos de cada ato e enviado ao SIEX na tag &lt;valorissqn&gt;. Varia por município (LC 116/2003).</small></div>
-  <div class="campo inteira"><label>Endereço</label><input name="endereco" value="{{ serventia.endereco }}"></div>
-  <div class="campo metade"><label>Delegatário(a)</label><input name="oficial" value="{{ serventia.oficial }}"></div>
-  <div class="campo metade"><label>Substituto(a)</label><input name="substituto" value="{{ serventia.substituto }}"></div>
+  <div class="campo inteira"><p class="suave">Endereço, CNPJ, contatos, horário, responsável e substitutos ficam na aba <a href="/admin/justica-aberta">Cadastro CNJ (Justiça Aberta)</a>.</p></div>
   <div class="campo metade"><label>Encarregado de dados (DPO)</label><input name="encarregado_nome" value="{{ serventia.encarregado_nome }}"></div>
   <div class="campo metade"><label>E-mail do encarregado</label><input name="encarregado_email" value="{{ serventia.encarregado_email }}"></div>
   <div class="campo metade"><label>Classe no Prov. CNJ 213/2026</label><select name="classe_prov213">{% for c in ["1","2","3"] %}<option {{ "selected" if serventia.classe_prov213 == c }}>{{ c }}</option>{% endfor %}</select></div>
