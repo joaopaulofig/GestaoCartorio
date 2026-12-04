@@ -109,7 +109,7 @@ Pesquisa feita em 04/12/2026. Para cada central há uma ficha com o protocolo, a
 - **Protocolo:** DOI-Web (`https://doi.rfb.gov.br/`) com importação de arquivo JSON (JSON Schema 2020-12; leiaute em `doi.rfb.gov.br/api/layout-doiweb.json`). Sem webservice nem homologação.
 - **Autenticação:** gov.br prata ou ouro e certificado do titular ou de procurador com procuração digital no e-CAC.
 - **Prazo:** último dia útil do mês seguinte ao ato.
-- **No sistema:** Centrais → "DOI do mês" lista os atos com DOI, mostra o que falta em cada um (CIB, código IBGE, endereço, CPF/CNPJ válido etc.) e baixa o arquivo `doi-AAAA-MM.json` só com as declarações completas. Antes de usar em produção, validar um arquivo contra o schema oficial (doi.rfb.gov.br/api/layout-doiweb.json), porque o manual não traz o nome exato dos contêineres de alienantes e adquirentes.
+- **No sistema:** Centrais → "DOI do mês" lista os atos com DOI, mostra o que falta em cada um (CIB, código IBGE, endereço, CPF/CNPJ válido etc.) e baixa o arquivo `doi-AAAA-MM.json` só com as declarações completas. Estrutura conferida com as "Orientações DOI Importação" (RFB, abr/2025): declaração plana com as listas `alienantes` e `adquirentes`; CIB só quando o imóvel tem, validado pelo dígito verificador do tópico 4. Faça uma importação de teste no DOI-Web antes do primeiro uso real.
 
 ### COAF – Siscoaf
 - **Protocolo:** portal web, sem webservice para notários e registradores.
@@ -133,6 +133,6 @@ Pesquisa feita em 04/12/2026. Para cada central há uma ficha com o protocolo, a
 - ONR/CNB-CF, Manual e-Not × RI Digital: onr.org.br/wp-content/uploads/2025/10/CNBCF-Manual-projeto-e-Not-RI-Digital-2.pdf
 - Provimento CNJ 225/2026: atos.cnj.jus.br/files/original123126202605216a0efb1e4f593.pdf
 - Manual CNIB 2.0 (TJBA): tjba.jus.br/portal/wp-content/uploads/2025/04/Manual-CNIB-Poder-Judiciario.pdf
-- DOI: gov.br/pt-br/servicos/declarar-operacoes-imobiliarias e manual DOI Importação (RFB).
+- DOI: gov.br/pt-br/servicos/declarar-operacoes-imobiliarias e Orientações DOI Importação (RFB, abr/2025, enviado pelo João).
 - Comunicado Siscoaf 88: gov.br/coaf/pt-br/sistemas/comunicado-siscoaf-88.pdf
 - Formulário CNB-CF de integração: form.jotform.com/201767628522661

@@ -1,11 +1,12 @@
 """Geração do arquivo de importação da DOI (Receita Federal, DOI-Web).
 
-Leiaute: manual "DOI – Importação" da RFB (JSON Schema 2020-12). Raiz {"declaracoes": [...]}, uma declaração
+Leiaute: "Orientações DOI Importação" (RFB, abr/2025) (JSON Schema 2020-12). Raiz {"declaracoes": [...]}, uma declaração
 por imóvel; campos vazios são omitidos; só se importa declaração Original (tipoDeclaracao 0). O DOI-Web grava
 as declarações importadas como RASCUNHO; a transmissão é feita no portal, com gov.br e certificado.
 
 O schema oficial fica em doi.rfb.gov.br/api/layout-doiweb.json. Antes de usar em produção, valide um arquivo
-gerado contra esse schema (o nome dos contêineres de alienantes e adquirentes não consta no manual lido).
+gerado contra esse schema. A estrutura é plana por declaração, com as listas "alienantes" e "adquirentes"
+(confirmado pelas mensagens de erro do manual, ex.: /alienantes/0/motivoNaoIdentificacaoNi).
 """
 from __future__ import annotations
 
@@ -49,6 +50,27 @@ def cnpj_valido(c: str) -> bool:
 
 def ni_valido(ni: str) -> bool:
     return cpf_valido(ni) if len(_so_digitos(ni)) == 11 else cnpj_valido(ni)
+
+
+CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def cib_normalizar(c: str) -> str:
+    c = re.sub(r"[\s-]", "", str(c or "")).upper()
+    return c.replace("O", "0").replace("I", "1").replace("L", "1")
+
+
+def cib_dv(base: str) -> str:
+    """Dígito verificador do CIB (manual DOI Importação, abr/2025, tópico 4)."""
+    if base.isdigit():
+        r = sum(int(ch) * f for ch, f in zip(base, (8, 7, 6, 5, 4, 3, 2))) % 11
+        return "0" if r < 2 else str(11 - r)
+    return CROCKFORD[sum(CROCKFORD.index(ch) * f for ch, f in zip(base, (4, 3, 9, 5, 7, 1, 8))) % 31]
+
+
+def cib_valido(c: str) -> bool:
+    c = cib_normalizar(c)
+    return len(c) == 8 and all(ch in CROCKFORD for ch in c) and cib_dv(c[:7]) == c[7]
 
 
 def _valor(v) -> float | None:
@@ -126,10 +148,11 @@ def declaracao(ato: dict, dados: dict, codigo_ibge: str = "") -> tuple[dict, lis
     # imóvel
     rural = str(dados.get("destinacao") or dados.get("tipo_imovel_rural") or "").lower().startswith("rural") or bool(dados.get("ccir"))
     d["destinacao"] = "3" if rural else "1"
-    if dados.get("cib"):
-        d["cib"] = str(dados["cib"]).upper().replace("-", "")[:8]
-    else:
-        pend.append("CIB (Cadastro Imobiliário Brasileiro)")
+    if dados.get("cib"):   # só quando o imóvel tem CIB
+        if cib_valido(dados["cib"]):
+            d["cib"] = cib_normalizar(dados["cib"])
+        else:
+            pend.append("CIB com dígito verificador inválido")
     ibge = _so_digitos(dados.get("codigo_ibge") or codigo_ibge)
     if ibge:
         d["codigoIbge"] = ibge[:7]

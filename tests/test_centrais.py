@@ -97,7 +97,7 @@ def test_doi_monta_declaracao_e_aponta_pendencias():
     ato = {"atribuicao": "notas", "tipo": "NOT-ESC-CV", "folha": "12", "livro": "L-50", "numero_ato": "7",
            "concluido_em": "2026-11-10T10:00:00", "criado_em": "2026-11-10"}
     dados = {"vend_cpf": "529.982.247-25", "comp_cpf": "11144477735", "valor_negocio": "250.000,00", "valor_venal": "200000",
-             "matricula": "1234", "cib": "ABCD1234", "inscricao": "01.02.003", "tipo_logradouro": "Rua", "logradouro": "das Flores",
+             "matricula": "1234", "cib": "A3N8Z4F-Y", "inscricao": "01.02.003", "tipo_logradouro": "Rua", "logradouro": "das Flores",
              "numero_imovel": "10", "bairro": "Centro", "cep": "59650-000", "tipo_imovel": "Casa"}
     dec, pend = doi.declaracao(ato, dados, "2400208")
     assert pend == []
@@ -105,7 +105,7 @@ def test_doi_monta_declaracao_e_aponta_pendencias():
     assert dec["valorOperacaoImobiliaria"] == 250000.0 and dec["matricula"] == "0001234" and dec["tipoImovel"] == "67"
     assert dec["alienantes"][0]["ni"] == "52998224725" and dec["adquirentes"][0]["participacao"] == 100
     dec2, pend2 = doi.declaracao(ato, {"vend_cpf": "123", "valor_negocio": ""}, "")
-    assert any("CIB" in p for p in pend2) and any("inválido" in p for p in pend2) and dec2["indicadorNaoConstaValorOperacaoImobiliaria"]
+    assert any("IBGE" in p for p in pend2) and any("inválido" in p for p in pend2) and dec2["indicadorNaoConstaValorOperacaoImobiliaria"]
 
 
 def test_tela_doi_do_mes(cliente):
@@ -114,3 +114,9 @@ def test_tela_doi_do_mes(cliente):
     assert r.status_code == 200 and "DOI" in r.text
     r = cliente.get("/integracoes/doi?ano=2026&mes=11&baixar=1")
     assert r.status_code == 200 and r.json() == {"declaracoes": []}
+
+
+def test_cib_digito_verificador_do_manual():
+    from cartorio.integracoes import doi
+    assert doi.cib_valido("A3N8Z4F-Y") and doi.cib_valido("J7DNF01S")
+    assert not doi.cib_valido("A3N8Z4F-X")
