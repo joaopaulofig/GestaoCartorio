@@ -5,7 +5,7 @@
 {% if pode("protocolo.criar") %}<a class="botao" href="/protocolos/novo">+ Novo atendimento</a>{% endif %}</div>
 <form class="cartao" method="get" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
   <div><label>Situação</label><select name="situacao">{% for k, n in [("aberto","Abertos"),("concluido","Concluídos"),("","Todos")] %}<option value="{{ k }}" {{ "selected" if sit == k }}>{{ n }}</option>{% endfor %}</select></div>
-  <div><label>Atribuição</label><select name="atribuicao"><option value="">Todas</option>{% for k, i in ATRIBUICOES.items() %}<option value="{{ k }}" {{ "selected" if atr == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
+  <div><label>Atribuição</label><select name="atribuicao"><option value="">Todas</option>{% for k, i in ATRIBUICOES_ATIVAS.items() %}<option value="{{ k }}" {{ "selected" if atr == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
   <button class="secundario">Filtrar</button>
 </form>
 <div class="cartao tabela-rolagem"><table><thead><tr><th>Número</th><th>Atribuição</th><th>Apresentante</th><th>Descrição</th><th>Atos</th><th>Aberto em</th><th>Situação</th></tr></thead><tbody>

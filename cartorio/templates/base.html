@@ -14,27 +14,11 @@
     <div class="marca"><div class="selo">RN</div><div><b>Sistema Cartorário</b><span>{{ serventia.municipio }}/{{ serventia.uf }}</span></div></div>
     {% set caminho = request.url.path %}
     <a href="/" class="{{ 'ativo' if caminho == '/' }}">{{ icone("painel") }} Painel</a>
-    {% if pode("protocolo.ver") %}<a href="/protocolos" class="{{ 'ativo' if caminho.startswith('/protocolos') }}">{{ icone("protocolo") }} Protocolos</a>{% endif %}
-    {% if pode("pessoa.ver") %}<a href="/pessoas" class="{{ 'ativo' if caminho.startswith('/pessoas') }}">{{ icone("pessoa") }} Pessoas</a>{% endif %}
-    {% if pode("protocolo.ver") %}<a href="/tarefas" class="{{ 'ativo' if caminho.startswith('/tarefas') }}">{{ icone("lista") }} Minhas tarefas</a><a href="/prazos" class="{{ 'ativo' if caminho.startswith('/prazos') }}">{{ icone("livro") }} Prazos</a><a href="/certidoes" class="{{ 'ativo' if caminho.startswith('/certidoes') }}">{{ icone("lista") }} Certidões</a><a href="/consultas" class="{{ 'ativo' if caminho.startswith('/consultas') }}">{{ icone("lupa") if false else icone("lista") }} Consultas</a>{% endif %}
-    {% if pode("protocolo.criar") and "notas" in serventia.atribuicoes.split(",") %}<a href="/balcao" class="{{ 'ativo' if caminho.startswith('/balcao') }}">{{ icone("pena") }} Firmas e autenticações</a>{% endif %}
-    {% if pode("protocolo.ver") and "notas" in serventia.atribuicoes.split(",") %}<a href="/notas/livro" class="{{ 'ativo' if caminho.startswith('/notas') }}">{{ icone("livro") }} Livros de Notas</a>{% endif %}
-    {% if pode("protocolo.ver") %}
-    <div class="grupo">Atribuições</div>
-    {% for chave, info in ATRIBUICOES.items() if chave in serventia.atribuicoes.split(",") %}
-      <a href="/modulo/{{ chave }}" class="{{ 'ativo' if caminho == '/modulo/' ~ chave }}">{{ icone(info[2]) }} {{ info[0].replace("Registro Civil das Pessoas Naturais", "Registro Civil").replace("Registro Civil de Pessoas Jurídicas", "Pessoas Jurídicas").replace("Registro de Títulos e Documentos", "Títulos e Documentos").replace("Tabelionato de ", "") }}</a>
+    {% for g in menu %}
+    <div class="grupo">{{ g.nome }}</div>
+    {% for it in g.itens %}<a href="{{ it.url }}" class="{{ 'ativo' if it.ativo }}">{{ icone(it.icone) }} {{ it.rotulo }}</a>{% endfor %}
     {% endfor %}
-    {% endif %}
-    <div class="grupo">Financeiro e fiscalização</div>
-    {% if pode("caixa.operar") %}<a href="/caixa" class="{{ 'ativo' if caminho == '/caixa' }}">{{ icone("caixa") }} Caixa</a>{% endif %}
-    {% if pode("caixa.relatorios") %}<a href="/caixa/relatorios" class="{{ 'ativo' if caminho.startswith('/caixa/relatorios') }}">{{ icone("lista") }} Conciliação</a>{% endif %}
-    {% if pode("nfse.ver") %}<a href="/fiscal/nfse" class="{{ 'ativo' if caminho.startswith('/fiscal') }}">{{ icone("protocolo") }} Notas fiscais (NFS-e)</a>{% endif %}
-    {% if pode("livro.ver") %}<a href="/livro" class="{{ 'ativo' if caminho.startswith('/livro') }}">{{ icone("livro") }} Livro caixa</a>{% endif %}
-    {% if pode("selo.ver") %}<a href="/selos" class="{{ 'ativo' if caminho.startswith('/selos') }}">{{ icone("selo") }} Selos (SIEX)</a>{% endif %}
-    {% if pode("integracao.ver") %}<a href="/integracoes" class="{{ 'ativo' if caminho.startswith('/integracoes') }}">{{ icone("rede") }} Centrais</a>{% endif %}
-    <div class="grupo">Governança</div>
-    {% if pode("lgpd.gerir") %}<a href="/lgpd" class="{{ 'ativo' if caminho.startswith('/lgpd') }}">{{ icone("cadeado") }} LGPD</a>{% endif %}
-    {% if pode("auditoria.ver") %}<a href="/auditoria" class="{{ 'ativo' if caminho.startswith('/auditoria') }}">{{ icone("livro") }} Auditoria</a>{% endif %}
+    <div class="grupo">Sistema</div>
     {% if pode("admin.config") or pode("admin.usuarios") %}<a href="/admin/serventia" class="{{ 'ativo' if caminho.startswith('/admin') }}">{{ icone("engrenagem") }} Administração</a>{% endif %}
     <a href="/ajuda" class="{{ 'ativo' if caminho == '/ajuda' }}">{{ icone("ajuda") }} Guia de uso</a>
     <a href="/normas" class="{{ 'ativo' if caminho == '/normas' }}">{{ icone("livro") }} Normas aplicadas</a>
@@ -58,6 +42,7 @@
       {% if not tabela_homologada and pode("admin.tabela") %}<div class="aviso atencao nao-imprimir"><span>A tabela de emolumentos ativa é de <b>exemplo</b>. Cadastre e homologue a tabela oficial vigente do TJRN em <a href="/admin/emolumentos">Administração → Emolumentos</a> antes de cobrar atos reais.</span></div>{% endif %}
       {% if ok %}<div class="aviso ok" role="status">{{ ok }}</div>{% endif %}
       {% if erro %}<div class="aviso erro" role="alert">{{ erro }}</div>{% endif %}
+      {% if migalhas %}<div class="migalha"><a href="/">Início</a>{% for rot, url in migalhas %} › {% if url %}<a href="{{ url }}">{{ rot }}</a>{% else %}{{ rot }}{% endif %}{% endfor %}</div>{% endif %}
       {% block conteudo %}{% endblock %}
     </main>
   </div>

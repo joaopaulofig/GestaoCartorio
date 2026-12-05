@@ -5,7 +5,7 @@ import json
 import re
 from datetime import date
 
-from . import auditoria, caixa, catalogo, emolumentos, integracoes, selos
+from . import auditoria, caixa, catalogo, competencias, emolumentos, integracoes, selos
 from .integracoes import siex
 from . import validacao as v
 from .catalogo.base import ativo, validar_etapa, validar_tudo
@@ -56,6 +56,8 @@ def checklist_de(ato) -> dict:
 def abrir_protocolo(con, usuario, atribuicao: str, apresentante_id: int | None, descricao: str, ip: str = "") -> int:
     if atribuicao not in catalogo.ATRIBUICOES:
         raise ErroFluxo("Atribuição inválida")
+    if not competencias.ativa(serventia(con), atribuicao):
+        raise ErroFluxo("Esta competência não está habilitada nesta serventia")
     with transacao(con):
         ano = date.today().year
         seq = proximo_numero(con, f"PROTOCOLO-{ano}")
@@ -86,6 +88,8 @@ def criar_ato(con, usuario, protocolo_id: int, codigo: str, ip: str = "") -> int
         raise ErroFluxo("Firmas e autenticações são feitas no Balcão de firmas e autenticações")
     if p["situacao"] == "cancelado":
         raise ErroFluxo("Protocolo cancelado")
+    if not competencias.ativa(serventia(con), t.atribuicao):
+        raise ErroFluxo("Esta competência não está habilitada nesta serventia")
     if t.atribuicao != p["atribuicao"]:
         raise ErroFluxo("O ato precisa ser da mesma atribuição do protocolo")
     with transacao(con):

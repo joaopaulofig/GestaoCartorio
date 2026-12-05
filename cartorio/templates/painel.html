@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icones.html" import icone %}
 {% block titulo %}Painel{% endblock %}
 {% block conteudo %}
 <div class="cabecalho">
@@ -16,10 +17,15 @@
   <div class="kpi {{ 'alerta' if ind.lgpd_abertas }}"><span>Pedidos LGPD abertos</span><b>{{ ind.lgpd_abertas }}</b></div>
 </div>
 
-<h2>Começar um ato</h2>
+<h2>Competências da serventia</h2>
 <div class="modulos" style="margin-bottom:22px">
-  {% for chave, info in ATRIBUICOES.items() if chave in serventia.atribuicoes.split(",") %}
-  <a class="modulo" href="/modulo/{{ chave }}"><div class="icone">{% from "_icones.html" import icone %}{{ icone(info[2]) }}</div><div><b>{{ info[0] }}</b><small class="suave">{{ info[1] }}</small></div></a>
+  {% for c in por_competencia %}
+  <div class="modulo" style="flex-direction:column;align-items:stretch">
+    <a href="/modulo/{{ c.chave }}" style="display:flex;gap:12px;text-decoration:none;color:inherit"><div class="icone">{{ icone(c.info[2]) }}</div><div><b>{{ c.info[0] }}</b><small class="suave">{{ c.info[1] }}</small></div></a>
+    <small class="suave" style="margin-top:8px">{{ c.abertos }} protocolo(s) aberto(s) · {{ c.conferencia }} p/ conferir · {{ c.selar }} p/ selar · {{ c.selados_hoje }} selado(s) hoje</small>
+    <small style="margin-top:4px"><a href="/modulo/{{ c.chave }}">Novo ato</a>{% for rot, url in c.atalhos %} · <a href="{{ url }}">{{ rot }}</a>{% endfor %} · <a href="/consultas/{{ c.chave }}">Consultar</a></small>
+  </div>
+  {% else %}<p class="suave">Nenhuma competência habilitada para o seu usuário. Fale com quem administra o sistema.</p>
   {% endfor %}
 </div>
 

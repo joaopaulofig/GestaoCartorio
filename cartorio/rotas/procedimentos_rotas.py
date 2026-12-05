@@ -8,6 +8,7 @@ from fastapi import APIRouter, Request
 from .. import catalogo, certidoes, obrigacoes, procedimentos as pr, qualificacao as ql, servicos
 from ..db import todos, um
 from . import ondas
+from .. import competencias
 from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
 
 router = APIRouter()
@@ -19,7 +20,8 @@ def minhas_tarefas(request: Request):
     u = exigir(request, "protocolo.ver")
     pr.sincronizar(con)
     todas = request.query_params.get("todas") == "1"
-    return pagina(request, "procedimentos/tarefas.html", tarefas=pr.tarefas_do_usuario(con, u, todas), todas=todas, PAPEIS=pr.PAPEIS,
+    ativas = competencias.ativas(servicos.serventia(con))
+    return pagina(request, "procedimentos/tarefas.html", tarefas=[t for t in pr.tarefas_do_usuario(con, u, todas) if t["atribuicao"] in ativas], todas=todas, PAPEIS=pr.PAPEIS,
                   papel=pr.PERFIL_PAPEL.get(u["perfil"]), hoje=date.today().isoformat())
 
 
@@ -29,8 +31,11 @@ def painel_prazos(request: Request):
     exigir(request, "protocolo.ver")
     pr.sincronizar(con)
     hoje = date.today()
+    ativas = competencias.ativas(servicos.serventia(con))
     linhas = []
     for p in todos(con, "SELECT z.*, pc.numero_juridico, pc.tipo AS proc_tipo, pc.atribuicao, pc.id AS proc FROM prazos z JOIN procedimentos pc ON pc.id = z.procedimento_id ORDER BY z.fim"):
+        if p["atribuicao"] not in ativas:
+            continue
         sit = pr.situacao_prazo(p, hoje)
         dias = (date.fromisoformat(p["fim"]) - hoje).days
         linhas.append({**dict(p), "situacao": sit, "dias": dias})
@@ -53,11 +58,12 @@ def painel_certidoes(request: Request):
     exigir(request, "protocolo.ver")
     pr.sincronizar(con)
     hoje = date.today()
-    marcas = ",".join("?" * len(certidoes.TIPOS_CERTIDAO))
+    tipos_cert = tuple(t for t in certidoes.TIPOS_CERTIDAO if catalogo.tipo(t).atribuicao in competencias.ativas(servicos.serventia(con)))
+    marcas = ",".join("?" * len(tipos_cert))
     linhas = []
     for a in todos(con, f"SELECT a.*, pc.id AS proc, pc.rodada, pc.qualificacao_ok_rodada, z.fim, z.regra, z.base_legal, z.cumprido_em"
                         f" FROM atos a LEFT JOIN procedimentos pc ON pc.ato_id = a.id LEFT JOIN prazos z ON z.procedimento_id = pc.id AND z.chave = 'certidao'"
-                        f" WHERE a.tipo IN ({marcas}) AND a.situacao != 'cancelado' ORDER BY a.id DESC LIMIT 300", *certidoes.TIPOS_CERTIDAO):
+                        f" WHERE a.tipo IN ({marcas}) AND a.situacao != 'cancelado' ORDER BY a.id DESC LIMIT 300", *tipos_cert):
         dados = servicos.dados_de(a)
         esp = certidoes.especie(a["tipo"], dados)
         if a["situacao"] == "selado":
@@ -73,7 +79,7 @@ def painel_certidoes(request: Request):
         linhas = [x for x in linhas if x["etapa"] != "emitida"]
     elif filtro == "vencidas":
         linhas = [x for x in linhas if x["situacao"] == "vencido"]
-    return pagina(request, "procedimentos/certidoes.html", linhas=linhas, filtro=filtro, ESPECIES=certidoes.ESPECIES)
+    return pagina(request, "procedimentos/certidoes.html", linhas=linhas, filtro=filtro, ESPECIES={k: v for k, v in certidoes.ESPECIES.items() if k in tipos_cert})
 
 
 @router.post("/prazos/{pid}/cumprir")
