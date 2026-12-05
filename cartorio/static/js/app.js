@@ -146,3 +146,62 @@
     atualizarTroco(f);
   });
 })();
+
+/* Novo atendimento: a lista de atos acompanha a competência escolhida */
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("select[data-filtra-atos]").forEach(sel => {
+    const alvo = document.querySelector(`select[name="${sel.dataset.filtraAtos}"]`);
+    if (!alvo) return;
+    const aplicar = () => {
+      alvo.querySelectorAll("optgroup").forEach(g => { const ok = g.dataset.atr === sel.value; g.hidden = !ok; g.disabled = !ok; });
+      const atual = alvo.selectedOptions[0];
+      if (atual && atual.dataset.atr && atual.dataset.atr !== sel.value) alvo.value = "";
+    };
+    sel.addEventListener("change", aplicar); aplicar();
+  });
+});
+
+/* Menu recolhível em telas estreitas */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-menu]");
+  if (!b) return;
+  const aberto = document.getElementById("menu-lateral").classList.toggle("aberto");
+  b.setAttribute("aria-expanded", aberto);
+});
+
+/* Procedimento: uma aba por vez (as seções vêm marcadas com data-aba) */
+document.addEventListener("DOMContentLoaded", () => {
+  const secoes = [...document.querySelectorAll("section[data-aba]")];
+  if (!secoes.length) return;
+  const mostrar = chave => {
+    secoes.forEach(s => { s.hidden = s.dataset.aba !== chave; });
+    document.querySelectorAll("[data-aba-link]").forEach(a => {
+      const ativa = a.dataset.abaLink === chave;
+      a.classList.toggle("ativa", ativa);
+      if (ativa) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+  };
+  const doHash = () => {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (h.startsWith("aba-")) return h.slice(4);
+    const alvo = h && document.getElementById(h);
+    const sec = alvo && alvo.closest("section[data-aba]");
+    return sec ? sec.dataset.aba : "resumo";
+  };
+  mostrar(doHash());
+  window.addEventListener("hashchange", () => mostrar(doHash()));
+  document.querySelectorAll("[data-aba-link]").forEach(a => a.addEventListener("click", e => {
+    e.preventDefault(); history.replaceState(null, "", "#aba-" + a.dataset.abaLink); mostrar(a.dataset.abaLink);
+  }));
+});
+
+/* Acessibilidade: campos de filtro sem rótulo ganham o nome do placeholder, do título ou da primeira opção */
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("main input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=file]), main select, main textarea").forEach(el => {
+    if (el.getAttribute("aria-label") || el.getAttribute("aria-labelledby")) return;
+    const id = el.id;
+    if (el.closest("label") || (id && document.querySelector(`label[for="${id}"]`)) || el.closest(".campo, .importar")?.querySelector("label")) return;
+    const nome = el.placeholder || el.title || (el.tagName === "SELECT" && el.options[0] ? el.options[0].text : "") || el.name;
+    if (nome) el.setAttribute("aria-label", nome);
+  });
+});

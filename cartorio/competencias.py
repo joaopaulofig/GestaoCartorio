@@ -18,37 +18,38 @@ PREFIXOS = (("/notas", "notas"), ("/balcao", "notas"), ("/ri/", "ri"), ("/protes
 
 # Itens do menu de cada competência: (rótulo, caminho, ícone, permissão, prefixo que marca "ativo").
 ITENS = {
-    "notas": [("Novo ato / escritura", "/modulo/notas", "pena", "protocolo.ver", "/modulo/notas"),
-              ("Firmas e autenticações", "/balcao", "pena", "protocolo.criar", "/balcao"),
+    "notas": [("Novo ato", "/modulo/notas", "pena", "protocolo.ver", "/modulo/notas"),
+              ("Balcão: firmas e autenticações", "/balcao", "pena", "protocolo.criar", "/balcao"),
               ("Livros de Notas", "/notas/livro", "livro", "protocolo.ver", "/notas/livro"),
               ("Agenda de lavratura", "/notas/agenda", "lista", "protocolo.ver", "/notas/agenda")],
-    "ri": [("Prenotação e registros", "/modulo/ri", "casa", "protocolo.ver", "/modulo/ri"),
+    "ri": [("Novo ato", "/modulo/ri", "casa", "protocolo.ver", "/modulo/ri"),
            ("Encerramento diário", "/ri/encerramento", "livro", "protocolo.ver", "/ri/encerramento"),
            ("Indicadores real e pessoal", "/ri/indicadores", "lista", "protocolo.ver", "/ri/indicadores")],
-    "rcpn": [("Registros e averbações", "/modulo/rcpn", "pessoas", "protocolo.ver", "/modulo/rcpn"),
+    "rcpn": [("Novo ato", "/modulo/rcpn", "pessoas", "protocolo.ver", "/modulo/rcpn"),
              ("Anotações e comunicações", "/rcpn/anotacoes", "lista", "protocolo.ver", "/rcpn/anotacoes")],
-    "protesto": [("Apontamento e protesto", "/modulo/protesto", "carimbo", "protocolo.ver", "/modulo/protesto"),
+    "protesto": [("Novo ato", "/modulo/protesto", "carimbo", "protocolo.ver", "/modulo/protesto"),
                  ("Painel e lotes (CENPROT)", "/protesto/painel", "lista", "protocolo.ver", "/protesto/painel")],
-    "rtd": [("Registros e notificações", "/modulo/rtd", "pasta", "protocolo.ver", "/modulo/rtd")],
-    "rcpj": [("Registros e averbações", "/modulo/rcpj", "predio", "protocolo.ver", "/modulo/rcpj"),
+    "rtd": [("Novo ato", "/modulo/rtd", "pasta", "protocolo.ver", "/modulo/rtd")],
+    "rcpj": [("Novo ato", "/modulo/rcpj", "predio", "protocolo.ver", "/modulo/rcpj"),
              ("Entidades e diretorias", "/rcpj/entidades", "lista", "protocolo.ver", "/rcpj/entidades")],
 }
 
 # Menu transversal (vale para qualquer serventia): (grupo, [(rótulo, caminho, ícone, permissão, prefixo)]).
 TRANSVERSAIS = [
-    ("Atendimento", [("Protocolos", "/protocolos", "protocolo", "protocolo.ver", "/protocolos"),
+    ("Atendimento", [("Novo atendimento", "/protocolos/novo", "protocolo", "protocolo.criar", "/protocolos/novo"),
+                     ("Protocolos", "/protocolos", "protocolo", "protocolo.ver", "/protocolos"),
                      ("Pessoas", "/pessoas", "pessoa", "pessoa.ver", "/pessoas"),
                      ("Minhas tarefas", "/tarefas", "lista", "protocolo.ver", "/tarefas"),
                      ("Prazos", "/prazos", "livro", "protocolo.ver", "/prazos"),
                      ("Certidões", "/certidoes", "lista", "protocolo.ver", "/certidoes"),
                      ("Consultas", "/consultas", "lista", "protocolo.ver", "/consultas")]),
-    ("Acervo e relatórios", [("Livros e termos", "/livros", "livro", "protocolo.ver", "/livros"),
+    ("Acervo e relatórios", [("Termos de livros e volumes", "/livros", "livro", "protocolo.ver", "/livros"),
                              ("Índices (pessoal e real)", "/indices", "lista", "protocolo.ver", "/indices"),
                              ("Relatório mensal", "/relatorios/mensal", "lista", "caixa.relatorios", "/relatorios")]),
     ("Financeiro e fiscal", [("Caixa", "/caixa", "caixa", "caixa.operar", "/caixa$"),
                              ("Conciliação", "/caixa/relatorios", "lista", "caixa.relatorios", "/caixa/relatorios"),
                              ("Notas fiscais (NFS-e)", "/fiscal/nfse", "protocolo", "nfse.ver", "/fiscal"),
-                             ("Livro caixa", "/livro", "livro", "livro.ver", "/livro"),
+                             ("Livro diário auxiliar (caixa)", "/livro", "livro", "livro.ver", "/livro"),
                              ("Selos (SIEX)", "/selos", "selo", "selo.ver", "/selos")]),
     ("Centrais", [("Centrais e integrações", "/integracoes", "rede", "integracao.ver", "/integracoes")]),
     ("Governança", [("LGPD", "/lgpd", "cadeado", "lgpd.gerir", "/lgpd"),
@@ -132,3 +133,13 @@ def do_livro(chave: str) -> str | None:
     if chave in ("CARTAO-AUTOGRAFO", "TERMO-COMPARECIMENTO"):
         return "notas"
     return None
+
+
+# Centrais que só fazem sentido para certas competências (as ausentes daqui servem a todas: SIEX, CONECTA+RN, COAF).
+CENTRAIS = {"ONR": {"ri"}, "CNIB": {"ri", "notas"}, "CENSEC": {"notas"}, "e-Notariado": {"notas"}, "DOI": {"ri", "notas"},
+            "CRC": {"rcpn"}, "SIRC": {"rcpn"}, "Receita Federal": {"rcpn"}, "CENPROT": {"protesto"}, "ONRTDPJ": {"rtd", "rcpj"}}
+
+
+def central_ativa(serv, sigla: str) -> bool:
+    exige = CENTRAIS.get(sigla)
+    return not exige or bool(exige & set(ativas(serv)))

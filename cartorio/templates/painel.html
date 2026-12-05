@@ -6,6 +6,7 @@
   <div><h1>Olá, {{ usuario.nome.split(" ")[0] }}</h1><p>{{ serventia.nome }} · {{ serventia.municipio }}/{{ serventia.uf }}</p></div>
   {% if pode("protocolo.criar") %}<a class="botao" href="/protocolos/novo">+ Novo atendimento</a>{% endif %}
 </div>
+{% if not usuario.mfa_ativo %}<div class="aviso atencao"><span><b>Proteja a sua conta:</b> ative a verificação em duas etapas (MFA). <a href="/mfa/configurar">Ativar agora</a></span></div>{% endif %}
 <div class="grade g4" style="margin-bottom:18px">
   <div class="kpi"><span>Protocolos abertos</span><b>{{ ind.protocolos_abertos }}</b></div>
   <div class="kpi {{ 'alerta' if ind.conferencia }}"><span>Aguardando conferência</span><b>{{ ind.conferencia }}</b></div>

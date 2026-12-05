@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block titulo %}Certidões{% endblock %}
 {% block conteudo %}
-<div class="cabecalho"><div><h1>Certidões</h1><p>Pedidos de todas as especialidades. Toda certidão passa pela conferência (check-list) antes do selo e da emissão; o prazo legal corre conforme a espécie.</p></div>
+<div class="cabecalho"><div><h1>Certidões</h1><p>Pedidos de todas as competências. Toda certidão passa pela conferência (check-list) antes do selo e da emissão; o prazo legal corre conforme a espécie.</p></div>
 <div class="botoes">{% for k, n in [("abertas","Em aberto"),("vencidas","Vencidas"),("todas","Todas")] %}<a class="botao {{ '' if filtro == k else 'secundario' }}" href="/certidoes?f={{ k }}">{{ n }}</a>{% endfor %}</div></div>
-<div class="cartao"><div class="tabela-rolagem"><table><thead><tr><th>Ato</th><th>Especialidade</th><th>Espécie</th><th>Prazo</th><th>Etapa</th><th>Central</th><th></th></tr></thead><tbody>
-{% for l in linhas %}<tr><td>#{{ l.a.id }} {{ l.a.tipo }}</td><td>{{ ATRIBUICOES[l.a.atribuicao][0] }}</td><td>{{ l.especie }}</td>
+<div class="cartao"><div class="tabela-rolagem"><table><thead><tr><th>Ato</th><th>Competência</th><th>Espécie</th><th>Prazo</th><th>Etapa</th><th>Central</th><th></th></tr></thead><tbody>
+{% for l in linhas %}<tr><td>#{{ l.a.id }} {{ nome_ato(l.a.tipo) }}</td><td>{{ ATRIBUICOES[l.a.atribuicao][0] }}</td><td>{{ l.especie }}</td>
 <td>{% if l.a.fim %}{{ data_br(l.a.fim) }}<br><small class="suave">{{ l.a.regra }}</small>{% else %}<small class="suave">—</small>{% endif %}</td>
 <td><span class="etiqueta e-{{ 'erro' if l.situacao == 'vencido' else l.situacao }}">{{ l.etapa }}</span></td><td><small>{{ l.central }}</small></td>
 <td>{% if l.a.proc %}<a class="botao pequeno secundario" href="/procedimentos/{{ l.a.proc }}">Conferência</a>{% endif %} <a class="botao pequeno secundario" href="/atos/{{ l.a.id }}/revisao">Ato</a></td></tr>

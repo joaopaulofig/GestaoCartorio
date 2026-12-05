@@ -32,5 +32,5 @@
 {% else %}<tr><td colspan="5" class="suave">Nenhum incidente registrado.</td></tr>{% endfor %}</tbody></table></div>
 <div class="cartao"><h3>Registro das operações de tratamento (art. 37)</h3><div class="tabela-rolagem"><table><thead><tr><th>Operação</th><th>Dados</th><th>Base legal</th><th>Retenção</th><th>Compartilhamento</th></tr></thead><tbody>
 {% for o in OPERACOES %}<tr>{% for c in o %}<td><small>{{ c }}</small></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-<p class="suave">Salvaguardas técnicas deste sistema: contas individuais, MFA, bloqueio por tentativas, sessão com expiração, perfis de acesso por função e atribuição, mascaramento de CPF/CNPJ e contatos, registro de cada acesso a dados completos, trilha de auditoria encadeada por hash e protegida contra alteração, anexos com SHA-256, backups com teste de restauração, consulta pública de selo sem dados pessoais.</p></div>
+<p class="suave">Salvaguardas técnicas deste sistema: contas individuais, MFA, bloqueio por tentativas, sessão com expiração, perfis de acesso por função e competência, mascaramento de CPF/CNPJ e contatos, registro de cada acesso a dados completos, trilha de auditoria encadeada por hash e protegida contra alteração, anexos com SHA-256, backups com teste de restauração, consulta pública de selo sem dados pessoais.</p></div>
 {% endblock %}

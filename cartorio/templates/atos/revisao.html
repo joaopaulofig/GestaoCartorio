@@ -8,6 +8,7 @@
   {% if a.numero_ato %} · {% if a.livro %}Livro {{ a.livro }}, {% endif %}{% if a.folha %}folha {{ a.folha }}, {% endif %}nº {{ a.numero_ato }}{% endif %}</p></div>
   {% if a.situacao == "selado" %}<div class="botoes">{% if lavratura %}<a class="botao" href="/notas/atos/{{ a.id }}/livro">Imprimir folhas do livro</a>{% endif %}<a class="botao {{ 'secundario' if lavratura }}" href="/atos/{{ a.id }}/documento">Imprimir documento</a></div>{% endif %}
 </div>
+{% set ato_id = a.id %}{% set aba = "revisao" %}{% include "atos/_abas_ato.html" %}
 <div class="assistente">
   {% set status = [] %}{% for e in t.etapas %}{% set _ = status.append('pendente' if pend.get(loop.index0) else 'ok') %}{% endfor %}
   {% include "atos/_passos.html" %}
@@ -19,6 +20,8 @@
       {% endif %}
       {% if pend %}
         <div class="aviso atencao"><div><b>Há pendências no passo a passo.</b><ul>{% for i, lista in pend.items() %}{% for e in lista %}<li><a href="/atos/{{ a.id }}/etapa/{{ i }}">{{ t.etapas[i].titulo if i < t.etapas|length else "" }}</a>: {{ e }}</li>{% endfor %}{% endfor %}</ul></div></div>
+      {% elif qualif and proc_qualif %}
+        <div class="cartao destaque"><h3>Falta a qualificação para enviar</h3><p>O passo a passo está completo, mas o exame de qualificação (check-list) ainda não foi concluído. Conclua-o para liberar o envio à conferência.</p></div>
       {% elif pode("ato.editar") %}
         <form method="post" action="/atos/{{ a.id }}/enviar" class="cartao destaque"><input type="hidden" name="csrf" value="{{ csrf }}">
           <h3>Tudo preenchido</h3><p>Revise a minuta e o cálculo abaixo. Ao enviar, o ato fica bloqueado para edição até a conferência.</p>
@@ -29,7 +32,7 @@
       <form method="post" action="/atos/{{ a.id }}/conferir" class="cartao destaque"><input type="hidden" name="csrf" value="{{ csrf }}">
         <h3>Conferência final</h3>
         <p>Confira os dados, os requisitos e a minuta. Aprovado, o sistema gera a cobrança e a envia ao caixa{% if t.gratuito_por_lei %} (ato gratuito por lei: segue direto para o selo){% endif %}.</p>
-        {% if not serventia.iss_configurado %}<div class="aviso erro"><span>Informe a alíquota do ISS do município em <a href="/admin/serventia">Administração → Serventia</a> antes de conferir.</span></div>{% endif %}
+        {% if not serventia.iss_configurado %}<div class="aviso erro"><span>Informe a alíquota do ISS do município {% if pode("admin.config") %}em <a href="/admin/serventia">Administração → Serventia</a> {% else %}(peça a quem administra o sistema) {% endif %}antes de conferir.</span></div>{% endif %}
         <details><summary>Isenção, redutor tributário, cortesia ou despesas adicionais</summary>
           <div class="campos">
             {% if not t.gratuito_por_lei %}

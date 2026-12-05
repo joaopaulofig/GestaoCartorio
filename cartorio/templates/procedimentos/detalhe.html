@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block titulo %}Procedimento {{ p.numero_juridico }}{% endblock %}
 {% block conteudo %}
-<div class="migalha"><a href="/protocolos/{{ p.pedido_id }}">Pedido</a> › Procedimento {{ p.numero_juridico }}</div>
+<div class="migalha"><a href="/protocolos/{{ p.pedido_id }}">Protocolo</a> › Procedimento {{ p.numero_juridico }}</div>
 <div class="cabecalho"><div><h1>{{ nome_ato }}</h1><p>Procedimento <b>{{ p.numero_juridico }}</b> · {{ ATRIBUICOES[p.atribuicao][0] }} · rodada de qualificação {{ p.rodada }}</p></div>
-<div class="botoes"><a class="botao secundario" href="/atos/{{ ato.id }}">Abrir o ato</a><a class="botao secundario" href="/procedimentos/{{ p.id }}/nota-devolutiva">Nota devolutiva</a></div></div>
+<div class="botoes"><a class="botao secundario" href="/procedimentos/{{ p.id }}/nota-devolutiva">Nota devolutiva</a></div></div>
+{% set ato_id = ato.id %}{% set aba = "" %}{% include "atos/_abas_ato.html" %}
+<section data-aba="resumo">
 <h3>Eixos de situação</h3>
 <div class="grade g4" style="margin-bottom:16px">
   <div class="kpi"><span>Fase</span><b style="font-size:1rem">{{ e.fase_nome }}</b></div>
@@ -23,6 +25,8 @@
 {% elif ato.situacao == "selado" and pode("protocolo.criar") %}<form method="post" action="/procedimentos/{{ p.id }}/entrega"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="campos"><div class="campo metade"><label>Nome de quem retira</label><input name="nome" required></div><div class="campo metade"><label>Documento de identificação</label><input name="documento" required></div></div><button>Registrar retirada</button></form>
 {% else %}<p class="suave">O documento fica disponível depois que o ato é formalizado e selado.</p>{% endif %}</div>
 </div>
+</section>
+<section data-aba="qualificacao">
 {% include "procedimentos/_obrigacoes.html" %}
 {% if q %}
 <div class="cartao" id="qualificacao"><h3>Guia de exame e qualificação · rodada {{ p.rodada }}</h3>
@@ -34,7 +38,7 @@
 {% for i in q.itens %}{% set r = q.respostas.get(i.id) %}{% set est = r.estado if r else "" %}
 <tr><td><b>{{ i.id }}</b><br><small class="suave">{{ "bloqueia" if i.tipo == "B" else "alerta" }}{{ " · situacional" if i.situacional }}</small></td><td>{{ i.texto }}</td><td><small>{{ i.fundamento }}</small></td>
 <td>{% if editavel %}<select name="q_{{ i.id }}"><option value="" {{ 'selected' if not est }}>—</option><option value="conforme" {{ 'selected' if est == 'conforme' }}>Conforme</option><option value="nao_conforme" {{ 'selected' if est == 'nao_conforme' }}>Não conforme</option>{% if i.situacional %}<option value="nao_se_aplica" {{ 'selected' if est == 'nao_se_aplica' }}>Não se aplica</option>{% endif %}{% if i.tipo == "A" %}<option value="dispensado" {{ 'selected' if est == 'dispensado' }}>Dispensado</option>{% endif %}</select>{% else %}{{ ESTADOS_Q[est] }}{% endif %}</td>
-<td>{% if editavel %}<input name="o_{{ i.id }}" value="{{ r.observacao if r else '' }}" placeholder="obrigatório se não conforme/dispensado">{% else %}{{ r.observacao if r else "" }}{% endif %}</td></tr>
+<td>{% if editavel %}<input name="o_{{ i.id }}" value="{{ r.observacao if r else '' }}" placeholder="Se não conforme" title="Obrigatório se não conforme ou dispensado">{% else %}{{ r.observacao if r else "" }}{% endif %}</td></tr>
 {% endfor %}</tbody></table>
 {% if editavel %}<div class="botoes" style="margin-top:10px"><button name="acao" value="salvar" class="secundario">Salvar marcações</button><button name="acao" value="concluir">Concluir exame</button></div>{% endif %}
 </form></div>
@@ -50,6 +54,7 @@
 {% if p.rodada > 1 %}<div class="campo inteira"><label>Justificativa (obrigatória em rodada posterior, LRP art. 198)</label><input name="justificativa" required></div>{% endif %}
 <div class="campo terco"><label>Prazo para cumprimento (opcional)</label><input type="date" name="prazo_ate"></div></div><button>Formular</button></form>
 <form method="post" action="/procedimentos/{{ p.id }}/reingresso" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Registrar reingresso (nova rodada)</button></form>{% endif %}</div>
+</section>
 {% include "procedimentos/_ondas.html" %}
-<div class="cartao"><h3>Histórico (somente inclusão)</h3><table><tbody>{% for ev in eventos %}<tr><td>{{ data_br(ev.quando) }}</td><td>{{ ev.nome or "sistema" }}</td><td>{{ ev.evento }}</td><td>{{ ev.detalhes }}</td></tr>{% endfor %}</tbody></table></div>
+<section data-aba="historico"><div class="cartao"><h3>Histórico (somente inclusão)</h3><table><tbody>{% for ev in eventos %}<tr><td>{{ data_br(ev.quando) }}</td><td>{{ ev.nome or "sistema" }}</td><td>{{ ev.evento }}</td><td>{{ ev.detalhes }}</td></tr>{% endfor %}</tbody></table></div></section>
 {% endblock %}

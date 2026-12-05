@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Livro caixa{% endblock %}
 {% block conteudo %}
-<div class="cabecalho"><div><h1>Livro Diário Auxiliar da Receita e da Despesa</h1><p>Prov. CNJ 45/2015. Receita por especialidade no dia do ato; despesa no dia da efetivação. {{ MESES[mes]|capitalize }} de {{ ano }}.</p></div>
+<div class="cabecalho"><div><h1>Livro Diário Auxiliar da Receita e da Despesa</h1><p>Prov. CNJ 45/2015. Receita por competência no dia do ato; despesa no dia da efetivação. {{ MESES[mes]|capitalize }} de {{ ano }}.</p></div>
 <form method="get" class="botoes nao-imprimir"><select name="mes">{% for i in range(1,13) %}<option value="{{ i }}" {{ "selected" if i == mes }}>{{ MESES[i] }}</option>{% endfor %}</select><input name="ano" value="{{ ano }}" style="width:90px"><button class="secundario">Ver</button><a class="botao secundario" href="/livro/csv?ano={{ ano }}&mes={{ mes }}">CSV</a><button type="button" class="secundario" data-imprimir>Imprimir</button></form></div>
 <div class="grade g4" style="margin-bottom:16px">
   <div class="kpi ok"><span>Receita do mês</span><b>{{ reais(m.receita) }}</b></div>
@@ -33,7 +33,7 @@
 <label style="font-weight:400;display:flex;gap:8px"><input type="checkbox" name="dedutivel_ir" value="1" checked> Dedutível para o Imposto de Renda</label>
 <div class="botoes"><button>Lançar</button></div><p class="suave">Guarde o comprovante por no mínimo 5 anos (art. 8º, parágrafo único). Lançamentos não se alteram: erros são corrigidos por estorno.</p></form>{% endif %}
 <div class="grade g2">
-<div class="cartao"><h3>Receita por especialidade</h3><table><tbody>{% for k, vl in m.por_atribuicao.items() %}<tr><td>{{ ATRIBUICOES[k][0] }}</td><td class="num">{{ reais(vl) }}</td></tr>{% else %}<tr><td class="suave">Sem receita.</td></tr>{% endfor %}</tbody></table></div>
+<div class="cartao"><h3>Receita por competência</h3><table><tbody>{% for k, vl in m.por_atribuicao.items() %}<tr><td>{{ ATRIBUICOES[k][0] }}</td><td class="num">{{ reais(vl) }}</td></tr>{% else %}<tr><td class="suave">Sem receita.</td></tr>{% endfor %}</tbody></table></div>
 <div class="cartao"><h3>Balanço anual de {{ ano }}</h3><table><thead><tr><th>Mês</th><th class="num">Receita</th><th class="num">Despesa</th><th class="num">Saldo</th></tr></thead><tbody>{% for a in anual %}<tr><td>{{ MESES[a.mes] }}</td><td class="num">{{ reais(a.receita) }}</td><td class="num">{{ reais(a.despesa) }}</td><td class="num">{{ reais(a.saldo) }}</td></tr>{% endfor %}</tbody></table></div>
 </div>
 <div class="cartao nao-imprimir"><h3>Termos do livro de {{ ano }}</h3><p class="suave">Termo de abertura e de encerramento (art. 2º) e visto anual da autoridade judiciária até o 10º dia útil de fevereiro (art. 11).</p>

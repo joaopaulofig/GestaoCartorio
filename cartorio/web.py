@@ -25,6 +25,21 @@ templates.env.globals.update(
     reais=v.reais, data_br=v.data_br, ATRIBUICOES=catalogo.ATRIBUICOES, SITUACOES_ATO=servicos.SITUACOES_ATO,
     PERFIS=seguranca.PERFIS, mascarar=seguranca.mascarar_documento, mascarar_texto=seguranca.mascarar_texto,
 )
+def nome_ato(codigo: str) -> str:
+    t = catalogo.tipo(codigo)
+    return t.nome if t else codigo
+
+
+_CODIGO = __import__("re").compile(r"\b[A-Z]{2,5}-[A-Z0-9]+(?:-[A-Z0-9]+)*\b")
+
+
+def humanizar(texto: str) -> str:
+    """Troca códigos de ato (RI-CERT, NOT-ESC-CV) pelo nome do ato em textos gerados pelo sistema."""
+    return _CODIGO.sub(lambda m: nome_ato(m.group(0)) if catalogo.tipo(m.group(0)) else m.group(0), texto or "")
+
+
+templates.env.globals["nome_ato"] = nome_ato
+templates.env.filters["humanizar"] = humanizar
 templates.env.filters["json"] = lambda s: json.loads(s or "{}")
 
 

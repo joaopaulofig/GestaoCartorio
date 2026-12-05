@@ -10,7 +10,8 @@
 <body>
 {% if usuario %}
 <div class="app">
-  <nav class="lateral" aria-label="Menu principal">
+  <button type="button" class="menu-botao" aria-controls="menu-lateral" aria-expanded="false" data-menu>☰ Menu</button>
+  <nav class="lateral" id="menu-lateral" aria-label="Menu principal">
     <div class="marca"><div class="selo">RN</div><div><b>Sistema Cartorário</b><span>{{ serventia.municipio }}/{{ serventia.uf }}</span></div></div>
     {% set caminho = request.url.path %}
     <a href="/" class="{{ 'ativo' if caminho == '/' }}">{{ icone("painel") }} Painel</a>
@@ -33,7 +34,7 @@
         <div style="text-align:right"><b>{{ usuario.nome }}</b><br><small>{{ PERFIS[usuario.perfil][0] }}</small></div>
         <div class="avatar">{{ usuario.nome[:1] }}</div>
         <a href="/trocar-senha" class="botao secundario pequeno">Senha</a>
-        {% if not usuario.mfa_ativo %}<a href="/mfa/configurar" class="botao secundario pequeno">Ativar MFA</a>{% endif %}
+        
         <form method="post" action="/sair" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario pequeno">Sair</button></form>
       </div>
     </header>

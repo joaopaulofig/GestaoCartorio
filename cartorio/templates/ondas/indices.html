@@ -1,4 +1,4 @@
 {% extends "base.html" %}{% block titulo %}Índices{% endblock %}{% block conteudo %}
-<div class="cabecalho"><div><h1>Índices por especialidade</h1></div></div>
+<div class="cabecalho"><div><h1>Índices por competência</h1></div></div>
 <div class="cartao"><form method="get" style="display:flex;gap:6px"><input name="q" value="{{ q }}" placeholder="nome ou documento" style="flex:1"><select name="atr"><option value="">Todas</option>{% for k, v in ATRIBUICOES_ATIVAS.items() %}<option value="{{ k }}" {{ "selected" if atr == k }}>{{ v[0] }}</option>{% endfor %}</select><button>Buscar</button></form>
 <table><tbody>{% for i in res %}<tr><td>{{ i.nome }}</td><td>{{ ATRIBUICOES[i.atribuicao][0] }}</td><td>{{ i.papel }}</td><td>{{ i.numero_ato }} ({{ i.livro }} fl. {{ i.folha }})</td></tr>{% else %}<tr><td class="suave">{{ "Sem resultados." if q else "Digite um nome ou documento." }}</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

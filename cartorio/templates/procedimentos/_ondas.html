@@ -1,10 +1,11 @@
-{# Ondas 0-7: blocos do procedimento, por especialidade. #}
+{# Ondas 0-7: blocos do procedimento, por competência. #}
 {% macro acao(url, titulo, botao="Salvar") %}<details style="margin:6px 0"><summary><b>{{ titulo }}</b></summary><form method="post" action="{{ url }}" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="campos">{{ caller() }}</div><button class="pequeno">{{ botao }}</button></form></details>{% endmacro %}
 {% macro mini(url, rotulo, campos=[]) %}<form method="post" action="{{ url }}" style="display:inline-flex;gap:4px;flex-wrap:wrap;margin:0"><input type="hidden" name="csrf" value="{{ csrf }}">{% for c in campos %}<input name="{{ c }}" placeholder="{{ c }}" required>{% endfor %}<button class="pequeno secundario">{{ rotulo }}</button></form>{% endmacro %}
 {% set ed = pode("ato.editar") %}{% set cf = pode("ato.conferir") %}{% set aberto = ato.situacao not in ("selado", "cancelado") and not p.encerramento %}
 {% if p.encerramento %}<div class="aviso erro"><span><b>Encerrado sem ato:</b> {{ CAUSAS.get(p.encerramento, p.encerramento) }}. {{ p.encerramento_causa }}</span></div>{% endif %}
 {% if contraditorios %}<div class="aviso info"><span><b>Títulos contraditórios (LRP art. 190):</b> {% for c in contraditorios %}<a href="/procedimentos/{{ c.id }}">{{ c.numero }}</a> (matrícula {{ c.matriculas|join(", ") }}, {{ "anterior" if c.anterior else "posterior" }}){% if not loop.last %}; {% endif %}{% endfor %}. Prevalece a ordem da prenotação.</span></div>{% endif %}
 
+<section data-aba="documentos">
 <div class="cartao"><h3>Documentos e participantes</h3>
 <table><thead><tr><th>Documento</th><th>Face</th><th>Conferência</th><th>SHA-256</th><th></th></tr></thead><tbody>
 {% for d in documentos %}<tr><td><a href="/documentos/{{ d.id }}">{{ d.nome }}</a></td><td>{{ FACES.get(d.face, d.face) }}</td><td>{{ CONFERENCIA.get(d.conferencia, d.conferencia) }}</td><td><small>{{ d.sha256[:16] }}…</small></td>
@@ -15,12 +16,17 @@
 <ul>{% for pa in participantes %}<li>{{ pa.nome }} — {{ pa.papel }}{% if pa.representante_id %} (representado){% endif %}</li>{% else %}<li class="suave">Nenhum participante registrado.</li>{% endfor %}</ul>
 {% if ed and aberto %}{% call acao("/procedimentos/" ~ p.id ~ "/acao/participante", "Adicionar participante", "Adicionar") %}<div class="campo metade" data-busca-pessoa><label>Pessoa (buscar no cadastro por nome ou CPF)</label><input type="search" placeholder="mín. 3 caracteres" autocomplete="off"><input type="hidden" name="pessoa_id" required><div class="resultados botoes"></div><small class="escolhido suave"></small></div><div class="campo terco"><label>Papel</label><input name="papel" required placeholder="outorgante, adquirente…"></div><div class="campo metade" data-busca-pessoa><label>Representante (opcional, buscar no cadastro)</label><input type="search" placeholder="mín. 3 caracteres" autocomplete="off"><input type="hidden" name="representante_id"><div class="resultados botoes"></div><small class="escolhido suave"></small></div>{% endcall %}{% endif %}</div>
 
-<div class="cartao"><h3>Minuta do ato</h3>
+</section>
+<section data-aba="minuta">
+<div class="cartao"><h3>Texto do ato (versões)</h3>
+<p class="suave">A minuta gerada pelo passo a passo e o cálculo estão em <a href="/atos/{{ ato.id }}/revisao">Revisão, cálculo e minuta</a>. Aqui ficam as versões de texto elaboradas neste procedimento.</p>
 {% if minuta_desatualizada %}<div class="aviso erro"><span>A matrícula citada foi alterada depois desta minuta: revise e salve nova versão antes de formalizar.</span></div>{% endif %}
 {% for m in minutas %}<details {{ "open" if loop.first }}><summary>Versão {{ m.versao }} — {{ m.autor or "sistema" }} — {{ "aprovada" if m.aprovada_em else "em revisão" }}</summary><pre style="white-space:pre-wrap">{{ m.texto }}</pre>
 {% if cf and not m.aprovada_em %}<form method="post" action="/registro/minuta_aprovar/{{ m.versao }}" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="proc" value="{{ p.id }}"><button class="pequeno">Aprovar esta versão</button></form>{% endif %}</details>{% else %}<p class="suave">Sem minuta.</p>{% endfor %}
 {% if ed and aberto %}<form method="post" action="/procedimentos/{{ p.id }}/acao/minuta" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="campos"><div class="campo inteira"><label>Texto (cada salvamento cria uma versão)</label><textarea name="texto" rows="6" required>{{ minutas[0].texto if minutas }}</textarea></div></div><button class="pequeno">Salvar nova versão</button></form>{% endif %}</div>
 
+</section>
+<section data-aba="acoes">
 {% if ed or cf %}<div class="cartao"><h3>Ações do procedimento</h3>
 {% if aberto %}
 {% if cf %}{% call acao("/procedimentos/" ~ p.id ~ "/acao/encerrar", "Encerrar sem ato", "Encerrar") %}<div class="campo terco"><label>Causa</label><select name="causa">{% for k, n in CAUSAS.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div><div class="campo metade"><label>Justificativa</label><input name="texto" required></div>{% endcall %}{% endif %}
@@ -30,7 +36,7 @@
 {% for a in assinaturas %}<small class="suave">Assinatura simulada {{ a.documento }} — {{ a.sha256[:12] }}…</small><br>{% endfor %}
 </div>{% endif %}
 
-{% if p.atribuicao == "ri" %}<div class="cartao"><h3>Registro de Imóveis</h3>
+{% if p.atribuicao == "ri" and ato.tipo != "RI-CERT" %}<div class="cartao"><h3>Registro de Imóveis: título</h3>
 {% if cf and aberto %}<form method="post" action="/procedimentos/{{ p.id }}/acao/apto" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="pequeno">Declarar apto</button></form>
 {% call acao("/procedimentos/" ~ p.id ~ "/acao/duvida", "Suscitar dúvida (LRP art. 198)", "Suscitar") %}<div class="campo metade"><label>Juízo competente</label><input name="juizo" required></div>{% endcall %}
 {% call acao("/procedimentos/" ~ p.id ~ "/acao/desistencia", "Desistência com devolução proporcional (LRP art. 206)", "Registrar") %}<div class="campo terco"><label>Valor a devolver (R$)</label><input name="valor" required></div><div class="campo metade"><label>Motivo</label><input name="motivo" required></div>{% endcall %}{% endif %}
@@ -67,3 +73,4 @@
 {% if p.atribuicao == "rtd" %}<div class="cartao"><h3>Notificação extrajudicial: diligências</h3><p>Situação: <b>{{ situacao_notificacao or "sem diligência" }}</b></p>
 <ul>{% for d in diligencias %}<li>Tentativa {{ d.tentativa }} em {{ data_br(d.quando) }} — {{ RESULTADOS_DILIGENCIA.get(d.resultado, d.resultado) }} {{ d.endereco }} {{ d.observacao }}</li>{% endfor %}</ul>
 {% if ed and aberto %}{% call acao("/procedimentos/" ~ p.id ~ "/acao/diligencia", "Registrar diligência", "Registrar") %}<div class="campo metade"><label>Endereço</label><input name="endereco"></div><div class="campo terco"><label>Resultado</label><select name="resultado">{% for k, n in RESULTADOS_DILIGENCIA.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div><div class="campo metade"><label>Observação</label><input name="obs"></div>{% endcall %}{% endif %}</div>{% endif %}
+</section>
