@@ -14,6 +14,9 @@
   <div>
     {# ---------------- ação da vez ---------------- #}
     {% if a.situacao == "rascunho" %}
+      {% if qualif and proc_qualif %}
+        <div class="aviso atencao"><span>{{ qualif|join(" ") }} <a class="botao secundario" href="/procedimentos/{{ proc_qualif.id }}#qualificacao">Abrir a guia de qualificação</a></span></div>
+      {% endif %}
       {% if pend %}
         <div class="aviso atencao"><div><b>Há pendências no passo a passo.</b><ul>{% for i, lista in pend.items() %}{% for e in lista %}<li><a href="/atos/{{ a.id }}/etapa/{{ i }}">{{ t.etapas[i].titulo if i < t.etapas|length else "" }}</a>: {{ e }}</li>{% endfor %}{% endfor %}</ul></div></div>
       {% elif pode("ato.editar") %}
@@ -56,6 +59,7 @@
       <form method="post" action="/atos/{{ a.id }}/selar" class="cartao destaque"><input type="hidden" name="csrf" value="{{ csrf }}">
         <h3>Pronto para selar</h3>
         <p>{% if a.gratuito %}Ato gratuito: {{ a.fundamento_gratuidade }}.{% else %}Pagamento confirmado.{% endif %} Ao selar, o sistema {% if notas_tipo %}lavra o ato no livro (reserva as folhas conforme o tamanho do texto e congela o texto com SHA-256){% else %}numera o ato{% if t.livro %} no livro{% endif %}{% endif %}{% if t.exige_selo %}, utiliza {{ memoria.quantidade_selos if memoria else 1 }} Selo(s) {{ 'Isento(s)' if a.gratuito else 'Normal(is)' }}{% endif %}{% if t.atualiza %}, atualiza o selo do ato de origem para o status {{ t.atualiza[2] }}{% endif %} e transmite ao SIEX.</p>
+        {% if notas_tipo %}<label style="display:flex;gap:8px;font-weight:400;margin:8px 0"><input type="checkbox" name="leitura" value="1" required style="width:auto"> Na lavratura, o ato foi lido às partes, que o acharam conforme e assinaram (Código Civil, art. 215, §1º, VI e VII).</label>{% endif %}
         <button class="sucesso" data-confirmar="Emitir o selo agora? O selo não pode ser reutilizado.">Emitir selo e concluir</button>
       </form>
       {% else %}<div class="aviso info">Pronto para selar por um usuário autorizado.</div>{% endif %}
@@ -83,7 +87,8 @@
       <ul>{% for tr in traslados %}<li><a href="/notas/traslados/{{ tr.id }}">{{ TIPOS_TRASLADO[tr.tipo] }} nº {{ tr.numero }}</a> · {{ data_br(tr.emitido_em) }} · entregue a {{ tr.entregue_a }}</li>{% else %}<li class="suave">Nenhum traslado emitido.</li>{% endfor %}</ul>
       {% if pode("ato.editar") %}<form method="post" action="/notas/atos/{{ a.id }}/traslado" class="botoes"><input type="hidden" name="csrf" value="{{ csrf }}">
         <select name="tipo" style="width:auto">{% for k, n in TIPOS_TRASLADO.items() %}<option value="{{ k }}" {{ "disabled" if k == "primeiro" and traslados|selectattr("tipo", "equalto", "primeiro")|list }}>{{ n }}</option>{% endfor %}</select>
-        <input name="entregue_a" placeholder="Entregue a (nome)" required style="max-width:260px"><button class="secundario">Emitir e imprimir</button></form>{% endif %}
+        <input name="entregue_a" placeholder="Entregue a (nome)" required style="max-width:260px"><button class="secundario">Emitir e imprimir</button></form>
+        <p class="suave">O 1º traslado está incluído no ato. O 2º traslado e as certidões abrem um ato próprio no protocolo, cobrado pela Tabela TJRN e com selo próprio.</p>{% endif %}
     </div>{% endif %}
 
     {# ---------------- conteúdo ---------------- #}

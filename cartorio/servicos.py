@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 
 from . import auditoria, caixa, catalogo, emolumentos, integracoes, selos
@@ -113,6 +114,8 @@ def salvar_etapa(con, usuario, ato_id: int, idx: int, form: dict, ip: str = "") 
         val = (form.get(c.nome) or "").strip()
         if c.tipo in ("cpf", "cnpj", "doc") and val:
             val = v.formatar_documento(val)
+        if c.tipo == "numero" and val and re.fullmatch(r"\d{1,3}([.\s]\d{3})+", val):
+            val = re.sub(r"\D", "", val)  # aceita "12.345" (matrícula, nº de ficha) e guarda só os dígitos
         dados[c.nome] = val[:5000]
     for r in etapa.requisitos:
         est = form.get(f"req_{r.id}", "")
@@ -237,6 +240,7 @@ def conferir(con, usuario, ato_id: int, motivo_isencao: int | str | None = None,
         raise ErroFluxo("O ato não está aguardando conferência")
     if serv["exigir_dupla_conferencia"] and ato["criado_por"] == usuario["id"]:
         raise ErroFluxo("Esta serventia exige que a conferência seja feita por outra pessoa (segregação de funções)")
+    _checar_segregacao(con, usuario, ato, "conferir")
     if not serv["iss_configurado"]:
         raise ErroFluxo("Informe a alíquota do ISS do município em Administração → Serventia antes de cobrar (o ISS incide sobre os emolumentos)")
     p = pendencias(ato)
@@ -405,7 +409,19 @@ def transmitir_selos(con, usuario, selo_ids: list[int]) -> dict:
         return siex.transmitir(con, serventia(con), selo_ids, usuario["id"] if usuario else None)
 
 
-def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = False) -> list[str]:
+def _checar_segregacao(con, usuario, ato, etapa: str) -> None:
+    """Parâmetro opcional (Admin › Parâmetros): impede que a mesma pessoa redija e confira, ou confira e sele, o mesmo ato."""
+    from . import qualificacao
+    modo = qualificacao.parametro(con, "par_segregacao_funcoes")
+    if modo == "desligada" or not usuario or ato["tipo"] in catalogo.TIPOS_BALCAO:
+        return
+    if etapa == "conferir" and ato["criado_por"] == usuario["id"]:
+        raise ErroFluxo("Segregação de funções ativa: quem redigiu o ato não pode conferi-lo. Peça a outro usuário.")
+    if etapa == "selar" and modo == "total" and ato["conferido_por"] == usuario["id"]:
+        raise ErroFluxo("Segregação de funções ativa: quem conferiu o ato não pode selá-lo. Peça a outro usuário.")
+
+
+def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = False, leitura_confirmada: bool = False) -> list[str]:
     """Utiliza os selos (um por serviço), numera o ato, transmite ao SIEX e enfileira as centrais (CN TJRN, arts. 110 a 121-N).
 
     antes_do_pagamento: só para os serviços do balcão de firmas e autenticações, em que a serventia optou por emitir
@@ -431,6 +447,10 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
         cob = um(con, "SELECT * FROM cobrancas WHERE ato_id = ? AND situacao IN ('pendente','paga')", ato_id)
         if not cob or cob["situacao"] != "paga" or caixa.pago_da_cobranca(con, cob["id"]) < cob["valor"]:
             raise ErroFluxo("Pagamento não confirmado")
+    from . import notas as _notas
+    if _notas.aplica(t.codigo) and not leitura_confirmada:
+        raise ErroFluxo("Confirme que o ato foi lido às partes, que o acharam conforme e assinaram (Código Civil, art. 215, §1º, VI e VII)")
+    _checar_segregacao(con, usuario, ato, "selar")
     serv = serventia(con)
     d = dados_de(ato)
     memoria = json.loads(ato["memoria"]) if ato["memoria"] else calcular(con, ato)
@@ -440,6 +460,7 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
         from . import notas
         if notas.aplica(t.codigo):
             livro, folha, numero = notas.lavrar(con, usuario, ato, d, FOLHAS_POR_LIVRO)
+            evento(con, ato_id, usuario, "leitura_assinaturas", "Ato lido às partes, que o acharam conforme e assinaram (CC art. 215, §1º, VI e VII)")
         else:
             livro, folha, numero = _numerar(con, t, ato, d)
         if t.livro == "RI-LIVRO2":

@@ -69,6 +69,9 @@ async def traslado_emitir(request: Request, aid: int):
     f = await form_de(request)
     try:
         tid = notas.emitir_traslado(con, u, aid, f.get("tipo", ""), f.get("entregue_a", ""), ip_de(request))
+    except notas.PedirCertidao as pc:
+        return voltar(f"/atos/{pc.ato_id}/etapa/0", ok="O 2º traslado/certidão é cobrado pela Tabela TJRN e recebe selo próprio: "
+                      "confira os dados já preenchidos, informe o CPF do requerente e siga para a conferência e o caixa.")
     except ValueError as e:
         return voltar(f"/atos/{aid}/revisao", erro=str(e))
     return voltar(f"/notas/traslados/{tid}", ok="Traslado emitido e registrado.")

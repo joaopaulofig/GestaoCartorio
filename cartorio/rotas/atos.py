@@ -8,7 +8,7 @@ import re
 from fastapi import APIRouter, Request, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos
+from .. import qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos
 from .. import validacao as v
 from ..catalogo.base import ESTADOS_REQUISITO, MOTIVOS_GERAIS, ativo, preencher_modelo, validar_etapa
 from ..config import config
@@ -247,7 +247,11 @@ def revisao(request: Request, aid: int):
     integ = todos(con, "SELECT * FROM integracoes WHERE ato_id = ? ORDER BY id", aid)
     conferente = um(con, "SELECT nome FROM usuarios WHERE id = ?", a["conferido_por"]) if a["conferido_por"] else None
     p = um(con, "SELECT * FROM protocolos WHERE id = ?", a["protocolo_id"])
-    minuta = preencher_modelo(certidoes.modelo(t.codigo, dados, t.documento), certidoes.preparar_dados(dados, servicos.serventia(con))) if t.documento else ""
+    if notas.aplica(t.codigo):
+        lav_ = notas.lavratura(con, aid)
+        minuta = lav_["texto"] if lav_ else notas.texto_minuta(con, a, dados)
+    else:
+        minuta = preencher_modelo(certidoes.modelo(t.codigo, dados, t.documento), certidoes.preparar_dados(dados, servicos.serventia(con))) if t.documento else ""
     return pagina(request, "atos/revisao.html", a=a, t=t, dados=dados, check=check, pend=pend, memoria=memoria, cob=cob,
                   pago=caixa.pago_da_cobranca(con, cob["id"]) if cob else 0, eventos=eventos, selos=selos_, integracoes=integ,
                   conferente=conferente, p=p, minuta=minuta, ESTADOS=ESTADOS_REQUISITO, ativo=ativo, erro_calculo=erro_calculo,
@@ -256,7 +260,9 @@ def revisao(request: Request, aid: int):
                   verificacao=notas.verificar(con, a) if notas.aplica(t.codigo) and a["situacao"] != "selado" else [],
                   lavratura=notas.lavratura(con, aid), TIPOS_TRASLADO=notas.TIPOS_TRASLADO,
                   traslados=todos(con, "SELECT * FROM notas_traslados WHERE ato_id = ? ORDER BY id", aid),
-                  anexos=todos(con, "SELECT * FROM anexos WHERE ato_id = ?", aid))
+                  anexos=todos(con, "SELECT * FROM anexos WHERE ato_id = ?", aid),
+                  qualif=qualificacao.pendencias(con, a) if a["situacao"] == "rascunho" else [],
+                  proc_qualif=um(con, "SELECT id FROM procedimentos WHERE ato_id = ?", aid))
 
 
 @router.post("/atos/{aid}/enviar")
@@ -298,8 +304,8 @@ async def devolver(request: Request, aid: int):
 @router.post("/atos/{aid}/selar")
 async def selar(request: Request, aid: int):
     con, u, a, t = _ato_e_tipo(request, aid, "ato.selar")
-    await form_de(request)
-    usados = servicos.selar(con, u, aid, ip_de(request))
+    f = await form_de(request)
+    usados = servicos.selar(con, u, aid, ip_de(request), leitura_confirmada=f.get("leitura") == "1")
     return voltar(f"/atos/{aid}/revisao", ok=("Ato selado: " + ", ".join(usados)) if usados else "Ato concluído.")
 
 
@@ -320,6 +326,6 @@ def documento(request: Request, aid: int):
     selos_ = todos(con, "SELECT s.*, (SELECT origem LIKE 'SIMULADO%' FROM selos_lotes l WHERE l.id = s.lote_id) AS lote_simulado FROM selos s WHERE ato_id = ? ORDER BY ordem, id", aid)
     memoria = json.loads(a["memoria"]) if a["memoria"] else None
     auditoria.registrar(con, "ato.documento", u, "ato", aid, None, ip_de(request))
-    return pagina(request, "docs/documento.html", a=a, t=t, texto=preencher_modelo(certidoes.modelo(t.codigo, dados, t.documento), certidoes.preparar_dados(dados, servicos.serventia(con))), selos=selos_, memoria=memoria,
+    return pagina(request, "docs/documento.html", a=a, t=t, texto=(notas.lavratura(con, aid)["texto"] if notas.aplica(t.codigo) and notas.lavratura(con, aid) else preencher_modelo(certidoes.modelo(t.codigo, dados, t.documento), certidoes.preparar_dados(dados, servicos.serventia(con)))), selos=selos_, memoria=memoria,
                   p=um(con, "SELECT * FROM protocolos WHERE id = ?", a["protocolo_id"]),
                   conferente=um(con, "SELECT nome FROM usuarios WHERE id = ?", a["conferido_por"]))
