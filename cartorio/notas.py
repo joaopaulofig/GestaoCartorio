@@ -66,11 +66,123 @@ def _etapa_de(t, campo: str):
     return None
 
 
+# ------------------------------------------------------------------ redação: valores, extenso e concordância
+
+_UNI = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze", "treze", "catorze",
+        "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
+_DEZ = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"]
+_CEM = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"]
+
+
+def _ate_999(n: int) -> str:
+    if n == 100:
+        return "cem"
+    c, r = divmod(n, 100)
+    partes = [_CEM[c]] if c else []
+    if r < 20:
+        if r:
+            partes.append(_UNI[r])
+    else:
+        d, u = divmod(r, 10)
+        partes.append(_DEZ[d] + (f" e {_UNI[u]}" if u else ""))
+    return " e ".join(partes)
+
+
+def _inteiro_extenso(n: int) -> str:
+    if n == 0:
+        return "zero"
+    escalas = [("", ""), ("mil", "mil"), ("milhão", "milhões"), ("bilhão", "bilhões")]
+    grupos = []
+    i = 0
+    while n:
+        n, g = divmod(n, 1000)
+        grupos.append((i, g))
+        i += 1
+    textos = []
+    for i, g in reversed(grupos):
+        if not g:
+            continue
+        sing, plur = escalas[i]
+        if i == 1:
+            textos.append("mil" if g == 1 else f"{_ate_999(g)} mil")
+        elif i:
+            textos.append(f"{_ate_999(g)} {sing if g == 1 else plur}")
+        else:
+            textos.append(_ate_999(g))
+    if len(textos) == 1:
+        return textos[0]
+    ultimo = grupos[0][1]  # grupo das unidades (0 a 999)
+    if ultimo and (ultimo < 100 or ultimo % 100 == 0):
+        return ", ".join(textos[:-1]) + " e " + textos[-1]
+    if not ultimo and len(textos) == 2 and grupos[1][1] and (grupos[1][1] < 100 or grupos[1][1] % 100 == 0):
+        return " e ".join(textos)  # ex.: um milhão e quinhentos mil
+    return ", ".join(textos)
+
+
+def valor_extenso(centavos: int) -> str:
+    """350000,00 -> 'trezentos e cinquenta mil reais'."""
+    reais, cent = divmod(int(centavos), 100)
+    partes = []
+    if reais:
+        txt = _inteiro_extenso(reais)
+        de = " de" if reais % 1_000_000 == 0 else ""
+        partes.append(f"{txt}{de} {'real' if reais == 1 else 'reais'}")
+    if cent:
+        partes.append(f"{_inteiro_extenso(cent)} {'centavo' if cent == 1 else 'centavos'}")
+    return " e ".join(partes) if partes else "zero real"
+
+
+def valor_por_extenso(valor) -> str:
+    """'350000,00' -> '350.000,00 (trezentos e cinquenta mil reais)'. Valor inválido volta como veio."""
+    try:
+        c = v.para_centavos(valor)
+    except ValueError:
+        return str(valor)
+    inteiro = f"{c // 100:,}".replace(",", ".")
+    return f"{inteiro},{c % 100:02d} ({valor_extenso(c)})"
+
+
+_ESTADO_CIVIL = {"Solteiro(a)": ("solteiro", "solteira"), "Casado(a)": ("casado", "casada"), "União estável": ("convivente em união estável",) * 2,
+                 "Divorciado(a)": ("divorciado", "divorciada"), "Separado(a) judicialmente": ("separado judicialmente", "separada judicialmente"),
+                 "Viúvo(a)": ("viúvo", "viúva")}
+CAMPOS_VALOR = ("valor_negocio", "valor_venal", "itbi_valor", "valor_financiado", "valor_causa_propria")
+# chaves geradas na redação: não são lacunas do formulário
+DERIVADOS = {"vendedor_rotulo", "comprador_rotulo", "outorgante_rotulo"}
+
+
+def redigir(d: dict) -> dict:
+    """Ajusta os dados para o texto lavrado: valores com milhar e extenso, estado civil e papéis concordando com o gênero."""
+    d = dict(d)
+    for k in CAMPOS_VALOR:
+        if str(d.get(k) or "").strip():
+            d[k] = valor_por_extenso(d[k])
+    for pref, (rotulo_m, rotulo_f, chave) in {"vend": ("VENDEDOR", "VENDEDORA", "vendedor_rotulo"), "comp": ("COMPRADOR", "COMPRADORA", "comprador_rotulo"),
+                                               "out": ("OUTORGANTE", "OUTORGANTE", "outorgante_rotulo")}.items():
+        g = d.get(f"{pref}_genero", "")
+        fem = g == "Feminino"
+        d[chave] = (rotulo_f if fem else rotulo_m) if g else {"vend": "VENDEDOR(A)", "comp": "COMPRADOR(A)", "out": "OUTORGANTE"}[pref]
+        ec = d.get(f"{pref}_estado_civil", "")
+        if g and ec in _ESTADO_CIVIL:
+            d[f"{pref}_estado_civil"] = _ESTADO_CIVIL[ec][1 if fem else 0]
+    for k in ("descricao_imovel", "forma_pagamento", "poderes"):
+        if isinstance(d.get(k), str):
+            d[k] = d[k].strip().rstrip(".;,").strip()
+    return d
+
+
+def _limpar_pontuacao(texto: str) -> str:
+    texto = re.sub(r"\.\s*,", ",", texto)        # "80 m².," -> "80 m²,"
+    texto = re.sub(r"\.\s*\.", ".", texto)       # ".." -> "."
+    texto = re.sub(r"\s+([,.;])", r"\1", texto)   # espaço antes de pontuação
+    return re.sub(r"[ \t]{2,}", " ", texto).strip()
+
+
 def texto_minuta(con, ato, dados: dict | None = None) -> str:
     from . import certidoes, servicos
     t = catalogo.tipo(ato["tipo"])
     d = dict(dados if dados is not None else servicos.dados_de(ato))
-    return preencher_modelo(certidoes.modelo(t.codigo, d, t.documento), certidoes.preparar_dados(d, servicos.serventia(con)))
+    texto = preencher_modelo(certidoes.modelo(t.codigo, d, t.documento), certidoes.preparar_dados(redigir(d), servicos.serventia(con)))
+    return _limpar_pontuacao(texto) if aplica(t.codigo) else texto
 
 
 def verificar(con, ato) -> list[dict]:
@@ -84,7 +196,7 @@ def verificar(con, ato) -> list[dict]:
     # 1. campos sem preenchimento que aparecem na minuta (exceto livro/folha, atribuídos na lavratura)
     prov = dict(d, livro=d.get("livro") or "{livro}", folha=d.get("folha") or "{folha}", clausulas=d.get("clausulas", ""))
     texto = texto_minuta(con, ato, prov)
-    for chave in sorted(set(re.findall(r"\{(\w+)\}", t.documento)) - {"livro", "folha", "clausulas"}):
+    for chave in sorted(set(re.findall(r"\{(\w+)\}", t.documento)) - {"livro", "folha", "clausulas"} - DERIVADOS):
         if not str(d.get(chave) or "").strip():
             campo = next((c for e in t.etapas for c in e.campos if c.nome == chave), None)
             _achado(out, "erro", f"A minuta tem lacuna: “{campo.rotulo if campo else chave}” não foi preenchido.", _etapa_de(t, chave))
@@ -265,6 +377,9 @@ def emitir_traslado(con, usuario, ato_id: int, tipo: str, entregue_a: str, ip: s
         raise ValueError("O primeiro traslado já foi emitido: emita segundo traslado ou certidão.")
     if len(entregue_a.strip()) < 3:
         raise ValueError("Informe a quem o traslado é entregue.")
+    from . import qualificacao
+    if tipo != "primeiro" and qualificacao.parametro(con, "par_traslado") == "tabela":
+        raise PedirCertidao(_pedir_certidao(con, usuario, ato, tipo, entregue_a.strip(), ip))
     n = um(con, "SELECT COALESCE(MAX(numero),0)+1 n FROM notas_traslados WHERE ato_id = ?", ato_id)["n"]
     lav = lavratura(con, ato_id)
     cur = con.execute("INSERT INTO notas_traslados(ato_id, numero, tipo, entregue_a, sha256_texto, emitido_em, usuario_id) VALUES (?,?,?,?,?,?,?)",
@@ -273,3 +388,38 @@ def emitir_traslado(con, usuario, ato_id: int, tipo: str, entregue_a: str, ip: s
                 (ato_id, "traslado", f"{TIPOS_TRASLADO[tipo]} nº {n} entregue a {entregue_a.strip()[:60]}", usuario["id"], agora()))
     auditoria.registrar(con, "notas.traslado", usuario, "ato", ato_id, {"tipo": tipo, "numero": n}, ip)
     return cur.lastrowid
+
+
+class PedirCertidao(Exception):
+    """O 2º traslado/certidão virou ato próprio (cobrado e selado): carrega o id do novo ato."""
+
+    def __init__(self, ato_id: int):
+        super().__init__(ato_id)
+        self.ato_id = ato_id
+
+
+def _pedir_certidao(con, usuario, ato, tipo: str, entregue_a: str, ip: str = "") -> int:
+    """Abre, no mesmo protocolo, o ato NOT-CERT já preenchido. Ele passa por conferência, caixa (Tabela TJRN 2200553,
+    2200554 ou 2200563) e selo próprio, como qualquer certidão. O 1º traslado continua incluído no ato lavrado."""
+    from . import servicos
+    lav = lavratura(con, ato["id"])
+    d_orig = json.loads(ato["dados"] or "{}")
+    if tipo == "certidao":
+        especie = "Certidão resumida de escritura ou contrato"
+    elif ato["tipo"] == "NOT-PROC":
+        especie = "Certidão de procuração (segundo traslado)"
+    else:
+        especie = "Certidão em inteiro teor / segundo traslado de escritura"
+    partes = "; ".join(f"{p['nome']} ({p['papel']})" for p in partes_para_assinar(ato) if p["nome"])
+    folha = str(lav["folha_inicial"]) if lav["folha_inicial"] == lav["folha_final"] else f"{lav['folha_inicial']} a {lav['folha_final']}"
+    dados = {"livro_ref": str(lav["volume"]), "folha_ref": folha, "natureza": catalogo.tipo(ato["tipo"]).nome.lower(),
+             "requerente": entregue_a, "tipo_certidao": especie, "e_testamento": "Não", "partes_ato": partes,
+             "anotacoes": "", "conteudo": lav["texto"] if tipo != "certidao" else (d_orig.get("descricao_imovel") or partes),
+             "ato_origem_id": str(ato["id"])}
+    novo = servicos.criar_ato(con, usuario, ato["protocolo_id"], "NOT-CERT", ip)
+    con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(dados, ensure_ascii=False), novo))
+    con.execute("INSERT INTO ato_eventos(ato_id, evento, detalhes, usuario_id, quando) VALUES (?,?,?,?,?)",
+                (ato["id"], "traslado_pedido", f"{TIPOS_TRASLADO[tipo]} pedido por {entregue_a[:60]}: ato próprio nº {novo} (cobrança e selo próprios)",
+                 usuario["id"], agora()))
+    con.commit()
+    return novo

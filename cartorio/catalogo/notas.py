@@ -23,6 +23,18 @@ ASSINATURA = [
 ]
 
 
+def pf_com_genero(prefixo: str, papel: str, completo: bool = True) -> list[Campo]:
+    """Qualificação da parte com o gênero, usado na concordância do texto lavrado (solteiro/solteira, vendedor/vendedora)."""
+    cs = campos_pf(prefixo, papel, completo=completo)
+    cs.insert(2, Campo(f"{prefixo}_genero", "Gênero (concordância no texto)", "opcoes", opcoes=["Masculino", "Feminino"], largura="terco"))
+    return cs
+
+
+# Na escritura e na procuração a leitura às partes e as assinaturas acontecem na lavratura: são confirmadas ao lavrar/selar
+# (cartorio/servicos.py, selar), não no assistente, que é anterior à verificação da minuta e à conferência.
+ASSINATURA_NA_LAVRATURA = ASSINATURA[0]
+
+
 def _regra_valor_minimo(d: dict) -> list[str]:
     erros = []
     try:
@@ -176,11 +188,11 @@ escritura_cv = TipoAto(
         Central("e-Notariado", "Ato eletrônico/videoconferência (quando a modalidade for eletrônica)", "no ato", quando=("modalidade", "Eletrônica (e-Notariado)")),
     ],
     etapas=[
-        Etapa("Vendedor(es)", "Qualificação completa do alienante.", campos_pf("vend", "vendedor"), requisitos_identificacao("vend", "vendedor") + [
+        Etapa("Vendedor(es)", "Qualificação completa do alienante.", pf_com_genero("vend", "vendedor"), requisitos_identificacao("vend", "vendedor") + [
             Requisito("vend_outorga", "Outorga do cônjuge/companheiro(a) presente quando exigida pelo regime de bens", "Código Civil, art. 1.647",
                       quando=("vend_estado_civil", ("Casado(a)", "União estável")), dispensavel=True),
         ]),
-        Etapa("Comprador(es)", "", campos_pf("comp", "comprador"), requisitos_identificacao("comp", "comprador")),
+        Etapa("Comprador(es)", "", pf_com_genero("comp", "comprador"), requisitos_identificacao("comp", "comprador")),
         Etapa("Imóvel", "Identificação conforme a matrícula.", [
             Campo("matricula", "Nº da matrícula", "numero"),
             Campo("cartorio_ri", "Cartório de Registro de Imóveis", largura="inteira"),
@@ -222,16 +234,16 @@ escritura_cv = TipoAto(
                       dispensavel=True),
             Requisito("meios_pagamento", "Meios de pagamento descritos na escritura", f"{CNN}, art. 165-A"),
         ] + PLD, _regra_valor_minimo),
-        Etapa("Minuta, leitura e assinatura", "Revise a minuta gerada e colete as assinaturas.", [
+        Etapa("Minuta e declarações", "Revise a minuta gerada. A leitura às partes e as assinaturas são confirmadas na lavratura.", [
             Campo("clausulas", "Cláusulas especiais (opcional)", "area", obrigatorio=False, largura="inteira"),
-        ], ASSINATURA + [
+        ], ASSINATURA[1:] + [
             Requisito("declaracoes", "Declarações de praxe (inexistência de ações reais/pessoais reipersecutórias, débitos) colhidas", "Decreto 93.240/1986, art. 1º, §3º"),
         ]),
     ],
     titulo_documento="Escritura pública de compra e venda",
-    documento=("Saibam quantos esta pública escritura virem que, nesta serventia, compareceram como VENDEDOR(A) {vend_nome}, "
+    documento=("Saibam quantos esta pública escritura virem que, nesta serventia, compareceram como {vendedor_rotulo} {vend_nome}, "
                "{vend_nacionalidade}, {vend_estado_civil}, {vend_profissao}, CPF {vend_cpf}, residente em {vend_endereco}; e como "
-               "COMPRADOR(A) {comp_nome}, {comp_nacionalidade}, {comp_estado_civil}, {comp_profissao}, CPF {comp_cpf}, residente em "
+               "{comprador_rotulo} {comp_nome}, {comp_nacionalidade}, {comp_estado_civil}, {comp_profissao}, CPF {comp_cpf}, residente em "
                "{comp_endereco}. O(A) vendedor(a) declara ser senhor(a) e legítimo(a) possuidor(a) do imóvel: {descricao_imovel}, "
                "matrícula nº {matricula} do {cartorio_ri}, que vende ao(à) comprador(a) pelo preço de R$ {valor_negocio}, pago da "
                "seguinte forma: {forma_pagamento}. ITBI recolhido pela guia {itbi_guia}, no valor de R$ {itbi_valor}. {clausulas} "
@@ -259,7 +271,7 @@ procuracao = TipoAto(
     objeto="Procuração – Partes: {out_nome}; {oud_nome}",
     centrais=[Central("CENSEC", "Comunicação à CEP – Central de Escrituras e Procurações", "prazo do CNN")],
     etapas=[
-        Etapa("Outorgante", "", campos_pf("out", "outorgante"), requisitos_identificacao("out", "outorgante")),
+        Etapa("Outorgante", "", pf_com_genero("out", "outorgante"), requisitos_identificacao("out", "outorgante")),
         Etapa("Outorgado(s)", "Para o outorgado bastam nome e CPF (dados mínimos).", campos_pf("oud", "outorgado", completo=False)),
         Etapa("Poderes", "", [
             Campo("finalidade", "Finalidade", "opcoes", opcoes=["Ad judicia", "Ad negotia – geral", "Ad negotia – imóvel específico", "Previdenciária", "Veículo", "Outra"]),
@@ -277,10 +289,10 @@ procuracao = TipoAto(
             Requisito("causa_propria", "Em causa própria: preço, objeto e quitação descritos e ITBI observado", "Código Civil, art. 685",
                       quando=("em_causa_propria", "Sim")),
         ] + PLD),
-        Etapa("Leitura e assinatura", "", [], ASSINATURA),
+        Etapa("Assinatura", "A leitura às partes e as assinaturas são confirmadas na lavratura.", [], ASSINATURA[1:]),
     ],
     titulo_documento="Procuração pública",
-    documento=("OUTORGANTE: {out_nome}, {out_nacionalidade}, {out_estado_civil}, {out_profissao}, CPF {out_cpf}, residente em {out_endereco}. "
+    documento=("{outorgante_rotulo}: {out_nome}, {out_nacionalidade}, {out_estado_civil}, {out_profissao}, CPF {out_cpf}, residente em {out_endereco}. "
                "OUTORGADO(A): {oud_nome}, CPF {oud_cpf}. PODERES ({finalidade}): {poderes}. Substabelecimento: {substabelecimento}. "
                "Livro {livro}, folha {folha}."),
 )

@@ -98,7 +98,15 @@ def eixos(con, proc, ato=None) -> dict:
         fase = "selos"
     else:
         fase = "entregue" if proc["entrega_em"] else "formalizado"
-    qual = "não iniciada" if sit == "rascunho" and not exig else ("pendente" if abertas else ("negativa" if exig and sit == "rascunho" else "positiva"))
+    if abertas:
+        qual = "pendente"
+    elif proc["qualificacao_ok_rodada"] and proc["qualificacao_ok_rodada"] == proc["rodada"]:
+        qual = "positiva"
+    elif sit == "rascunho":
+        marcados = um(con, "SELECT COUNT(*) n FROM qualificacao_itens WHERE procedimento_id = ? AND rodada = ? AND estado != ''", proc["id"], proc["rodada"])
+        qual = "negativa" if exig else ("em andamento" if marcados and marcados["n"] else "não iniciada")
+    else:
+        qual = "positiva"
     entrega = "entregue" if proc["entrega_em"] else ("disponível" if sit == "selado" else "não disponível")
     livro = "lançado" if sit == "selado" and (ato["livro"] or ato["numero_ato"]) else "não lançado"
     return {"fase": fase, "fase_nome": FASES[fase], "qualificacao": qual, "financeiro": fin, "selo": selo, "entrega": entrega, "livro": livro,
@@ -364,3 +372,4 @@ def salvar_fluxo(con, usuario, atribuicao: str, fases: list[str]) -> None:
     con.execute("INSERT INTO modelos_minuta(nome, atribuicao, tipo_ato, texto) VALUES (?,?,?,?) ON CONFLICT(nome) DO UPDATE SET texto = excluded.texto",
                 (f"__fluxo__{atribuicao}", atribuicao, "", _j.dumps(fases)))
     auditoria.registrar(con, "admin.fluxo", usuario, "fluxo", atribuicao, {"fases": fases})
+

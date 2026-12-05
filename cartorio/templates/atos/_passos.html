@@ -3,7 +3,7 @@
   {% for e in t.etapas %}
   <li class="{{ status[loop.index0] if status is defined else ('ok' if loop.index0 < a.etapa else 'futura') }}" data-n="{{ loop.index }}">
     {% if loop.index0 <= a.etapa %}<a href="/atos/{{ a.id }}/etapa/{{ loop.index0 }}">{{ e.titulo }}</a>{% else %}{{ e.titulo }}{% endif %}
-    <small>{{ e.requisitos|length }} requisito(s)</small></li>
+    <small>{{ requisitos_aplicaveis(e, a) }} requisito(s)</small></li>
   {% endfor %}
   <li class="sep"></li>
   {% set ordem = ["rascunho","aguardando_conferencia","aguardando_pagamento","pronto_para_selar","selado"] %}

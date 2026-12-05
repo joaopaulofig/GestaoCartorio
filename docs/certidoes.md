@@ -45,3 +45,7 @@ Centrais de pedido/entrega eletrônica: ONR/SAEC (RI), CENSEC e e-Notariado (Not
 - PEN-29: prazo próprio das certidões notariais no CN RN (hoje 5 dias úteis por analogia).
 - PEN-30: modelos nacionais de certidão do RCPN atualizados pelo CNJ (vigência jan/2025). Confirmar o provimento e o layout exato.
 - PEN-31: o código da Tabela TJRN para a certidão de situação jurídica. Hoje usa o 2601578 (inteiro teor/ônus).
+
+## PEN-32 – traslados de escrituras e procurações
+
+1º traslado incluído no ato lavrado (mesmo selo, sem cobrança, indicado pela própria Tabela TJRN, item 2200556 "com traslado"). 2º traslado e certidões abrem um ato NOT-CERT no mesmo protocolo, cobrado pelos itens 2200553, 2200554 ou 2200563 e com selo próprio. Pendente: confirmar com a CGJ/RN se o 1º traslado exige selo próprio. Parâmetro `par_traslado` em Administração › Parâmetros.

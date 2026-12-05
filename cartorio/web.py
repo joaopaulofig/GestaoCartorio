@@ -40,6 +40,16 @@ def qr_selo(codigo: str) -> Markup:
 templates.env.globals.update(qr_selo=qr_selo, url_consulta=selos.url_consulta)
 
 
+def _requisitos_aplicaveis(etapa, ato) -> int:
+    """Conta só os requisitos que se aplicam aos dados do ato (os situacionais, como imóvel rural, ficam de fora)."""
+    from .catalogo.base import ativo
+    dados = json.loads(ato["dados"] or "{}") if ato is not None and "dados" in ato.keys() else {}
+    return sum(1 for r in etapa.requisitos if ativo(r.quando, dados))
+
+
+templates.env.globals["requisitos_aplicaveis"] = _requisitos_aplicaveis
+
+
 class Redirecionar(Exception):
     def __init__(self, url: str):
         self.url = url

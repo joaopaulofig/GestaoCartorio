@@ -44,7 +44,7 @@ def _pagar_e_selar(c, aid):
     c.post("/caixa/abrir", {"saldo_inicial": "0,00"})
     valor = f"{cob['valor'] // 100},{cob['valor'] % 100:02d}"
     c.post("/caixa/receber", {"protocolo_id": str(cob["protocolo_id"]), "valor": valor, "meio": "pix", "comprovante": "E2E123"})
-    return c.post(f"/atos/{aid}/selar")
+    return c.post(f"/atos/{aid}/selar", {"leitura": "1"})
 
 
 def test_lavratura_livro_e_traslado(cliente):
@@ -65,7 +65,8 @@ def test_lavratura_livro_e_traslado(cliente):
     assert "PRIMEIRO TRASLADO" in r.text.upper() and "reprodução fiel" in r.text
     r = cliente.post(f"/notas/atos/{aid}/traslado", {"tipo": "primeiro", "entregue_a": "Maria Souza"})
     assert "já foi emitido" in r.text
-    assert "Segundo traslado" in cliente.post(f"/notas/atos/{aid}/traslado", {"tipo": "segundo", "entregue_a": "João da Silva"}).text
+    r = cliente.post(f"/notas/atos/{aid}/traslado", {"tipo": "segundo", "entregue_a": "João da Silva"})
+    assert "cobrado pela Tabela TJRN" in r.text and "Certidão / traslado de ato notarial" in r.text
     r = cliente.get("/notas/livro")
     assert "Escritura pública de compra e venda" in r.text
     # protocolo guarda os documentos digitalizados
@@ -91,3 +92,67 @@ def test_procuracao_no_livro_de_procuracoes(cliente):
     cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     r = _pagar_e_selar(cliente, aid)
     assert "Livro de Procurações nº 1, folha 1" in r.text
+
+
+def test_redacao_valores_genero_pontuacao():
+    from cartorio import notas
+    assert notas.valor_por_extenso("350000,00") == "350.000,00 (trezentos e cinquenta mil reais)"
+    assert notas.valor_por_extenso("1500,50") == "1.500,50 (mil e quinhentos reais e cinquenta centavos)"
+    d = notas.redigir({"vend_genero": "Feminino", "vend_estado_civil": "Solteiro(a)", "comp_genero": "Masculino",
+                       "comp_estado_civil": "Casado(a)", "descricao_imovel": "Casa com 80 m².", "valor_negocio": "350000,00"})
+    assert d["vend_estado_civil"] == "solteira" and d["vendedor_rotulo"] == "VENDEDORA"
+    assert d["comp_estado_civil"] == "casado" and d["comprador_rotulo"] == "COMPRADOR"
+    assert d["descricao_imovel"] == "Casa com 80 m²"
+    assert notas._limpar_pontuacao("80 m²., matrícula") == "80 m², matrícula"
+
+
+def test_selar_escritura_exige_leitura_e_segregacao(cliente):
+    cliente.entrar("oficial")
+    aid = _abrir(cliente, "notas", "NOT-ESC-CV")
+    _preencher_tudo(cliente, aid, "NOT-ESC-CV", {3: {"pld_suspeita": "Não", "valor_venal": "", "modalidade": "Presencial"}})
+    r = cliente.get(f"/atos/{aid}/revisao")
+    assert "Abrir a guia de qualificação" in r.text
+    assert "Ato lido às partes" not in cliente.get(f"/atos/{aid}/etapa/4").text
+    _qualificar(cliente, aid)
+    assert "Abrir a guia de qualificação" not in cliente.get(f"/atos/{aid}/revisao").text
+    from cartorio.config import config
+    from cartorio.db import conectar
+    con = conectar(config.banco)
+    pid = con.execute("SELECT id FROM procedimentos WHERE ato_id = ?", (aid,)).fetchone()["id"]
+    con.close()
+    assert "positiva" in cliente.get(f"/procedimentos/{pid}").text
+    assert "Enviado para conferência" in cliente.post(f"/atos/{aid}/enviar").text
+    # segregação ligada: quem redigiu não confere
+    con = conectar(config.banco)
+    con.execute("UPDATE serventia SET par_segregacao_funcoes = 'conferencia' WHERE id = 1")
+    con.commit()
+    con.close()
+    assert "Segregação de funções ativa" in cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"}).text
+    con = conectar(config.banco)
+    con.execute("UPDATE serventia SET par_segregacao_funcoes = 'desligada' WHERE id = 1")
+    con.commit()
+    con.close()
+    cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
+    _pagar_sem_selar(cliente, aid)
+    assert "lido às partes" in cliente.post(f"/atos/{aid}/selar").text
+    r = cliente.post(f"/atos/{aid}/selar", {"leitura": "1"})
+    assert "Ato selado" in r.text
+
+
+def _pagar_sem_selar(c, aid):
+    from cartorio.config import config
+    from cartorio.db import conectar
+    con = conectar(config.banco)
+    cob = con.execute("SELECT * FROM cobrancas WHERE ato_id = ?", (aid,)).fetchone()
+    con.close()
+    c.post("/caixa/abrir", {"saldo_inicial": "0,00"})
+    valor = f"{cob['valor'] // 100},{cob['valor'] % 100:02d}"
+    c.post("/caixa/receber", {"protocolo_id": str(cob["protocolo_id"]), "valor": valor, "meio": "pix", "comprovante": "E2E124"})
+
+
+def test_matricula_com_ponto_e_contagem_requisitos(cliente):
+    cliente.entrar("oficial")
+    aid = _abrir(cliente, "notas", "NOT-ESC-CV")
+    _preencher_tudo(cliente, aid, "NOT-ESC-CV")
+    r = cliente.get(f"/atos/{aid}/etapa/2")
+    assert "4 requisito(s)" in r.text and "7 requisito(s)" not in r.text

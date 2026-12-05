@@ -310,7 +310,7 @@ async def parametros_salvar(request: Request):
     f = await form_de(request)
     novos = {}
     for k, (_, opcoes, _) in ql.PARAMETROS.items():
-        val = f.get(k, "")
+        val = f.get(k) or ql.parametro(con, k)
         if val not in opcoes:
             return voltar("/admin/parametros", erro="Opção inválida.")
         novos[k] = val
