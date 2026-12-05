@@ -37,4 +37,6 @@ def verificar(con, ato, etapa: str = "selar") -> list[str]:
         hoje = date.today().isoformat()
         if um(con, "SELECT 1 FROM encerramentos_diarios WHERE livro = 'RI-LIVRO1' AND data = ?", hoje):
             motivos.append("O Livro 1 já foi encerrado hoje: a prenotação fica para o próximo dia útil.")
+    from . import obrigacoes
+    motivos += obrigacoes.bloqueios(con, ato, "selar")
     return motivos

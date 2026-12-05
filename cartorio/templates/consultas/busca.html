@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Consultas · {{ info[0] }}{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Consultas</h1><p>Pesquise por qualquer combinação dos campos. Cada consulta fica na trilha de auditoria (só os campos usados, não o conteúdo).</p></div></div>
+<div class="botoes" style="margin-bottom:16px">{% for k, nome in abas %}<a class="botao {{ '' if k == atr else 'secundario' }}" href="/consultas/{{ k }}">{{ nome.replace("Registro Civil das Pessoas Naturais", "Registro Civil").replace("Registro Civil de Pessoas Jurídicas", "Pessoas Jurídicas").replace("Registro de Títulos e Documentos", "Títulos e Documentos").replace("Tabelionato de ", "") }}</a>{% endfor %}</div>
+<form method="get" class="cartao"><h3>{{ info[0] }}</h3><div class="campos">
+{% for nome, rotulo, dica in campos %}<div class="campo terco"><label for="c_{{ nome }}">{{ rotulo }}</label><input id="c_{{ nome }}" name="{{ nome }}" value="{{ f[nome] }}" placeholder="{{ dica }}"></div>{% endfor %}
+<div class="campo terco"><label for="c_tipo">Tipo de ato</label><select id="c_tipo" name="tipo"><option value="">Todos</option>{% for t in tipos %}<option value="{{ t.codigo }}" {{ 'selected' if f.tipo == t.codigo }}>{{ t.nome }}</option>{% endfor %}</select></div>
+</div><button>Consultar</button> <a class="botao secundario" href="/consultas/{{ atr }}">Limpar</a></form>
+{% if res is none %}<p class="suave">Preencha ao menos um campo.</p>{% else %}
+{% if atr == "ri" %}<div class="cartao"><h3>Indicador real · matrículas ({{ res.matriculas|length }})</h3><table><thead><tr><th>Nº</th><th>Imóvel</th><th>Proprietário(s)</th><th>Lanç.</th></tr></thead><tbody>
+{% for m in res.matriculas %}<tr><td><a href="/ri/matriculas/{{ m.numero }}">{{ m.numero }}</a></td><td>{{ m.descricao_imovel[:120] }}</td><td>{{ m.proprietarios[:80] }}</td><td>{{ m.lancamentos }}</td></tr>{% else %}<tr><td colspan="4" class="suave">Nenhuma matrícula encontrada.</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if res.entidades %}<div class="cartao"><h3>Entidades ({{ res.entidades|length }})</h3><table><tbody>{% for e in res.entidades %}<tr><td><a href="/rcpj/entidades">{{ e.nome }}</a></td><td>{{ e.cnpj }}</td><td>{{ e.situacao }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% if res.filtros.get("nome") or res.filtros.get("parte") or res.filtros.get("devedor") or res.filtros.get("proprietario") or res.filtros.get("documento") %}
+<div class="cartao"><h3>Indicador pessoal ({{ res.pessoal|length }})</h3><table><thead><tr><th>Nome</th><th>Documento</th><th>Papel</th><th>Ato</th></tr></thead><tbody>
+{% for i in res.pessoal %}<tr><td>{{ i.nome }}</td><td>{{ i.documento }}</td><td>{{ i.papel }}</td><td><a href="/atos/{{ i.ato_id }}">{{ i.numero_ato }}</a> ({{ i.livro }} fl. {{ i.folha }})</td></tr>{% else %}<tr><td colspan="4" class="suave">Nada consta no índice (só entram atos já selados).</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<div class="cartao"><h3>Atos e protocolos ({{ res.atos|length }})</h3><table><thead><tr><th>Ato</th><th>Protocolo</th><th>Apresentante</th><th>Livro/folha</th><th>Nº do ato</th><th>Situação</th><th>Criado em</th></tr></thead><tbody>
+{% for a in res.atos %}<tr><td><a href="/atos/{{ a.id }}">{{ a.tipo }}</a></td><td><a href="/protocolos/{{ a.protocolo_id }}">{{ a.protocolo }}</a></td><td>{{ a.apresentante or "" }}</td><td>{{ a.livro }}{% if a.folha %}/{{ a.folha }}{% endif %}</td><td>{{ a.numero_ato }}</td><td><span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span></td><td>{{ data_br(a.criado_em[:10]) }}</td></tr>{% else %}<tr><td colspan="7" class="suave">Nenhum ato encontrado.</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endblock %}

@@ -209,7 +209,7 @@ def criar_app(caminho_banco: Path | None = None) -> FastAPI:
         r.status_code = 404
         return r
 
-    from .rotas import acesso, admin, atos, notas_rotas, balcao_rotas, caixa_rotas, fiscal, justica_aberta_rotas, lgpd_rotas, painel, pessoas, ondas, procedimentos_rotas, selos_rotas
-    for m in (acesso, painel, pessoas, notas_rotas, procedimentos_rotas, ondas, balcao_rotas, atos, caixa_rotas, selos_rotas, fiscal, justica_aberta_rotas, lgpd_rotas, admin):
+    from .rotas import acesso, admin, atos, notas_rotas, balcao_rotas, caixa_rotas, fiscal, justica_aberta_rotas, lgpd_rotas, obrigacoes_rotas, consultas_rotas, painel, pessoas, ondas, procedimentos_rotas, selos_rotas
+    for m in (acesso, painel, pessoas, notas_rotas, procedimentos_rotas, ondas, balcao_rotas, atos, caixa_rotas, selos_rotas, fiscal, justica_aberta_rotas, lgpd_rotas, obrigacoes_rotas, consultas_rotas, admin):
         app.include_router(m.router)
     return app

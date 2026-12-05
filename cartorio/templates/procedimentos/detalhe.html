@@ -23,6 +23,7 @@
 {% elif ato.situacao == "selado" and pode("protocolo.criar") %}<form method="post" action="/procedimentos/{{ p.id }}/entrega"><input type="hidden" name="csrf" value="{{ csrf }}"><div class="campos"><div class="campo metade"><label>Nome de quem retira</label><input name="nome" required></div><div class="campo metade"><label>Documento de identificação</label><input name="documento" required></div></div><button>Registrar retirada</button></form>
 {% else %}<p class="suave">O documento fica disponível depois que o ato é formalizado e selado.</p>{% endif %}</div>
 </div>
+{% include "procedimentos/_obrigacoes.html" %}
 {% if q %}
 <div class="cartao" id="qualificacao"><h3>Guia de exame e qualificação · rodada {{ p.rodada }}</h3>
 <p class="suave">Marque todos os itens. O ato só segue para a conferência com o exame concluído e todos os itens confirmados. Item não conforme exige a descrição do que falta e vira exigência fundamentada na nota devolutiva. “Não se aplica” só vale para itens situacionais; dispensa só para itens de alerta (A), com justificativa.</p>

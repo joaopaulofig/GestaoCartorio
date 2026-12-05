@@ -19,8 +19,27 @@ def _abrir(c, atr, tipo):
 
 
 
+def cumprir_obrigacoes(c, aid):
+    """Cumpre as obrigações do serviço (digitalizações, pesquisas nos indicadores e consultas declaradas) pela interface."""
+    from cartorio import obrigacoes
+    from cartorio.config import config
+    from cartorio.db import conectar
+    con = conectar(config.banco)
+    ato = con.execute("SELECT * FROM atos WHERE id = ?", (aid,)).fetchone()
+    pend = [x["ob"] for x in obrigacoes.status(con, ato) if not x["ok"]]
+    con.close()
+    for o in pend:
+        if o.especie == "documento":
+            c.c.post(f"/obrigacoes/{aid}/documento", data={"csrf": c.csrf, "ob": o.id}, files={"arquivo": ("doc.pdf", b"%PDF-1.4 " + o.id.encode(), "application/pdf")})
+        elif o.especie == "declaracao":
+            c.post(f"/obrigacoes/{aid}/declarar", {"ob": o.id, "resultado": "nada_consta", "referencia": "REC-123"})
+        else:
+            c.post(f"/obrigacoes/{aid}/pesquisar", {"ob": o.id})
+
+
 def _qualificar(c, aid):
     """Conclui a guia de qualificação marcando todos os itens como conformes (quando o tipo exige)."""
+    cumprir_obrigacoes(c, aid)
     r = c.get(f"/atos/{aid}/procedimento")
     itens = re.findall(r'<select name="q_([^"]+)"', r.text)
     m = re.search(r'action="/procedimentos/(\d+)/qualificacao"', r.text)
