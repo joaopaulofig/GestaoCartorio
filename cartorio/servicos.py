@@ -145,6 +145,10 @@ def enviar_conferencia(con, usuario, ato_id: int, ip: str = "") -> None:
     q = qualificacao.pendencias(con, ato)
     if q:
         raise ErroFluxo(" ".join(q))
+    from . import notas
+    erros_minuta = notas.erros(con, ato)
+    if erros_minuta:
+        raise ErroFluxo("Verificação da minuta encontrou erros: " + " ".join(erros_minuta[:6]))
     with transacao(con):
         con.execute("UPDATE atos SET situacao = 'aguardando_conferencia' WHERE id = ?", (ato_id,))
         evento(con, ato_id, usuario, "enviado_conferencia")
@@ -433,7 +437,11 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
     usados: list[str] = []
     para_transmitir: list[int] = []
     with transacao(con):
-        livro, folha, numero = _numerar(con, t, ato, d)
+        from . import notas
+        if notas.aplica(t.codigo):
+            livro, folha, numero = notas.lavrar(con, usuario, ato, d, FOLHAS_POR_LIVRO)
+        else:
+            livro, folha, numero = _numerar(con, t, ato, d)
         if t.livro == "RI-LIVRO2":
             d["sequencia"] = numero
         d.update({"numero_ato": numero, "livro": livro, "folha": folha})

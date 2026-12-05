@@ -6,7 +6,7 @@
 <div class="cabecalho">
   <div><h1>{{ t.nome }}</h1><p>Ato #{{ a.id }} · <span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span>{% if a.gratuito %} <span class="etiqueta roxo">isento</span>{% endif %}
   {% if a.numero_ato %} · {% if a.livro %}Livro {{ a.livro }}, {% endif %}{% if a.folha %}folha {{ a.folha }}, {% endif %}nº {{ a.numero_ato }}{% endif %}</p></div>
-  {% if a.situacao == "selado" %}<a class="botao" href="/atos/{{ a.id }}/documento">Imprimir documento</a>{% endif %}
+  {% if a.situacao == "selado" %}<div class="botoes">{% if lavratura %}<a class="botao" href="/notas/atos/{{ a.id }}/livro">Imprimir folhas do livro</a>{% endif %}<a class="botao {{ 'secundario' if lavratura }}" href="/atos/{{ a.id }}/documento">Imprimir documento</a></div>{% endif %}
 </div>
 <div class="assistente">
   {% set status = [] %}{% for e in t.etapas %}{% set _ = status.append('pendente' if pend.get(loop.index0) else 'ok') %}{% endfor %}
@@ -55,7 +55,7 @@
       {% if pode("ato.selar") %}
       <form method="post" action="/atos/{{ a.id }}/selar" class="cartao destaque"><input type="hidden" name="csrf" value="{{ csrf }}">
         <h3>Pronto para selar</h3>
-        <p>{% if a.gratuito %}Ato gratuito: {{ a.fundamento_gratuidade }}.{% else %}Pagamento confirmado.{% endif %} Ao selar, o sistema numera o ato{% if t.livro %} no livro{% endif %}{% if t.exige_selo %}, utiliza {{ memoria.quantidade_selos if memoria else 1 }} Selo(s) {{ 'Isento(s)' if a.gratuito else 'Normal(is)' }}{% endif %}{% if t.atualiza %}, atualiza o selo do ato de origem para o status {{ t.atualiza[2] }}{% endif %} e transmite ao SIEX.</p>
+        <p>{% if a.gratuito %}Ato gratuito: {{ a.fundamento_gratuidade }}.{% else %}Pagamento confirmado.{% endif %} Ao selar, o sistema {% if notas_tipo %}lavra o ato no livro (reserva as folhas conforme o tamanho do texto e congela o texto com SHA-256){% else %}numera o ato{% if t.livro %} no livro{% endif %}{% endif %}{% if t.exige_selo %}, utiliza {{ memoria.quantidade_selos if memoria else 1 }} Selo(s) {{ 'Isento(s)' if a.gratuito else 'Normal(is)' }}{% endif %}{% if t.atualiza %}, atualiza o selo do ato de origem para o status {{ t.atualiza[2] }}{% endif %} e transmite ao SIEX.</p>
         <button class="sucesso" data-confirmar="Emitir o selo agora? O selo não pode ser reutilizado.">Emitir selo e concluir</button>
       </form>
       {% else %}<div class="aviso info">Pronto para selar por um usuário autorizado.</div>{% endif %}
@@ -70,6 +70,21 @@
       <form method="post" action="/atos/{{ a.id }}/devolver"><input type="hidden" name="csrf" value="{{ csrf }}">
         <div class="campo"><label>Motivo</label><input name="motivo" required minlength="5"></div><button class="secundario">Devolver</button></form>
     </details>{% endif %}
+
+    {% if notas_tipo and a.situacao != "selado" and a.situacao != "cancelado" %}
+    {% set n_erros = verificacao|selectattr("nivel", "equalto", "erro")|list|length %}
+    <div class="cartao" id="verificacao"><h3>Verificação da minuta {% if not verificacao %}<span class="etiqueta verde">sem erros</span>{% elif n_erros %}<span class="etiqueta vermelho">{{ n_erros }} erro(s)</span>{% else %}<span class="etiqueta amarelo">só alertas</span>{% endif %}</h3>
+      <p class="suave">O sistema confere lacunas, CPFs, partes repetidas, dados divergentes do cadastro, matrícula e proprietário, valores, ITBI, meios de pagamento, poderes e documentos digitalizados. Erros impedem o envio à conferência; alertas ficam para o conferente avaliar.</p>
+      {% for x in verificacao %}<p style="margin:.3em 0"><span class="etiqueta {{ 'vermelho' if x.nivel == 'erro' else 'amarelo' }}">{{ x.nivel }}</span> {{ x.msg }}{% if x.etapa is not none and a.situacao == "rascunho" %} <a href="/atos/{{ a.id }}/etapa/{{ x.etapa }}">corrigir</a>{% endif %}</p>{% endfor %}
+    </div>{% endif %}
+    {% if lavratura %}<div class="cartao"><h3>Lavratura no livro</h3>
+      <p>{{ "Livro de Procurações" if lavratura.livro_chave == "NOT-LIVRO-PROC" else "Livro de Notas" }} nº {{ lavratura.volume }}, folha{{ "s" if lavratura.folha_final > lavratura.folha_inicial }} {{ lavratura.folha_inicial }}{% if lavratura.folha_final > lavratura.folha_inicial %} a {{ lavratura.folha_final }}{% endif %}, ato nº {{ lavratura.numero }} · lavrado em {{ data_br(lavratura.lavrado_em) }} · <small class="mono">SHA-256 {{ lavratura.sha256[:16] }}…</small></p>
+      <h4>Traslados e certidões emitidos</h4>
+      <ul>{% for tr in traslados %}<li><a href="/notas/traslados/{{ tr.id }}">{{ TIPOS_TRASLADO[tr.tipo] }} nº {{ tr.numero }}</a> · {{ data_br(tr.emitido_em) }} · entregue a {{ tr.entregue_a }}</li>{% else %}<li class="suave">Nenhum traslado emitido.</li>{% endfor %}</ul>
+      {% if pode("ato.editar") %}<form method="post" action="/notas/atos/{{ a.id }}/traslado" class="botoes"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <select name="tipo" style="width:auto">{% for k, n in TIPOS_TRASLADO.items() %}<option value="{{ k }}" {{ "disabled" if k == "primeiro" and traslados|selectattr("tipo", "equalto", "primeiro")|list }}>{{ n }}</option>{% endfor %}</select>
+        <input name="entregue_a" placeholder="Entregue a (nome)" required style="max-width:260px"><button class="secundario">Emitir e imprimir</button></form>{% endif %}
+    </div>{% endif %}
 
     {# ---------------- conteúdo ---------------- #}
     {% if minuta %}<div class="cartao"><h3>{{ "Texto do ato" if a.situacao == "selado" else "Minuta" }}</h3><div class="minuta">{{ minuta }}</div></div>{% endif %}

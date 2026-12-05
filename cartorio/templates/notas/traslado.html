@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}{{ TIPOS[tr.tipo] }} · {{ t.titulo_documento }}{% endblock %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:16px"><button data-imprimir>Imprimir / salvar PDF</button><a class="botao secundario" href="/atos/{{ a.id }}/revisao">Voltar ao ato</a></div>
+{% if not integro %}<div class="aviso erro">O texto do livro não confere com o registrado na emissão deste traslado (SHA-256). Verifique a integridade do acervo.</div>{% endif %}
+<article class="documento">
+  {% if serventia.modo_demonstracao %}<div class="marca-dagua">DEMONSTRAÇÃO – SEM VALOR JURÍDICO</div>{% endif %}
+  <div class="cab"><b>{{ serventia.nome }}</b><span>{{ serventia.endereco }}{% if serventia.cns %} · CNS {{ serventia.cns }}{% endif %}</span><br><span>{{ serventia.oficial }}{% if serventia.oficial %} – Tabelião(ã){% endif %}</span></div>
+  <h2 style="text-align:center;text-transform:uppercase;letter-spacing:.04em">{{ TIPOS[tr.tipo] }}</h2>
+  <p style="text-align:center" class="suave">{{ t.titulo_documento }} · {{ "Livro de Procurações" if lav.livro_chave == "NOT-LIVRO-PROC" else "Livro de Notas" }} nº {{ lav.volume }}, folha{{ "s" if lav.folha_final > lav.folha_inicial }} {{ lav.folha_inicial }}{% if lav.folha_final > lav.folha_inicial %} a {{ lav.folha_final }}{% endif %} · Ato nº {{ lav.numero }} · Protocolo {{ p.numero }}</p>
+  <div class="corpo">{{ lav.texto }}</div>
+  <p style="margin-top:24px">CERTIFICO que o presente {{ TIPOS[tr.tipo]|lower }} (nº {{ tr.numero }}) é reprodução fiel do ato lavrado no livro e folha(s) acima, do qual constam as assinaturas das partes e do(a) tabelião(ã). Emitido a pedido de {{ tr.entregue_a }}. Dou fé.</p>
+  <p>{{ serventia.municipio }}/{{ serventia.uf }}, {{ data_br(tr.emitido_em) }}.</p>
+  <p style="margin-top:40px;text-align:center">_______________________________________<br>{{ emissor.nome if emissor else "" }}<br><small>Tabelião(ã) ou escrevente autorizado(a)</small></p>
+  <p style="font-size:.8rem" class="mono">Integridade do texto: SHA-256 {{ lav.sha256 }}</p>
+  <div class="selos-doc">{% for s in selos %}{% include "docs/_selo.html" %}{% endfor %}</div>
+</article>
+{% endblock %}

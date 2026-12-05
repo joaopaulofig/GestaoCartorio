@@ -18,6 +18,7 @@
     {% if pode("pessoa.ver") %}<a href="/pessoas" class="{{ 'ativo' if caminho.startswith('/pessoas') }}">{{ icone("pessoa") }} Pessoas</a>{% endif %}
     {% if pode("protocolo.ver") %}<a href="/tarefas" class="{{ 'ativo' if caminho.startswith('/tarefas') }}">{{ icone("lista") }} Minhas tarefas</a><a href="/prazos" class="{{ 'ativo' if caminho.startswith('/prazos') }}">{{ icone("livro") }} Prazos</a><a href="/certidoes" class="{{ 'ativo' if caminho.startswith('/certidoes') }}">{{ icone("lista") }} Certidões</a>{% endif %}
     {% if pode("protocolo.criar") and "notas" in serventia.atribuicoes.split(",") %}<a href="/balcao" class="{{ 'ativo' if caminho.startswith('/balcao') }}">{{ icone("pena") }} Firmas e autenticações</a>{% endif %}
+    {% if pode("protocolo.ver") and "notas" in serventia.atribuicoes.split(",") %}<a href="/notas/livro" class="{{ 'ativo' if caminho.startswith('/notas') }}">{{ icone("livro") }} Livros de Notas</a>{% endif %}
     {% if pode("protocolo.ver") %}
     <div class="grupo">Atribuições</div>
     {% for chave, info in ATRIBUICOES.items() if chave in serventia.atribuicoes.split(",") %}

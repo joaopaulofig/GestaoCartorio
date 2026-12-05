@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Livros de Notas{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/modulo/notas">Notas</a> › Livros</div>
+<div class="cabecalho"><div><h1>Livros de Notas e de Procurações</h1><p>Atos lavrados, com volume e folhas. Termos de abertura e encerramento em <a href="/livros">Livros e termos</a>.</p></div>
+<div class="botoes"><a class="botao {{ 'secundario' if chave }}" href="/notas/livro">Todos</a>{% for k, n in LIVROS.items() %}<a class="botao {{ 'secundario' if chave != k }}" href="/notas/livro?livro={{ k }}">{{ n }}</a>{% endfor %}</div></div>
+<div class="cartao"><table><thead><tr><th>Livro</th><th>Volume</th><th>Folhas</th><th>Nº</th><th>Ato</th><th>Protocolo</th><th>Lavrado em</th><th></th></tr></thead><tbody>
+{% for l in lavraturas %}<tr><td>{{ LIVROS.get(l.livro_chave, l.livro_chave) }}</td><td>{{ l.volume }}</td><td>{{ l.folha_inicial }}{% if l.folha_final > l.folha_inicial %}–{{ l.folha_final }}{% endif %}</td><td>{{ l.numero }}</td>
+<td><a href="/atos/{{ l.ato_id }}/revisao">{{ nome_tipo(l.tipo) }}</a></td><td><a href="/protocolos/{{ l.protocolo_id }}">{{ l.protocolo }}</a></td><td>{{ data_br(l.lavrado_em) }}</td><td><a class="botao secundario pequeno" href="/notas/atos/{{ l.ato_id }}/livro">Folhas</a></td></tr>
+{% else %}<tr><td colspan="8" class="suave">Nenhum ato lavrado ainda.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}
