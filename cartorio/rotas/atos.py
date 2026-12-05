@@ -70,6 +70,9 @@ async def novo_protocolo(request: Request):
     atr = f.get("atribuicao", "")
     if not atua_em(u, atr):
         raise Proibido("Você não está habilitado(a) para esta atribuição.")
+    tipo_pedido = f.get("tipo", "")
+    if tipo_pedido and (not catalogo.tipo(tipo_pedido) or catalogo.tipo(tipo_pedido).atribuicao != atr):
+        return voltar("/protocolos/novo?atribuicao=" + atr, erro="O ato escolhido não é da competência selecionada. Escolha um ato da lista.")
     apres = int(f["apresentante_id"]) if (f.get("apresentante_id") or "").isdigit() else None
     if not apres:
         return voltar("/protocolos/novo?atribuicao=" + atr, erro="Selecione o apresentante (busque pelo nome ou CPF/CNPJ, ou cadastre).")

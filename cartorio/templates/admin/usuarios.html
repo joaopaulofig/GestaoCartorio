@@ -7,10 +7,10 @@
 <h3>Novo usuário</h3>
 <div class="campos"><div class="campo terco"><label>Login</label><input name="login" required></div><div class="campo terco"><label>Nome</label><input name="nome" required></div><div class="campo terco"><label>E-mail</label><input name="email" type="email"></div>
 <div class="campo metade"><label>Perfil</label><select name="perfil">{% for k, p in PERFIS.items() %}<option value="{{ k }}">{{ p[0] }}</option>{% endfor %}</select></div></div>
-<p class="suave">Atribuições em que atua (nenhuma marcada = todas):</p>
+<p class="suave">Competências em que atua (nenhuma marcada = todas):</p>
 <div class="botoes">{% for k, i in ATRIBUICOES_ATIVAS.items() %}<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" name="atr_{{ k }}" value="1"> {{ i[0] }}</label>{% endfor %}</div>
 <div class="botoes"><button>Criar usuário</button></div></form>
-<div class="cartao tabela-rolagem"><table><thead><tr><th>Usuário</th><th>Perfil e atribuições</th><th>MFA</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>
+<div class="cartao tabela-rolagem"><table><thead><tr><th>Usuário</th><th>Perfil e competências</th><th>MFA</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>
 {% for x in lista %}<tr><td><b>{{ x.nome }}</b><br><code>{{ x.login }}</code> {% if not x.ativo %}<span class="etiqueta vermelho">inativo</span>{% endif %}{% if x.bloqueado_ate %}<span class="etiqueta amarelo">bloqueado</span>{% endif %}</td>
 <td><form method="post" action="/admin/usuarios/{{ x.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="perfil">
 <select name="perfil" style="width:auto">{% for k, p in PERFIS.items() %}<option value="{{ k }}" {{ "selected" if x.perfil == k }}>{{ p[0] }}</option>{% endfor %}</select><br>

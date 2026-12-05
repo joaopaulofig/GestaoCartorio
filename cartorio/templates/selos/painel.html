@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block titulo %}Selos{% endblock %}
 {% block conteudo %}
-<div class="cabecalho"><div><h1>Selos digitais (SIEX/TJRN)</h1><p>Estoque, lotes e rastreabilidade: selo → ato → protocolo → cobrança → pagamento → caixa. Ambiente: <b>{{ ambiente }}</b>.</p></div>
+<div class="cabecalho"><div><h1>Selos digitais (SIEX/TJRN)</h1><p>Estoque, lotes e rastreabilidade: selo → ato → protocolo → cobrança → pagamento → caixa. {% if not simulado %}Ambiente: <b>{{ ambiente }}</b>.{% endif %}</p></div>
 <form method="get" class="botoes"><input name="q" placeholder="Código do selo (23 caracteres)" required><button class="secundario">Rastrear</button></form></div>
 <div class="grade g4" style="margin-bottom:16px">
-  {% for t in TIPOS %}<div class="kpi {{ 'alerta' if estoque.get(t, 0) < 50 }}"><span>Selo {{ t }} disponíveis</span><b>{{ estoque.get(t, 0) }}</b></div>{% endfor %}
+  {% for t in TIPOS %}<div class="kpi {{ 'alerta' if estoque.get(t, 0) < 50 }}"><span>Selos {{ "normais" if t == "Normal" else ("isentos" if t == "Isento" else t) }} disponíveis</span><b>{{ estoque.get(t, 0) }}</b></div>{% endfor %}
   <div class="kpi {{ 'alerta' if alertas.transmissao }}"><span>Selos pendentes ou recusados no SIEX</span><b>{{ alertas.transmissao }}</b></div>
   <div class="kpi {{ 'alerta' if alertas.sem_selo }}"><span>Atos concluídos sem selo</span><b>{{ alertas.sem_selo }}</b></div>
 </div>
 {% if alertas.cancelado_pago %}<div class="aviso atencao"><span>{{ alertas.cancelado_pago }} selo(s) cancelado(s) com cobrança paga: verifique a restituição no caixa.</span></div>{% endif %}
-{% if simulado %}<div class="aviso atencao"><span><b>Modo simulado:</b> lotes e transmissões são fictícios e nada é enviado ao TJRN. Para usar o SIEX de verdade, informe o login, a senha e o ambiente em <a href="/admin/serventia">Administração → Serventia</a>.</span></div>
+{% if simulado %}<div class="aviso atencao"><span><b>Modo simulado:</b> lotes e transmissões são fictícios e nada é enviado ao TJRN. Para usar o SIEX de verdade, {% if pode("admin.config") %}informe o login, a senha e o ambiente em <a href="/admin/serventia">Administração → Serventia</a>.{% else %}peça a quem administra o sistema para informar o login, a senha e o ambiente do SIEX.{% endif %}</span></div>
 {% elif not siex_ok %}<div class="aviso erro"><span><b>SIEX não configurado:</b> {{ siex_msg }}.</span></div>{% endif %}
 
 {% if pendentes %}

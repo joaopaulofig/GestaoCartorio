@@ -1,0 +1,9 @@
+{# Abas do ato: as mesmas em todas as telas do ato e do procedimento. Requer: ato_id e aba (chave da aba atual). #}
+{% set base = "/atos/" ~ ato_id %}
+<nav class="abas" aria-label="Seções do ato">
+  <a href="{{ base }}/etapa/0" class="{{ 'ativa' if aba == 'passos' }}">Passo a passo</a>
+  <a href="{{ base }}/revisao" class="{{ 'ativa' if aba == 'revisao' }}">Revisão, cálculo e minuta</a>
+  {% for chave, rotulo in [("qualificacao", "Qualificação e exigências"), ("documentos", "Documentos e participantes"), ("minuta", "Texto do ato (versões)"), ("acoes", "Ações do procedimento"), ("resumo", "Situação e prazos"), ("historico", "Histórico")] %}
+  <a href="{{ base }}/procedimento#aba-{{ chave }}" data-aba-link="{{ chave }}" class="{{ 'ativa' if aba == chave }}">{{ rotulo }}</a>
+  {% endfor %}
+</nav>

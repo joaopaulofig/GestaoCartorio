@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
-from .. import auditoria, catalogo, selos, seguranca
+from .. import auditoria, catalogo, competencias, selos, seguranca, servicos
 from ..integracoes import siex
 from .. import validacao as v
 from ..config import config
@@ -162,15 +162,23 @@ def emolumentos(request: Request):
                          " FROM tabela_emolumentos GROUP BY versao ORDER BY inicio DESC")
     versao = versao or (versoes[0]["versao"] if versoes else "")
     sql, args = "SELECT * FROM tabela_emolumentos WHERE versao = ?", [versao]
-    if atr:
+    ativas = competencias.ativas(servicos.serventia(con))
+    if atr and atr in ativas:
         sql += " AND atribuicao = ?"
         args.append(atr)
+    else:
+        atr = ""
+        sql += f" AND atribuicao IN ({','.join('?' * len(ativas))})"
+        args += ativas
     if q:
         sql += " AND (servico LIKE ? OR descricao LIKE ?)"
         args += [f"{q}%", f"%{q}%"]
-    linhas = todos(con, sql + " ORDER BY servico, base_min, variante LIMIT 300", *args)
+    por_pagina = 40
     total = um(con, sql.replace("SELECT *", "SELECT COUNT(*) n"), *args)["n"]
-    return pagina(request, "admin/emolumentos.html", linhas=linhas, versoes=versoes, versao=versao, q=q, atr=atr, total=total)
+    pagina_n = max(1, min(int(request.query_params.get("p", "1") or 1) if (request.query_params.get("p", "1") or "1").isdigit() else 1, max(1, -(-total // por_pagina))))
+    linhas = todos(con, sql + " ORDER BY servico, base_min, variante LIMIT ? OFFSET ?", *args, por_pagina, (pagina_n - 1) * por_pagina)
+    return pagina(request, "admin/emolumentos.html", linhas=linhas, versoes=versoes, versao=versao, q=q, atr=atr, total=total,
+                  pag=pagina_n, paginas=max(1, -(-total // por_pagina)))
 
 
 @router.post("/admin/emolumentos/{tid}")

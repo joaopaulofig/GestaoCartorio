@@ -19,6 +19,7 @@
 {% block conteudo %}
 <div class="migalha"><a href="/modulo/{{ t.atribuicao }}">{{ ATRIBUICOES[t.atribuicao][0] }}</a> › <a href="/protocolos/{{ a.protocolo_id }}">Protocolo</a> › {{ t.nome }}</div>
 <div class="cabecalho"><div><h1>{{ t.nome }}</h1><p>Etapa {{ idx + 1 }} de {{ t.etapas|length }} · <span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span></p></div></div>
+{% set ato_id = a.id %}{% set aba = "passos" %}{% include "atos/_abas_ato.html" %}
 <div class="assistente">
   {% include "atos/_passos.html" %}
   <div>

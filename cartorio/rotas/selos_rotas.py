@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from .. import auditoria, catalogo, emolumentos, integracoes, selos, servicos
+from .. import auditoria, catalogo, competencias, emolumentos, integracoes, selos, servicos
 from ..integracoes import siex
 from ..config import config
 from ..db import todos, transacao, um
@@ -201,7 +201,7 @@ def fila(request: Request):
         args.append(sit)
     itens = todos(con, sql + " ORDER BY id DESC LIMIT 200", *args)
     resumo = todos(con, "SELECT central, situacao, COUNT(*) n FROM integracoes GROUP BY central, situacao")
-    return pagina(request, "integracoes/fila.html", itens=itens, CENTRAIS=integracoes.CENTRAIS, SIT=integracoes.SITUACOES, central=central,
+    return pagina(request, "integracoes/fila.html", itens=itens, CENTRAIS={s: c for s, c in integracoes.CENTRAIS.items() if competencias.central_ativa(servicos.serventia(con), s)}, SIT=integracoes.SITUACOES, central=central,
                   sit=sit, resumo=resumo, credenciado=integracoes.credenciado, modo=config.modo_integracoes)
 
 

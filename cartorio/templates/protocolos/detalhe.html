@@ -8,7 +8,7 @@
 </div>
 <div class="grade g4" style="margin-bottom:18px">
   <div class="kpi"><span>Apresentante</span><b style="font-size:1rem">{% if p.apresentante_id %}<a href="/pessoas/{{ p.apresentante_id }}">{{ p.apresentante }}</a>{% else %}—{% endif %}</b><small>{{ mascarar(p.apresentante_doc) }}</small></div>
-  <div class="kpi"><span>Total devido</span><b>{{ reais(saldo.devido) }}</b></div>
+  <div class="kpi"><span>Total devido</span><b>{% if not saldo.cobrancas and (atos|rejectattr("gratuito")|rejectattr("situacao", "equalto", "cancelado")|list) %}<small>a calcular na conferência</small>{% else %}{{ reais(saldo.devido) }}{% endif %}</b></div>
   <div class="kpi ok"><span>Pago</span><b>{{ reais(saldo.pago) }}</b></div>
   <div class="kpi {{ 'alerta' if saldo.aberto }}"><span>Em aberto</span><b>{{ reais(saldo.aberto) }}</b></div>
 </div>
@@ -28,7 +28,7 @@
   <td>{% if a.numero_ato %}{{ a.livro or "—" }} / {{ a.folha or "—" }} / {{ a.numero_ato }}{% else %}—{% endif %}</td>
   <td>{% for s in selos if s.ato_id == a.id %}<a href="/selos/{{ s.codigo }}" class="mono">{{ s.codigo }}</a>{% if s.situacao == "cancelado" %} <span class="etiqueta vermelho">cancelado</span>{% endif %}<br>{% else %}—{% endfor %}</td>
   <td><span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span>{% if a.gratuito %} <span class="etiqueta roxo">gratuito</span>{% endif %}</td>
-  <td class="num">{{ reais(a.valor_total) }}</td></tr>
+  <td class="num">{% if not a.valor_total and a.situacao in ("rascunho", "aguardando_conferencia") and not a.gratuito %}<small class="suave">a calcular</small>{% else %}{{ reais(a.valor_total) }}{% endif %}</td></tr>
   {% else %}<tr><td colspan="5" class="suave">Nenhum ato. Adicione o ato acima.</td></tr>{% endfor %}
   </tbody></table>
 </div>

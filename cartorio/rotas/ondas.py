@@ -388,7 +388,7 @@ def centrais(request: Request):
     cfg = {c["sigla"]: c for c in todos(con, "SELECT * FROM centrais_config")}
     from ..integracoes.adaptadores import FICHAS, adaptador
     falta = {s: {a: adaptador(s).faltando(a) for a in ("homologacao", "producao")} for s in om.CENTRAIS}
-    return pagina(request, "ondas/centrais.html", centrais=om.CENTRAIS, cfg=cfg, fichas=FICHAS, falta=falta)
+    return pagina(request, "ondas/centrais.html", centrais=[s for s in om.CENTRAIS if competencias.central_ativa(servicos.serventia(con), s)], cfg=cfg, fichas=FICHAS, falta=falta)
 
 
 @router.post("/admin/centrais/{sigla}")

@@ -36,7 +36,7 @@ def test_menu_so_mostra_competencias_da_serventia(cliente):
     _definir("notas,ri")
     cliente.entrar("admin")
     h = cliente.get("/").text
-    for rotulo in ("Firmas e autenticações", "Livros de Notas", "Prenotação e registros", "Encerramento diário"):
+    for rotulo in ("Balcão: firmas e autenticações", "Livros de Notas", "Encerramento diário", "Indicadores real e pessoal"):
         assert rotulo in h
     for ausente in ("/modulo/rcpn", "/modulo/protesto", "/modulo/rtd", "/modulo/rcpj", "/protesto/painel", "/rcpj/entidades", "/rcpn/anotacoes"):
         assert ausente not in h, ausente
