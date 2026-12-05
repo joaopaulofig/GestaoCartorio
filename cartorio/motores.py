@@ -6,7 +6,7 @@ import json
 from datetime import date, timedelta
 
 from . import procedimentos as pr
-from . import servicos
+from . import certidoes, servicos
 from . import validacao as v
 from .db import todos, um
 
@@ -51,9 +51,14 @@ def sincronizar_procedimento(con, proc, ato, e: dict) -> None:
         if "saldo" in (dados.get("pagamento_opcao") or "").lower():
             n = serv["saldo_206a_dias"]
             pr._prazo(con, pid, "saldo_206a", "Pagamento do saldo (art. 206-A)", "LRP art. 206-A, II (PEN-03 a confirmar)", ini, ini + timedelta(days=n), f"{n} dias corridos (parâmetro)")
-    if ato["tipo"] == "RI-CERT" and ato["criado_em"]:
+    # Certidões de todas as especialidades: prazo legal por espécie (cartorio/certidoes.py, cap. 17)
+    if ato["tipo"] in certidoes.TIPOS_CERTIDAO and ato["criado_em"]:
         ini = date.fromisoformat(ato["criado_em"][:10])
-        pr._prazo(con, pid, "certidao", "Expedição da certidão", "LRP art. 19, §10 (PEN-06 a confirmar)", ini, v.somar_dias_uteis(ini, 5, extras), "5 dias úteis (regra geral)")
+        r = certidoes.prazo(ato["tipo"], dados, ini, extras)
+        if r:
+            fim, regra, base = r
+            esp = certidoes.especie(ato["tipo"], dados)
+            pr._prazo(con, pid, "certidao", f"Expedição da certidão ({esp.nome})", base, ini, fim, regra)
 
     # Protesto: 3 dias úteis, suspensos pela sustação; repasse ao credor
     if ato["tipo"] == "PROT-APONT" and concl:

@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Request
 
-from .. import catalogo, procedimentos as pr, qualificacao as ql
+from .. import catalogo, certidoes, procedimentos as pr, qualificacao as ql, servicos
 from ..db import todos, um
 from . import ondas
 from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
@@ -44,6 +44,36 @@ def painel_prazos(request: Request):
     elif filtro == "abertos":
         linhas = [x for x in linhas if x["situacao"] != "cumprido"]
     return pagina(request, "procedimentos/prazos.html", prazos=linhas, filtro=filtro)
+
+
+@router.get("/certidoes")
+def painel_certidoes(request: Request):
+    """Pedidos de certidão de todas as especialidades: espécie, prazo legal, conferência e emissão (cap. 17)."""
+    con = con_de(request)
+    exigir(request, "protocolo.ver")
+    pr.sincronizar(con)
+    hoje = date.today()
+    marcas = ",".join("?" * len(certidoes.TIPOS_CERTIDAO))
+    linhas = []
+    for a in todos(con, f"SELECT a.*, pc.id AS proc, pc.rodada, pc.qualificacao_ok_rodada, z.fim, z.regra, z.base_legal, z.cumprido_em"
+                        f" FROM atos a LEFT JOIN procedimentos pc ON pc.ato_id = a.id LEFT JOIN prazos z ON z.procedimento_id = pc.id AND z.chave = 'certidao'"
+                        f" WHERE a.tipo IN ({marcas}) AND a.situacao != 'cancelado' ORDER BY a.id DESC LIMIT 300", *certidoes.TIPOS_CERTIDAO):
+        dados = servicos.dados_de(a)
+        esp = certidoes.especie(a["tipo"], dados)
+        if a["situacao"] == "selado":
+            etapa = "emitida"
+        elif a["qualificacao_ok_rodada"] and a["qualificacao_ok_rodada"] == a["rodada"]:
+            etapa = "conferida"
+        else:
+            etapa = "em conferência"
+        sit = "cumprido" if a["situacao"] == "selado" else ("vencido" if a["fim"] and date.fromisoformat(a["fim"]) < hoje else "correndo")
+        linhas.append({"a": a, "especie": esp.nome if esp else "", "central": esp.eletronica if esp else "", "etapa": etapa, "situacao": sit})
+    filtro = request.query_params.get("f", "abertas")
+    if filtro == "abertas":
+        linhas = [x for x in linhas if x["etapa"] != "emitida"]
+    elif filtro == "vencidas":
+        linhas = [x for x in linhas if x["situacao"] == "vencido"]
+    return pagina(request, "procedimentos/certidoes.html", linhas=linhas, filtro=filtro, ESPECIES=certidoes.ESPECIES)
 
 
 @router.post("/prazos/{pid}/cumprir")

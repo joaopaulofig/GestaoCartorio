@@ -250,6 +250,39 @@ RCPJ_AV = [
     I("PA-3", "Visto de advogado nas reformas do ato constitutivo", f"{CN} art. 209 §2º", sit=True),
 ]
 
+# ------------------------------------------------------------------ Certidões (conferência antes da emissão – cap. 17)
+
+CERT_GERAL = [
+    I("C-01", "Pedido identificado: requerente, CPF/CNPJ e dados suficientes para a busca (nº do ato, nome ou documento)", "LRP art. 17"),
+    I("C-02", "Emolumentos pagos antes da expedição ou gratuidade fundamentada", "LRP art. 19, §10 (prazo corre do pagamento); Lei 10.169/2000"),
+    I("C-03", "Buscas obrigatórias da espécie feitas e registradas (índices, livros, protocolo)", "LRP arts. 19 e 21"),
+    I("C-04", "Texto conferido com o assento original, incluindo averbações e anotações posteriores", "LRP art. 21"),
+    I("C-05", "Selo aplicado e certidão assinada (eletrônica: ICP-Brasil e QR Code de verificação)", f"LRP art. 19, §§ 5º e 7º; {CN} (selo digital)"),
+]
+CERT_RI = CERT_GERAL + [
+    I("RC-1", "Matrícula ativa; se encerrada ou transportada, indicada a matrícula/transcrição de destino", "LRP arts. 21 e 233", sit=True),
+    I("RC-2", "Títulos prenotados e pendentes no Livro 1 mencionados na certidão", "LRP arts. 21 e 186"),
+    I("RC-3", "Indisponibilidades (CNIB) e ordens judiciais recebidas conferidas", "Prov. CNJ 39/2014; CNN (CNIB)"),
+    I("RC-4", "Situação jurídica: descrição, contribuinte, proprietários, direitos, ônus e restrições vigentes", "LRP art. 19, § 9º", sit=True),
+    I("RC-5", "Vintenária: cadeia completa de 20 anos, com transcrições de origem", "Tabela TJRN 2601582", sit=True),
+]
+CERT_NOTAS = CERT_GERAL + [
+    I("NC-1", "Ato lavrado, assinado e não declarado sem efeito (incompleto só por certidão do ocorrido)", f"{CN} art. 543"),
+    I("NC-2", "Procuração: conferidas revogação, renúncia e substabelecimento (livro e CENSEC)", "CC arts. 682 a 688; CNN (CENSEC)", sit=True),
+    I("NC-3", "Testamento: requerente é o testador, ou certidão de óbito apresentada, ou ordem judicial", f"{CNN} (sigilo do testamento)", sit=True),
+]
+CERT_RCPN = CERT_GERAL + [
+    I("CR-1", "Modelo nacional padronizado, com matrícula de 32 dígitos e data do assento", f"LRP art. 19 §§ 2º e 4º; {CNN}"),
+    I("CR-2", "Breve relato sem menção à natureza da filiação, adoção, alteração de prenome/gênero ou legitimação", "LRP arts. 19 § 3º e 45; CNN"),
+    I("CR-3", "Inteiro teor com dado sigiloso: legitimidade do requerente ou autorização judicial", "LRP art. 45; CNN", sit=True),
+]
+CERT_PROT = CERT_GERAL + [
+    I("PC-C1", "Busca por CPF/CNPJ nos últimos 5 anos, excluídos os protestos cancelados", f"Lei 9.492/1997 arts. 27 e 29"),
+    I("PC-C2", "Positiva: cada título com espécie, valor, apresentante e data do protesto; base conferida com a CENPROT", "Lei 9.492/1997 art. 27; Prov. CNJ 225/2026", sit=True),
+]
+CERT_RTD = CERT_GERAL + [I("TC-1", "Indicador pessoal (Livro D) e averbações/cancelamentos do registro conferidos", "LRP arts. 132 e 161")]
+CERT_RCPJ = CERT_GERAL + [I("JC-1", "Período pesquisado igual ao cobrado; última composição da diretoria averbada", "LRP arts. 19 e 120; Tabela TJRN 2400111-2400114")]
+
 CHECKLISTS: dict[str, list[Item]] = {
     "RI-REG-CV": RI_REG_CV, "RI-AV": RI_AV, "RI-MAT": RI_MAT,
     "NOT-ESC-CV": NOT_ESC_CV, "NOT-PROC": NOT_PROC, "NOT-INV": NOT_INV, "NOT-DIV": NOT_DIV,
@@ -257,6 +290,8 @@ CHECKLISTS: dict[str, list[Item]] = {
     "RCPN-NASC": RCPN_NASC, "RCPN-OBITO": RCPN_OBITO, "RCPN-CAS": RCPN_CAS, "RCPN-AV": RCPN_AV,
     "PROT-APONT": PROT_APONT, "PROT-CANC": PROT_CANC,
     "RTD-REG": RTD_REG, "RTD-NOTIF": RTD_NOTIF, "RCPJ-CONST": RCPJ_CONST, "RCPJ-AV": RCPJ_AV,
+    "RI-CERT": CERT_RI, "NOT-CERT": CERT_NOTAS, "RCPN-CERT": CERT_RCPN, "PROT-CERT": CERT_PROT,
+    "RTD-CERT": CERT_RTD, "RCPJ-CERT": CERT_RCPJ,
 }
 
 

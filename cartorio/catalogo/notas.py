@@ -489,6 +489,9 @@ certidao_notas = TipoAto(
             Campo("req_doc", "CPF/CNPJ do requerente", "doc", pessoal=True),
             Campo("tipo_certidao", "Tipo", "opcoes", opcoes=list(TIPOS_CERTIDAO_NOTAS)),
             Campo("e_testamento", "É testamento?", "sim_nao"),
+            Campo("partes_ato", "Partes do ato (resumida)", largura="inteira", obrigatorio=False),
+            Campo("anotacoes", "Averbações/anotações à margem a constar", "area", largura="inteira", obrigatorio=False),
+            Campo("conteudo", "Conteúdo conferido para a certidão (transcrição, ônus, dados do assento)", "area", largura="inteira", obrigatorio=False),
         ], [
             Requisito("localizado", "Ato localizado no acervo", CN_RN),
             Requisito("testamento_sigilo", "Testamento: solicitante é o testador, ou apresentada certidão de óbito, ou ordem judicial", f"{CNN}",
