@@ -148,6 +148,10 @@ def enviar_conferencia(con, usuario, ato_id: int, ip: str = "") -> None:
     q = qualificacao.pendencias(con, ato)
     if q:
         raise ErroFluxo(" ".join(q))
+    from . import obrigacoes
+    ob = obrigacoes.bloqueios(con, ato, "conferencia")
+    if ob:
+        raise ErroFluxo(" ".join(ob))
     from . import notas
     erros_minuta = notas.erros(con, ato)
     if erros_minuta:

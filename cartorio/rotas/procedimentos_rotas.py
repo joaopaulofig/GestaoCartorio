@@ -5,7 +5,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Request
 
-from .. import catalogo, certidoes, procedimentos as pr, qualificacao as ql, servicos
+from .. import catalogo, certidoes, obrigacoes, procedimentos as pr, qualificacao as ql, servicos
 from ..db import todos, um
 from . import ondas
 from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
@@ -107,7 +107,7 @@ def ver(request: Request, proc_id: int):
                   exigencias=todos(con, "SELECT * FROM exigencias WHERE procedimento_id = ? ORDER BY rodada, id", proc_id),
                   eventos=todos(con, "SELECT ev.*, u.nome FROM procedimento_eventos ev LEFT JOIN usuarios u ON u.id = ev.usuario_id WHERE procedimento_id = ? ORDER BY ev.id DESC", proc_id),
                   tarefas=todos(con, "SELECT * FROM tarefas WHERE procedimento_id = ? AND situacao = 'aberta'", proc_id), PAPEIS=pr.PAPEIS,
-                  q=ql.situacao(con, p) if ql.exige_qualificacao(p["tipo"]) else None, ESTADOS_Q=ql.ESTADOS,
+                  q=ql.situacao(con, p) if ql.exige_qualificacao(p["tipo"]) else None, ESTADOS_Q=ql.ESTADOS, obs=obrigacoes.status(con, ato), MOMENTOS_OB=obrigacoes.MOMENTOS,
                   **ondas.contexto_extra(con, p))
 
 

@@ -1073,6 +1073,28 @@ CREATE TABLE IF NOT EXISTS notas_traslados (
     emitido_em TEXT NOT NULL,
     usuario_id INTEGER
 );
+CREATE TABLE IF NOT EXISTS obrigacoes_config (
+    id TEXT PRIMARY KEY,
+    modo TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS obrigacoes_registro (
+    id INTEGER PRIMARY KEY,
+    ato_id INTEGER NOT NULL REFERENCES atos(id),
+    obrigacao_id TEXT NOT NULL,
+    chave TEXT NOT NULL DEFAULT '',
+    rotulo TEXT NOT NULL DEFAULT '',
+    resultado TEXT NOT NULL,
+    qtd INTEGER NOT NULL DEFAULT 0,
+    resumo TEXT NOT NULL DEFAULT '',
+    observacao TEXT NOT NULL DEFAULT '',
+    usuario_id INTEGER,
+    realizada_em TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_obrig_reg ON obrigacoes_registro(ato_id, obrigacao_id, chave);
+CREATE TRIGGER IF NOT EXISTS obrigacoes_registro_sem_update BEFORE UPDATE ON obrigacoes_registro
+BEGIN SELECT RAISE(ABORT, 'a pesquisa registrada não se altera: faça nova pesquisa'); END;
+CREATE TRIGGER IF NOT EXISTS obrigacoes_registro_sem_delete BEFORE DELETE ON obrigacoes_registro
+BEGIN SELECT RAISE(ABORT, 'a pesquisa registrada não se exclui'); END;
 """
 
 

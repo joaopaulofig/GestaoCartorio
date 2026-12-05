@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}Obrigações do serviço{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Administração</h1><p>Obrigações de organização por competência: documentos digitalizados e pesquisas que precisam estar registrados antes de conferir ou registrar o ato. São regras propostas; <b>os textos e o fundamento dependem de revisão do oficial</b> (PEN-33 a PEN-36).</p></div></div>
+{% include "admin/_abas.html" %}
+<form method="post" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
+<table><thead><tr><th>Obrigação</th><th>Quando</th><th>Modo</th></tr></thead><tbody>
+{% for o in OBS %}<tr><td><b>{{ o.id }}</b> · {{ o.texto }}<br><small class="suave">Atos: {{ o.tipos|join(", ") }} · {{ o.fundamento }}{% if o.pen %} · {{ o.pen }}{% endif %}</small></td>
+<td>{{ MOMENTOS[o.momento] }}</td>
+<td>{% for val, txt in MODOS.items() %}<label style="display:block;font-weight:400"><input type="radio" name="{{ o.id }}" value="{{ val }}" {{ 'checked' if atual[o.id] == val }}> {{ txt }}</label>{% endfor %}</td></tr>{% endfor %}
+</tbody></table>
+<div class="campo" style="max-width:340px;margin-top:12px"><label>Validade de uma pesquisa registrada (dias; 0 = sem validade)</label><input name="validade_dias" type="number" min="0" max="90" value="{{ validade }}"></div>
+<button style="margin-top:12px">Salvar</button>
+<p class="suave">“Bloqueia” impede enviar o ato à conferência ou registrá-lo/selá-lo até cumprir; “Só alerta” mostra a pendência sem impedir. Cada pesquisa fica registrada com data, hora e usuário e não se altera.</p></form>
+{% endblock %}

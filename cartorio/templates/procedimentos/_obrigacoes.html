@@ -1,0 +1,17 @@
+{% if obs %}
+<div class="cartao" id="obrigacoes"><h3>Obrigações do serviço</h3>
+<p class="suave">Digitalizações e pesquisas exigidas pela serventia. As marcadas como “bloqueia” impedem enviar à conferência ou registrar o ato enquanto não cumpridas. Cada pesquisa fica registrada com data, hora e usuário. Regras propostas, a revisar pelo oficial.</p>
+{% set editavel_ob = pode("ato.editar") and ato.situacao not in ("selado", "cancelado") %}
+<table><thead><tr><th style="width:34%">Obrigação</th><th>Situação</th><th style="width:30%">Ação</th></tr></thead><tbody>
+{% for s in obs %}{% set o = s.ob %}
+<tr><td><b>{{ o.id }}</b> · {{ o.texto }}<br><small class="suave">{{ MOMENTOS_OB[o.momento] }} · {{ "bloqueia" if s.modo == "bloqueia" else "só alerta" }}{% if o.pen %} · {{ o.pen }}{% endif %}</small></td>
+<td>{% if s.ok %}<span class="etiqueta e-cumprida">cumprida</span>{% else %}<span class="etiqueta e-{{ 'erro' if s.modo == 'bloqueia' else 'aberta' }}">{{ 'pendente' if s.modo == 'bloqueia' else 'alerta' }}</span>{% endif %}
+{% if s.detalhe and not s.ok %}<br><small>{{ s.detalhe }}</small>{% endif %}
+{% for l in s.linhas %}<br><small>{% if l.anexo is defined %}<a href="/anexos/{{ l.anexo }}">{{ l.rotulo }}</a>{% else %}<b>{{ l.rotulo }}:</b>{% endif %} {{ l.resumo }}</small>{% endfor %}</td>
+<td>{% if editavel_ob and not s.vazio %}
+{% if o.especie == "documento" %}<form method="post" action="/obrigacoes/{{ ato.id }}/documento" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ob" value="{{ o.id }}"><input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff" required><button class="secundario pequeno">Anexar digitalização</button></form>
+{% elif o.especie == "declaracao" %}<form method="post" action="/obrigacoes/{{ ato.id }}/declarar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ob" value="{{ o.id }}"><select name="resultado"><option value="nada_consta">Nada consta</option><option value="consta">Consta</option></select> <input name="referencia" placeholder="nº do recibo/certidão" required><button class="secundario pequeno">Declarar consulta</button></form>
+{% else %}<form method="post" action="/obrigacoes/{{ ato.id }}/pesquisar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="ob" value="{{ o.id }}"><button class="secundario pequeno">Pesquisar e registrar</button></form>{% endif %}
+{% endif %}</td></tr>
+{% endfor %}</tbody></table></div>
+{% endif %}
