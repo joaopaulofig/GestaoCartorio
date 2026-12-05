@@ -1046,6 +1046,31 @@ CREATE TABLE IF NOT EXISTS qualificacao_itens (
     marcado_em TEXT,
     UNIQUE(procedimento_id, rodada, item_id)
 );
+CREATE TABLE IF NOT EXISTS notas_lavraturas (
+    id INTEGER PRIMARY KEY,
+    ato_id INTEGER NOT NULL UNIQUE REFERENCES atos(id),
+    livro_chave TEXT NOT NULL,
+    volume INTEGER NOT NULL,
+    folha_inicial INTEGER NOT NULL,
+    folha_final INTEGER NOT NULL,
+    numero INTEGER NOT NULL,
+    texto TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    lavrado_em TEXT NOT NULL,
+    usuario_id INTEGER
+);
+CREATE TRIGGER IF NOT EXISTS notas_lavraturas_sem_update BEFORE UPDATE ON notas_lavraturas
+BEGIN SELECT RAISE(ABORT, 'ato lavrado no livro não se altera: lavre escritura de retificação'); END;
+CREATE TABLE IF NOT EXISTS notas_traslados (
+    id INTEGER PRIMARY KEY,
+    ato_id INTEGER NOT NULL REFERENCES atos(id),
+    numero INTEGER NOT NULL,
+    tipo TEXT NOT NULL,
+    entregue_a TEXT NOT NULL DEFAULT '',
+    sha256_texto TEXT NOT NULL,
+    emitido_em TEXT NOT NULL,
+    usuario_id INTEGER
+);
 """
 
 

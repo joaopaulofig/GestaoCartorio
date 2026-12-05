@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Livro {{ lav.volume }} · folhas {{ lav.folha_inicial }}–{{ lav.folha_final }}{% endblock %}
+{% set nome_livro = "LIVRO DE PROCURAÇÕES" if lav.livro_chave == "NOT-LIVRO-PROC" else "LIVRO DE NOTAS" %}
+{% block conteudo %}
+<div class="botoes nao-imprimir" style="margin-bottom:16px"><button data-imprimir>Imprimir folhas do livro</button><a class="botao secundario" href="/atos/{{ a.id }}/revisao">Voltar ao ato</a><a class="botao secundario" href="/notas/livro?livro={{ lav.livro_chave }}">Índice do livro</a></div>
+<p class="suave nao-imprimir">Imprima no papel do livro (folhas numeradas e rubricadas pelo termo de abertura). As partes e o tabelião assinam na última folha. Texto congelado na lavratura: SHA-256 {{ lav.sha256 }}.</p>
+{% for pg in paginas %}
+<article class="documento folha-livro" style="margin-bottom:24px;{{ 'page-break-after:always' if not loop.last }}">
+  {% if serventia.modo_demonstracao %}<div class="marca-dagua">DEMONSTRAÇÃO – SEM VALOR JURÍDICO</div>{% endif %}
+  <div class="cab" style="display:flex;justify-content:space-between;text-align:left"><span><b style="display:inline">{{ serventia.nome }}</b><br><small>{{ nome_livro }} nº {{ lav.volume }}</small></span>
+    <span style="text-align:right"><b style="display:inline">Folha {{ pg.folha }}</b><br><small>Ato nº {{ lav.numero }} · Protocolo {{ p.numero }}</small></span></div>
+  {% if loop.first %}<h2 style="text-align:center;text-transform:uppercase;font-size:1.05rem">{{ t.titulo_documento }}</h2>{% endif %}
+  <div class="corpo">{{ pg.texto }}</div>
+  {% if loop.last %}
+  <p style="margin-top:22px">{{ serventia.municipio }}/{{ serventia.uf }}, {{ data_br(lav.lavrado_em) }}.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:36px 28px;margin-top:36px">
+    {% for pa in partes %}<p style="text-align:center;margin:0">_________________________________<br>{{ pa.nome }}<br><small>{{ pa.papel|capitalize }} · CPF {{ pa.cpf }}</small></p>{% endfor %}
+    <p style="text-align:center;margin:0">_________________________________<br>{{ serventia.oficial }}<br><small>Tabelião(ã)</small></p>
+  </div>
+  <p style="margin-top:20px;font-size:.85rem">Selo(s): {% for s in selos %}<span class="mono">{{ s.codigo }}</span>{{ ", " if not loop.last }}{% else %}—{% endfor %}</p>
+  {% else %}<p style="text-align:right;font-size:.85rem;margin-top:12px"><i>continua na folha {{ pg.folha + 1 }}</i></p>{% endif %}
+</article>
+{% endfor %}
+{% endblock %}

@@ -37,6 +37,16 @@ def _preencher_tudo(c, aid, tipo_codigo, extra=None):
         for campo in e.campos:
             if campo.tipo in ("opcoes", "sim_nao"):
                 d[campo.nome] = (campo.opcoes or ["Sim", "Não"])[-1 if campo.tipo == "sim_nao" else 0]
+            elif campo.tipo == "cpf" and campo.nome.split("_")[0] in ("comp", "oud"):
+                d[campo.nome] = "111.444.777-35"  # partes distintas (a verificação da minuta recusa CPF repetido)
+            elif campo.nome.endswith("_nome") and campo.nome.split("_")[0] in ("vend", "out", "comp", "oud"):
+                d[campo.nome] = "João da Silva" if campo.nome.split("_")[0] in ("vend", "out") else "Maria Souza"  # como no cadastro demo
+            elif campo.nome == "matricula" and tipo_codigo == "NOT-ESC-CV":
+                d[campo.nome] = "9999"  # imóvel de outra serventia: só alerta
+            elif campo.nome == "forma_pagamento":
+                d[campo.nome] = "PIX à vista na data da escritura"
+            elif campo.nome == "poderes":
+                d[campo.nome] = "Representar o outorgante perante repartições públicas em geral"
             else:
                 d[campo.nome] = valores.get(campo.tipo, "Texto de teste")
         for r in e.requisitos:
@@ -44,6 +54,19 @@ def _preencher_tudo(c, aid, tipo_codigo, extra=None):
         d.update((extra or {}).get(i, {}))
         r = c.post(f"/atos/{aid}/etapa/{i}", d)
         assert "Corrija antes de avançar" not in r.text, (i, re.findall(r"<li>(.*?)</li>", r.text)[:8])
+    digitalizar(c, aid, tipo_codigo)
+
+
+def digitalizar(c, aid, tipo_codigo):
+    """Escrituras e procurações exigem os documentos das partes (e a certidão da matrícula) digitalizados."""
+    from cartorio import notas
+    if not notas.aplica(tipo_codigo):
+        return
+    t = catalogo.tipo(tipo_codigo)
+    for e in t.etapas:
+        if any(cp.nome.endswith("_cpf") or cp.nome == "matricula" for cp in e.campos):
+            c.c.post(f"/atos/{aid}/anexos", data={"csrf": c.csrf, "item": e.titulo},
+                     files={"arquivo": ("doc.pdf", b"%PDF-1.4 " + e.titulo.encode(), "application/pdf")})
 
 
 def test_login_e_painel(cliente):

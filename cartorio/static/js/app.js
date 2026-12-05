@@ -50,7 +50,62 @@
               b.type = "button"; b.className = "secundario pequeno";
               b.textContent = p.nome + " · " + (p.documento || "sem documento");
               b.addEventListener("click", function () {
-                oculto.value = p.id; escolhido.textContent = "Selecionado: " + p.nome + " (" + (p.documento || "-") + ")";
+                if (oculto) { oculto.value = p.id; }
+                escolhido.textContent = "Selecionado: " + p.nome + " (" + (p.documento || "-") + ")";
+                lista.innerHTML = "";
+                if (caixa.dataset.importar) { importarPessoa(caixa, p.id); }
+              });
+              lista.appendChild(b);
+            });
+          });
+      }, 250);
+    });
+  });
+
+  // Assistente de escrituras/procurações: preenche os campos da parte a partir do cadastro
+  function preencher(prefixo, campos) {
+    Object.keys(campos).forEach(function (k) {
+      var el = document.getElementById("f_" + prefixo + k);
+      if (!el || el.disabled || campos[k] === "" || campos[k] === null) { return; }
+      el.value = campos[k];
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      el.classList.add("importado");
+    });
+  }
+  function importarPessoa(caixa, id) {
+    var aviso = caixa.querySelector(".escolhido");
+    fetch("/api/pessoas/" + id + "/campos", { credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j.campos) { return; }
+        preencher(caixa.dataset.importar + "_", j.campos);
+        if (j.faltando && j.faltando.length) {
+          aviso.textContent += " · importado; complete no cadastro ou aqui: " + j.faltando.join(", ");
+        } else { aviso.textContent += " · dados importados do cadastro"; }
+      });
+  }
+  document.querySelectorAll("[data-busca-matricula]").forEach(function (caixa) {
+    var entrada = caixa.querySelector("input[type=search]");
+    var lista = caixa.querySelector(".resultados");
+    var escolhido = caixa.querySelector(".escolhido");
+    var tempo;
+    entrada.addEventListener("input", function () {
+      clearTimeout(tempo);
+      var q = entrada.value.trim();
+      if (!q) { lista.innerHTML = ""; return; }
+      tempo = setTimeout(function () {
+        fetch("/api/matriculas?q=" + encodeURIComponent(q), { credentials: "same-origin" })
+          .then(function (r) { return r.json(); })
+          .then(function (itens) {
+            lista.innerHTML = "";
+            if (!itens.length) { lista.innerHTML = '<p class="suave">Nenhuma matrícula encontrada nesta serventia. Preencha manualmente conforme a certidão.</p>'; return; }
+            itens.forEach(function (m) {
+              var b = document.createElement("button");
+              b.type = "button"; b.className = "secundario pequeno";
+              b.textContent = "Matrícula " + m.numero + " · " + m.resumo + (m.situacao !== "ativa" ? " (" + m.situacao + ")" : "");
+              b.addEventListener("click", function () {
+                preencher("", m.campos);
+                escolhido.textContent = "Importada a matrícula " + m.numero + (m.campos.proprietarios ? " · proprietário(s): " + m.campos.proprietarios : "");
                 lista.innerHTML = "";
               });
               lista.appendChild(b);

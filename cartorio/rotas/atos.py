@@ -8,7 +8,7 @@ import re
 from fastapi import APIRouter, Request, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos
+from .. import notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos
 from .. import validacao as v
 from ..catalogo.base import ESTADOS_REQUISITO, MOTIVOS_GERAIS, ativo, preencher_modelo, validar_etapa
 from ..config import config
@@ -91,6 +91,11 @@ def protocolo(request: Request, pid: int):
     return pagina(request, "protocolos/detalhe.html", p=p, atos=atos, selos=selos_, cobrancas=cobs, pagamentos=pags, integracoes=integ,
                   saldo=caixa.saldo_protocolo(con, pid), tipos=catalogo.por_atribuicao(p["atribuicao"]), catalogo=catalogo, prazos=prazos,
                   notas_pendentes=len(nfse.atos_emitiveis(con, pid)),
+                  documentos=todos(con, "SELECT an.*, a.tipo AS ato_tipo, u.nome AS enviado_nome FROM anexos an JOIN atos a ON a.id = an.ato_id"
+                                        " LEFT JOIN usuarios u ON u.id = an.enviado_por WHERE a.protocolo_id = ? ORDER BY an.id", pid)
+                  + todos(con, "SELECT d.id, d.nome, d.sha256, d.tamanho, d.enviado_em, 'Procedimento' AS item, pr.tipo AS ato_tipo, u.nome AS enviado_nome,"
+                               " 1 AS do_procedimento FROM documentos d JOIN procedimentos pr ON pr.id = d.procedimento_id JOIN atos a ON a.id = pr.ato_id"
+                               " LEFT JOIN usuarios u ON u.id = d.enviado_por WHERE a.protocolo_id = ? ORDER BY d.id", pid),
                   pago_de=lambda cid: caixa.pago_da_cobranca(con, cid))
 
 
@@ -149,7 +154,7 @@ def _ctx_etapa(con, a, t, idx: int, erros=None):
             status.append("atual" if i == idx else "futura")
     anexos = todos(con, "SELECT * FROM anexos WHERE ato_id = ? ORDER BY id", a["id"])
     return dict(a=a, t=t, idx=idx, etapa=t.etapas[idx], dados=dados, check=check, erros=erros or [], status=status,
-                ESTADOS=ESTADOS_REQUISITO, ativo=ativo, anexos=anexos)
+                ESTADOS=ESTADOS_REQUISITO, ativo=ativo, anexos=anexos, importar=notas.aplica(t.codigo))
 
 
 @router.get("/atos/{aid}/etapa/{idx}")
@@ -247,7 +252,10 @@ def revisao(request: Request, aid: int):
                   pago=caixa.pago_da_cobranca(con, cob["id"]) if cob else 0, eventos=eventos, selos=selos_, integracoes=integ,
                   conferente=conferente, p=p, minuta=minuta, ESTADOS=ESTADOS_REQUISITO, ativo=ativo, erro_calculo=erro_calculo,
                   redutores=redutores, motivos=motivos, MOTIVOS_ISENCAO=emolumentos.MOTIVOS_ISENCAO, TRANS=selos.TRANSMISSAO,
-                  serventia=servicos.serventia(con),
+                  serventia=servicos.serventia(con), notas_tipo=notas.aplica(t.codigo),
+                  verificacao=notas.verificar(con, a) if notas.aplica(t.codigo) and a["situacao"] != "selado" else [],
+                  lavratura=notas.lavratura(con, aid), TIPOS_TRASLADO=notas.TIPOS_TRASLADO,
+                  traslados=todos(con, "SELECT * FROM notas_traslados WHERE ato_id = ? ORDER BY id", aid),
                   anexos=todos(con, "SELECT * FROM anexos WHERE ato_id = ?", aid))
 
 

@@ -29,6 +29,14 @@
       <h2>{{ etapa.titulo }}</h2>
       {% if etapa.descricao %}<p class="suave">{{ etapa.descricao }}</p>{% endif %}
       {% if idx == 0 %}<details><summary>Fundamento do ato</summary><p>{{ t.fundamento }}</p>{% if t.gratuito_por_lei %}<p><b>Gratuito:</b> {{ t.gratuito_por_lei }}</p>{% endif %}</details>{% endif %}
+      {% if editavel and importar %}{% set pref = etapa.campos[0].nome.split("_")[0] if etapa.campos else "" %}
+      {% if etapa.campos|selectattr("nome", "equalto", pref ~ "_cpf")|list %}
+      <div class="importar" data-busca-pessoa data-importar="{{ pref }}"><label>Importar do cadastro de pessoas</label>
+        <input type="search" placeholder="Digite nome ou CPF (mín. 3 caracteres)" autocomplete="off"><div class="resultados botoes"></div><small class="escolhido suave"></small></div>
+      {% elif etapa.campos|selectattr("nome", "equalto", "matricula")|list %}
+      <div class="importar" data-busca-matricula><label>Importar imóvel do cadastro de matrículas</label>
+        <input type="search" placeholder="Nº da matrícula, endereço ou proprietário" autocomplete="off"><div class="resultados botoes"></div><small class="escolhido suave"></small></div>
+      {% endif %}{% endif %}
       {% if etapa.campos %}<div class="campos">{% for c in etapa.campos %}{{ campo_html(c) }}{% endfor %}</div>{% endif %}
       {% if etapa.requisitos %}
       <h3 style="margin-top:10px">Requisitos desta etapa</h3>
@@ -56,7 +64,7 @@
     {% if editavel %}
     <form method="post" action="/atos/{{ a.id }}/anexos" enctype="multipart/form-data" class="cartao">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="item" value="{{ etapa.titulo }}">
-      <h3>Documentos digitalizados (opcional)</h3>
+      <h3>Documentos digitalizados {{ "(obrigatório: identidade da parte / certidão da matrícula)" if importar else "(opcional)" }}</h3>
       <p class="suave">PDF ou imagem, até 15 MB. O sistema registra o SHA-256 para garantir a integridade.</p>
       <div class="botoes"><input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff" required style="max-width:340px"><button class="secundario">Anexar</button></div>
       {% if anexos %}<ul>{% for an in anexos %}<li><a href="/anexos/{{ an.id }}">{{ an.nome }}</a> <small class="fraco">{{ an.item }} · {{ (an.tamanho/1024)|round(0)|int }} KB · SHA-256 {{ an.sha256[:12] }}…</small></li>{% endfor %}</ul>{% endif %}
