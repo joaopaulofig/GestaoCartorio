@@ -7,10 +7,10 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="campos">
     <div class="campo metade"><label class="obrigatorio">Atribuição</label>
-      <select name="atribuicao" required>{% for k, i in ATRIBUICOES.items() if k in serventia.atribuicoes.split(",") %}<option value="{{ k }}" {{ "selected" if atribuicao == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
+      <select name="atribuicao" required>{% for k, i in ATRIBUICOES_ATIVAS.items() %}<option value="{{ k }}" {{ "selected" if atribuicao == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
     <div class="campo metade"><label>Ato (opcional – pode adicionar depois)</label>
       <select name="tipo"><option value="">— escolher depois —</option>
-      {% for k, i in ATRIBUICOES.items() if k in serventia.atribuicoes.split(",") %}<optgroup label="{{ i[0] }}">{% for t in catalogo.por_atribuicao(k) %}<option value="{{ t.codigo }}" {{ "selected" if tipo == t.codigo }}>{{ t.nome }}</option>{% endfor %}</optgroup>{% endfor %}
+      {% for k, i in ATRIBUICOES_ATIVAS.items() %}<optgroup label="{{ i[0] }}">{% for t in catalogo.por_atribuicao(k) %}<option value="{{ t.codigo }}" {{ "selected" if tipo == t.codigo }}>{{ t.nome }}</option>{% endfor %}</optgroup>{% endfor %}
       </select><small>O ato deve ser da mesma atribuição do protocolo.</small></div>
     <div class="campo inteira" data-busca-pessoa>
       <label class="obrigatorio">Apresentante / requerente</label>

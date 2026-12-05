@@ -8,7 +8,7 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, Response
 
-from .. import acervo, catalogo, outros_motores as om, procedimentos as pr, ri_motor as ri, seguranca
+from .. import acervo, catalogo, competencias, servicos, outros_motores as om, procedimentos as pr, ri_motor as ri, seguranca
 from ..db import todos, um
 from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
 
@@ -176,7 +176,9 @@ async def representacao_revogar(request: Request, pid: int, rid: int):
 def livros(request: Request):
     con = con_de(request)
     exigir(request, "protocolo.ver")
-    return pagina(request, "ondas/livros.html", livros=acervo.livros(con), dias=ri.dias_sem_encerramento(con))
+    ativas = competencias.ativas(servicos.serventia(con))
+    return pagina(request, "ondas/livros.html", livros=[l for l in acervo.livros(con) if competencias.do_livro(l["chave"]) in (None, *ativas)],
+                  dias=ri.dias_sem_encerramento(con) if "ri" in ativas else [])
 
 
 @router.post("/livros/termo")
@@ -196,13 +198,13 @@ async def livro_termo(request: Request):
 def fluxos(request: Request):
     con = con_de(request)
     exigir(request, "admin.config")
-    return pagina(request, "ondas/fluxos.html", fluxos={a: pr.fluxo_da(con, a) for a in catalogo.ATRIBUICOES}, FASES=pr.FASES, OBRIG=pr.FASES_OBRIGATORIAS)
+    return pagina(request, "ondas/fluxos.html", fluxos={a: pr.fluxo_da(con, a) for a in competencias.ativas(servicos.serventia(con))}, FASES=pr.FASES, OBRIG=pr.FASES_OBRIGATORIAS)
 
 
 @router.post("/admin/fluxos/{atribuicao}")
 async def fluxo_salvar(request: Request, atribuicao: str):
     con = con_de(request)
-    u = exigir(request, "admin.config")
+    u = exigir(request, "admin.config", atribuicao)
     f = await form_de(request)
     try:
         pr.salvar_fluxo(con, u, atribuicao, [k for k in pr.FASES if f.get(f"fase_{k}") == "1"])
@@ -356,8 +358,11 @@ def indices(request: Request):
     q = request.query_params.get("q", "")
     atr = request.query_params.get("atr", "")
     res = []
+    ativas = competencias.ativas(servicos.serventia(con))
+    if atr and atr not in ativas:
+        atr = ""
     if q:
-        res = ri.indicador_pessoal(con, q, atr or "ri") if atr else sum((ri.indicador_pessoal(con, q, a) for a in catalogo.ATRIBUICOES), [])
+        res = ri.indicador_pessoal(con, q, atr) if atr else sum((ri.indicador_pessoal(con, q, a) for a in ativas), [])
     return pagina(request, "ondas/indices.html", q=q, atr=atr, res=res)
 
 
@@ -369,6 +374,8 @@ def relatorio(request: Request):
     hoje = date.today()
     ano, mes = _int(request.query_params.get("ano"), hoje.year), _int(request.query_params.get("mes"), hoje.month)
     r = om.relatorio_mensal(con, ano, mes)
+    ativas = competencias.ativas(servicos.serventia(con))
+    r["por_atribuicao"] = {k: d for k, d in r["por_atribuicao"].items() if k in ativas}
     if request.query_params.get("csv") == "1":
         return Response(om.csv_relatorio(r), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f"attachment; filename=relatorio-{ano}-{mes:02d}.csv"})
     return pagina(request, "ondas/relatorio.html", r=r, ano=ano, mes=mes)

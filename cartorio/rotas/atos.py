@@ -8,13 +8,13 @@ import re
 from fastapi import APIRouter, Request, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos
+from .. import competencias, qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos
 from .. import validacao as v
 from ..catalogo.base import ESTADOS_REQUISITO, MOTIVOS_GERAIS, ativo, preencher_modelo, validar_etapa
 from ..config import config
 from ..db import agora, todos, um
 from ..seguranca import atua_em, pode
-from ..web import Proibido, con_de, exigir, form_de, ip_de, pagina, voltar
+from ..web import MSG_COMPETENCIA, Proibido, con_de, exigir, form_de, ip_de, pagina, voltar
 
 router = APIRouter()
 
@@ -45,6 +45,9 @@ def protocolos(request: Request):
     if atr:
         sql += " AND p.atribuicao = ?"
         args.append(atr)
+    ativas = competencias.ativas(servicos.serventia(con))
+    sql += f" AND p.atribuicao IN ({','.join('?' * len(ativas))})"
+    args += ativas
     lista = todos(con, sql + " ORDER BY p.id DESC LIMIT 200", *args)
     return pagina(request, "protocolos/lista.html", lista=lista, sit=sit, atr=atr)
 
@@ -52,6 +55,9 @@ def protocolos(request: Request):
 @router.get("/protocolos/novo")
 def novo_protocolo_form(request: Request):
     exigir(request, "protocolo.criar")
+    atr = request.query_params.get("atribuicao", "")
+    if atr and not competencias.ativa(servicos.serventia(con_de(request)), atr):
+        raise Proibido(MSG_COMPETENCIA)
     return pagina(request, "protocolos/novo.html", atribuicao=request.query_params.get("atribuicao", ""),
                   tipo=request.query_params.get("tipo", ""), catalogo=catalogo)
 

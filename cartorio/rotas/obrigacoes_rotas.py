@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, UploadFile
 
-from .. import obrigacoes as ob, servicos
+from .. import catalogo, competencias, obrigacoes as ob, servicos
 from ..db import um
 from ..web import Proibido, con_de, exigir, form_de, ip_de, pagina, voltar
 
@@ -61,7 +61,7 @@ async def documento(request: Request, aid: int, arquivo: UploadFile):
 def config(request: Request):
     con = con_de(request)
     exigir(request, "admin.config")
-    return pagina(request, "admin/obrigacoes.html", OBS=ob.OBRIGACOES, MODOS=ob.MODOS, MOMENTOS=ob.MOMENTOS, atual={o.id: ob.modo(con, o.id) for o in ob.OBRIGACOES},
+    return pagina(request, "admin/obrigacoes.html", OBS=[o for o in ob.OBRIGACOES if any(catalogo.tipo(t).atribuicao in competencias.ativas(servicos.serventia(con)) for t in o.tipos)], MODOS=ob.MODOS, MOMENTOS=ob.MOMENTOS, atual={o.id: ob.modo(con, o.id) for o in ob.OBRIGACOES},
                   validade=ob.validade_dias(con))
 
 

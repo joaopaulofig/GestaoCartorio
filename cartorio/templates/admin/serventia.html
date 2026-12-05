@@ -28,7 +28,8 @@
 <label style="font-weight:400;display:flex;gap:8px"><input type="checkbox" name="siex_auto" value="1" {{ "checked" if serventia.siex_transmissao_automatica }}> Transmitir o selo ao SIEX automaticamente ao concluir o ato (CN TJRN, art. 118)</label>
 {% if serventia.siex_senha %}<label style="font-weight:400;display:flex;gap:8px"><input type="checkbox" name="siex_apagar_senha" value="1"> Apagar a senha do SIEX guardada</label>{% endif %}
 {% if serventia.modo_demonstracao %}<p class="aviso atencao"><span>Banco de demonstração: o SIEX fica sempre em modo simulado.</span></p>{% endif %}
-<h3>Atribuições</h3>
+<h3>Competências da serventia</h3>
+<p class="suave">Marque só as competências que esta serventia exerce. As demais somem do menu, do painel, dos formulários, das consultas, das certidões e das obrigações, e as páginas delas ficam bloqueadas. Os dados já gravados são mantidos e voltam se a competência for reabilitada.</p>
 <div class="botoes">{% for k, i in ATRIBUICOES.items() %}<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" name="atr_{{ k }}" value="1" {{ "checked" if k in serventia.atribuicoes.split(",") }}> {{ i[0] }}</label>{% endfor %}</div>
 <h3 style="margin-top:14px">Controles</h3>
 <label style="font-weight:400;display:flex;gap:8px"><input type="checkbox" name="mfa" value="1" {{ "checked" if serventia.mfa_obrigatorio }}> Exigir MFA de administradores e oficiais (Prov. CNJ 213/2026, art. 5º – recomendado)</label>

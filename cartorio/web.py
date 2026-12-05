@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 
 from markupsafe import Markup
 
-from . import catalogo, selos, seguranca, servicos
+from . import catalogo, competencias, selos, seguranca, servicos
 from . import validacao as v
 from .config import BASE, config
 from .db import conectar, um
@@ -60,6 +60,10 @@ class Proibido(Exception):
         self.msg = msg
 
 
+MSG_COMPETENCIA = ("Esta competência não está habilitada nesta serventia. Quem administra pode habilitá-la em "
+                   "Administração → Serventia → Competências.")
+
+
 def ip_de(request: Request) -> str:
     return request.client.host if request.client else ""
 
@@ -81,6 +85,8 @@ def exigir(request: Request, permissao: str, atribuicao: str | None = None):
         raise Proibido(f"Seu perfil não tem a permissão: {seguranca.PERMISSOES.get(permissao, permissao)}.")
     if atribuicao and not seguranca.atua_em(u, atribuicao):
         raise Proibido("Você não está habilitado(a) para esta atribuição.")
+    if atribuicao and not competencias.ativa(servicos.serventia(request.state.con), atribuicao):
+        raise Proibido(MSG_COMPETENCIA)
     return u
 
 
@@ -91,12 +97,26 @@ async def form_de(request: Request) -> dict:
     return {k: (val if isinstance(val, str) else val) for k, val in f.multi_items()}
 
 
+_migalha_propria: dict[str, bool] = {}
+
+
+def _tem_migalha_propria(nome: str) -> bool:
+    """Páginas que já trazem a própria trilha (class="migalha") não recebem a automática."""
+    if nome not in _migalha_propria:
+        _migalha_propria[nome] = 'class="migalha"' in templates.env.loader.get_source(templates.env, nome)[0]
+    return _migalha_propria[nome]
+
+
 def pagina(request: Request, nome: str, **ctx) -> HTMLResponse:
     u = getattr(request.state, "usuario", None)
     con = request.state.con
     serv = servicos.serventia(con)
+    caminho = request.url.path
     ctx.update(
-        request=request, usuario=u, serventia=serv, pode=lambda p: seguranca.pode(u, p),
+        request=request, usuario=u, serventia=serv,
+        competencias_ativas=competencias.ativas(serv), ATRIBUICOES_ATIVAS={a: catalogo.ATRIBUICOES[a] for a in competencias.ativas(serv)},
+        menu=competencias.montar_menu(serv, u, caminho) if u else [],
+        migalhas=[] if _tem_migalha_propria(nome) else competencias.migalhas(caminho), pode=lambda p: seguranca.pode(u, p),
         csrf=request.state.sessao["csrf"] if getattr(request.state, "sessao", None) else "",
         ok=request.query_params.get("ok", ""), erro=ctx.get("erro") or request.query_params.get("erro", ""),
         tabela_homologada=bool(um(con, "SELECT 1 FROM tabela_emolumentos WHERE homologada = 1 LIMIT 1")),
@@ -172,7 +192,12 @@ def criar_app(caminho_banco: Path | None = None) -> FastAPI:
                         precisa_mfa = serv["mfa_obrigatorio"] and u["perfil"] in seguranca.PERFIS_MFA_OBRIGATORIO and not u["mfa_ativo"]
                         if precisa_mfa and not u["trocar_senha"] and not caminho.startswith(ROTAS_SEM_TROCA + ("/static",)):
                             return RedirectResponse("/mfa/configurar?obrigatorio=1", status_code=303)
-            resp = await call_next(request)
+            exigida = competencias.competencia_da_rota(request.url.path) if request.state.usuario else None
+            if exigida and not competencias.ativa(servicos.serventia(con), exigida):
+                resp = pagina(request, "erro.html", titulo="Competência não habilitada", mensagem=MSG_COMPETENCIA)
+                resp.status_code = 403
+            else:
+                resp = await call_next(request)
         except Redirecionar as r:
             resp = RedirectResponse(r.url, status_code=303)
         finally:

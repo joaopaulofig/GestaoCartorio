@@ -8,7 +8,7 @@ O <b>ISS não faz parte da tabela</b>: é calculado sobre os emolumentos com a a
 Quando sair tabela nova, importe o PDF pela linha de comando: <code>python -m cartorio importar-tabela arquivo.pdf</code>.</span></div>
 <form method="get" class="cartao"><div class="campos">
   <div class="campo terco"><label>Versão</label><select name="versao">{% for vs in versoes %}<option value="{{ vs.versao }}" {{ "selected" if vs.versao == versao }}>{{ vs.versao }} ({{ vs.n }} itens{% if vs.fim %}, até {{ data_br(vs.fim) }}{% endif %})</option>{% endfor %}</select></div>
-  <div class="campo terco"><label>Atribuição</label><select name="atribuicao"><option value="">Todas</option>{% for k, i in ATRIBUICOES.items() %}<option value="{{ k }}" {{ "selected" if atr == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
+  <div class="campo terco"><label>Atribuição</label><select name="atribuicao"><option value="">Todas</option>{% for k, i in ATRIBUICOES_ATIVAS.items() %}<option value="{{ k }}" {{ "selected" if atr == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
   <div class="campo terco"><label>Código ou texto</label><input name="q" value="{{ q }}" placeholder="ex.: 2200569 ou certidão"></div>
 </div><button class="secundario">Filtrar</button> <span class="suave">{{ total }} item(ns){% if total > linhas|length %}, mostrando os {{ linhas|length }} primeiros{% endif %}.</span></form>
 <div class="cartao tabela-rolagem"><table class="memoria"><thead><tr><th>Código</th><th>Serviço</th><th>Emol.</th><th>FDJ</th><th>FRMP</th><th>FCRCPN</th><th>FUNAF</th><th>Fonte</th><th></th></tr></thead><tbody>
