@@ -8,7 +8,7 @@ import re
 from fastapi import APIRouter, Request, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import auditoria, caixa, catalogo, emolumentos, nfse, selos, servicos
+from .. import auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos
 from .. import validacao as v
 from ..catalogo.base import ESTADOS_REQUISITO, MOTIVOS_GERAIS, ativo, preencher_modelo, validar_etapa
 from ..config import config
@@ -242,7 +242,7 @@ def revisao(request: Request, aid: int):
     integ = todos(con, "SELECT * FROM integracoes WHERE ato_id = ? ORDER BY id", aid)
     conferente = um(con, "SELECT nome FROM usuarios WHERE id = ?", a["conferido_por"]) if a["conferido_por"] else None
     p = um(con, "SELECT * FROM protocolos WHERE id = ?", a["protocolo_id"])
-    minuta = preencher_modelo(t.documento, dados) if t.documento else ""
+    minuta = preencher_modelo(certidoes.modelo(t.codigo, dados, t.documento), certidoes.preparar_dados(dados, servicos.serventia(con))) if t.documento else ""
     return pagina(request, "atos/revisao.html", a=a, t=t, dados=dados, check=check, pend=pend, memoria=memoria, cob=cob,
                   pago=caixa.pago_da_cobranca(con, cob["id"]) if cob else 0, eventos=eventos, selos=selos_, integracoes=integ,
                   conferente=conferente, p=p, minuta=minuta, ESTADOS=ESTADOS_REQUISITO, ativo=ativo, erro_calculo=erro_calculo,
@@ -312,6 +312,6 @@ def documento(request: Request, aid: int):
     selos_ = todos(con, "SELECT s.*, (SELECT origem LIKE 'SIMULADO%' FROM selos_lotes l WHERE l.id = s.lote_id) AS lote_simulado FROM selos s WHERE ato_id = ? ORDER BY ordem, id", aid)
     memoria = json.loads(a["memoria"]) if a["memoria"] else None
     auditoria.registrar(con, "ato.documento", u, "ato", aid, None, ip_de(request))
-    return pagina(request, "docs/documento.html", a=a, t=t, texto=preencher_modelo(t.documento, dados), selos=selos_, memoria=memoria,
+    return pagina(request, "docs/documento.html", a=a, t=t, texto=preencher_modelo(certidoes.modelo(t.codigo, dados, t.documento), certidoes.preparar_dados(dados, servicos.serventia(con))), selos=selos_, memoria=memoria,
                   p=um(con, "SELECT * FROM protocolos WHERE id = ?", a["protocolo_id"]),
                   conferente=um(con, "SELECT nome FROM usuarios WHERE id = ?", a["conferido_por"]))

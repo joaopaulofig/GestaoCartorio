@@ -235,6 +235,11 @@ certidao_rc = TipoAto(
             Campo("tipo", "Tipo", "opcoes", opcoes=["Breve relato", "Inteiro teor", "Negativa"]),
             Campo("canal", "Canal", "opcoes", opcoes=["Balcão", "CRC"]),
             Campo("restricao", "Há informação sigilosa (adoção, alteração de gênero, legitimação)?", "sim_nao"),
+            Campo("data_assento", "Data do assento", "data", obrigatorio=False),
+            Campo("objeto_busca", "Negativa: nome pesquisado", largura="inteira", quando=("tipo", "Negativa")),
+            Campo("periodo", "Negativa: período pesquisado", quando=("tipo", "Negativa")),
+            Campo("anotacoes", "Averbações/anotações à margem a constar", "area", largura="inteira", obrigatorio=False),
+            Campo("conteudo", "Conteúdo conferido para a certidão (transcrição, ônus, dados do assento)", "area", largura="inteira", obrigatorio=False),
         ], [
             Requisito("inteiro_teor_legitimo", "Inteiro teor com dado sigiloso: requerente é o registrado ou há autorização judicial", f"{LRP}, art. 45; {CNN}",
                       quando=("restricao", "Sim")),

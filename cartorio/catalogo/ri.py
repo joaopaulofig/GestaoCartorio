@@ -187,6 +187,7 @@ nota_devolutiva = TipoAto(
 
 CERTIDOES_RI = {
     "Inteiro teor / ônus reais da matrícula": "2601578",
+    "Situação jurídica atualizada do imóvel": "2601578",
     "Negativa": "2601579",
     "De averbação de construção (exceto a 1ª)": "2601580",
     "De cancelamento de ônus reais (exceto a 1ª)": "2601581",
@@ -206,7 +207,7 @@ def _servicos_certidao_ri(d: dict) -> list[dict]:
 certidao_ri = TipoAto(
     codigo="RI-CERT", atribuicao="ri", nome="Certidão de matrícula (inteiro teor / ônus reais)",
     descricao="Certidão de inteiro teor, ônus reais ou situação jurídica.",
-    fundamento=f"{LRP}, arts. 16 a 21 e 19, §10; {CN_RN}, arts. 486 a 499 (centrais); {CNN} (SAEC); Tabela TJRN 2601578 a 2601584",
+    fundamento=f"{LRP}, arts. 16 a 21 e 19, §§ 9º a 12 (Lei 14.382/2022); {CN_RN}, arts. 486 a 499 (centrais); {CNN} (SAEC); Tabela TJRN 2601578 a 2601584",
     emolumento="2601578", partes=("req_doc",), origem_siex="canal",
     servicos=lambda d: _servicos_certidao_ri(d),
     objeto="Pedido nº {protocolo_numero}; tipo: {tipo_certidao}; solicitante: {requerente}; matrícula: {matricula}",
@@ -220,8 +221,15 @@ certidao_ri = TipoAto(
             Campo("itens", "Quantidade de itens (vintenária)", "numero", quando=("tipo_certidao", "Vintenária e ônus reais"),
                   ajuda="Até 5 itens no valor base; cada item excedente é cobrado à parte (2601583)"),
             Campo("canal", "Canal", "opcoes", opcoes=["Balcão", "Eletrônico (SAEC/ONR)"]),
+            Campo("objeto_busca", "Negativa: nome/CPF ou imóvel pesquisado", largura="inteira", quando=("tipo_certidao", "Negativa")),
+            Campo("periodo", "Negativa: período pesquisado", quando=("tipo_certidao", "Negativa")),
+            Campo("descricao_imovel", "Descrição vigente do imóvel", "area", largura="inteira", quando=("tipo_certidao", "Situação jurídica atualizada do imóvel")),
+            Campo("contribuinte", "Inscrição imobiliária/CCIR", quando=("tipo_certidao", "Situação jurídica atualizada do imóvel")),
+            Campo("proprietarios", "Proprietário(s) atual(is) e frações", largura="inteira", quando=("tipo_certidao", "Situação jurídica atualizada do imóvel")),
+            Campo("prenotacoes", "Títulos prenotados pendentes (Livro 1)", largura="inteira", obrigatorio=False),
+            Campo("conteudo", "Conteúdo conferido para a certidão (transcrição, ônus, dados do assento)", "area", largura="inteira", obrigatorio=False),
         ], [
-            Requisito("prazo", "Expedição no prazo legal (até 4 horas a 5 dias, conforme a espécie)", f"{LRP}, art. 19, §10"),
+            Requisito("prazo", "Expedição no prazo legal do art. 19, §10: 4 horas (inteiro teor eletrônico com nº da matrícula), 1 dia (situação jurídica) ou 5 dias (demais)", f"{LRP}, art. 19, §10"),
         ]),
     ],
     titulo_documento="Certidão de matrícula",

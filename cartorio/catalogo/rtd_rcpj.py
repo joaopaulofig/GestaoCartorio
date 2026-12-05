@@ -85,8 +85,11 @@ certidao_rtd = TipoAto(
     objeto="Requerente: {requerente}; pedido nº {protocolo_numero}; tipo da certidão: {tipo}",
     etapas=[Etapa("Pedido", "", [Campo("requerente", "Requerente (nome)", largura="inteira"), Campo("requerente_doc", "CPF/CNPJ do requerente", "doc", pessoal=True),
                                  Campo("registro_ref", "Nº do registro", obrigatorio=False),
-                                 Campo("tipo", "Tipo", "opcoes", opcoes=["Inteiro teor", "Positiva (breve relato)", "Negativa"])],
-                  [Requisito("localizado", "Registro localizado", LRP)])],
+                                 Campo("tipo", "Tipo", "opcoes", opcoes=["Inteiro teor", "Positiva (breve relato)", "Negativa"]),
+                                 Campo("objeto_busca", "Negativa: nome/CPF pesquisado", largura="inteira", quando=("tipo", "Negativa")),
+                                 Campo("periodo", "Negativa: período", quando=("tipo", "Negativa")),
+                                 Campo("anotacoes", "Averbações/anotações à margem a constar", "area", largura="inteira", obrigatorio=False), Campo("conteudo", "Conteúdo conferido para a certidão (transcrição, ônus, dados do assento)", "area", largura="inteira", obrigatorio=False)],
+                  [Requisito("localizado", "Registro localizado", LRP, quando=("tipo", ("Inteiro teor", "Positiva (breve relato)", "Positiva")))])],
     titulo_documento="Certidão", documento="CERTIFICO, em {tipo}, o registro nº {registro_ref} deste Registro de Títulos e Documentos.",
 )
 
@@ -162,8 +165,10 @@ certidao_pj = TipoAto(
     etapas=[Etapa("Pedido", "", [Campo("requerente", "Requerente (nome)", largura="inteira"), Campo("requerente_doc", "CPF/CNPJ do requerente", "doc", pessoal=True),
                                  Campo("registro_ref", "Nº do registro", obrigatorio=False),
                                  Campo("tipo", "Tipo", "opcoes", opcoes=["Inteiro teor", "Positiva", "Negativa"]),
-                                 Campo("periodo_anos", "Período pesquisado (anos)", "numero")],
-                  [Requisito("localizado", "Registro localizado", LRP)])],
+                                 Campo("periodo_anos", "Período pesquisado (anos)", "numero"),
+                                 Campo("objeto_busca", "Negativa: denominação/CNPJ pesquisado", largura="inteira", quando=("tipo", "Negativa")),
+                                 Campo("anotacoes", "Averbações/anotações à margem a constar", "area", largura="inteira", obrigatorio=False), Campo("conteudo", "Conteúdo conferido para a certidão (transcrição, ônus, dados do assento)", "area", largura="inteira", obrigatorio=False)],
+                  [Requisito("localizado", "Registro localizado", LRP, quando=("tipo", ("Inteiro teor", "Positiva (breve relato)", "Positiva")))])],
     titulo_documento="Certidão", documento="CERTIFICO, em {tipo}, o registro nº {registro_ref} deste Registro Civil de Pessoas Jurídicas.",
 )
 
