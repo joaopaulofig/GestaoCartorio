@@ -206,7 +206,7 @@ averbacao_rc = TipoAto(
             Campo("especie", "Espécie", "opcoes", opcoes=["Divórcio", "Reconhecimento de paternidade/maternidade", "Alteração de prenome (LRP art. 56)",
                                                          "Alteração de sobrenome (LRP art. 57)", "Alteração de gênero", "Retificação administrativa (LRP art. 110)", "Outra"]),
             Campo("titulo", "Título que embasa a averbação (sentença, escritura, requerimento)", largura="inteira"),
-            Campo("texto", "Texto da averbação", "area", largura="inteira"),
+            Campo("texto", "Texto da averbação", "area", largura="inteira", quando=("especie", "Outra")),
         ], [
             Requisito("titulo_habil", "Título hábil apresentado (mandado, escritura, requerimento conforme o caso)", LRP),
             Requisito("certidoes_prenome", "Alteração de prenome/gênero: certidões e documentos exigidos pelo CNN e comunicação aos órgãos", CNN,
@@ -250,3 +250,17 @@ certidao_rc = TipoAto(
 )
 
 TIPOS = [nascimento, obito, casamento, averbacao_rc, certidao_rc]
+
+
+# ---- minutas padronizadas com cláusulas selecionáveis (cartorio/catalogo/clausulas.py)
+from . import clausulas as CL  # noqa: E402
+from .minutas import etapa_minuta  # noqa: E402
+
+for _t, _cl, _titulo, _doc in [
+    (nascimento, CL.RCPN_NASC, "Minuta do assento de nascimento", "Registro de nascimento nº {numero_ato}, Livro A, folha {folha}. {clausulas_minuta}"),
+    (obito, CL.RCPN_OBITO, "Minuta do assento de óbito", "Registro de óbito nº {numero_ato}, Livro C, folha {folha}. {clausulas_minuta}"),
+    (casamento, CL.RCPN_CAS, "Minuta do assento de casamento", "Registro de casamento nº {numero_ato}, Livro B, folha {folha}. {clausulas_minuta}"),
+    (averbacao_rc, CL.RCPN_AV, "Minuta da averbação", "{clausulas_minuta}"),
+]:
+    _t.etapas.append(etapa_minuta(_titulo, "Marque as cláusulas aplicáveis e preencha os dados de cada uma; o texto é gerado automaticamente.", _cl))
+    _t.clausulas, _t.documento = _cl, _doc

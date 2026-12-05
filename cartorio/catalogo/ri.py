@@ -88,7 +88,8 @@ registro_cv = TipoAto(
         Etapa("Qualificação e minuta do registro", "Se houver exigência, emita nota devolutiva em vez de registrar.", [
             Campo("resultado", "Resultado da qualificação", "opcoes", opcoes=["Apto ao registro", "Nota devolutiva"]),
             Campo("exigencias", "Exigências (fundamentadas, uma por linha)", "area", largura="inteira", quando=("resultado", "Nota devolutiva")),
-            Campo("texto_registro", "Texto do registro (R)", "area", largura="inteira", quando=("resultado", "Apto ao registro")),
+            Campo("texto_registro", "Texto complementar do registro (opcional; entra se marcar a cláusula “Complemento”)", "area", largura="inteira",
+                  obrigatorio=False, quando=("resultado", "Apto ao registro")),
         ], [
             Requisito("qualificacao", "Qualificação registral concluída pelo oficial/substituto", f"{LRP}, arts. 188 e 198"),
         ], lambda d: ["Com nota devolutiva, use o ato “Nota devolutiva”: o registro não pode ser selado"] if d.get("resultado") == "Nota devolutiva" else []),
@@ -126,7 +127,7 @@ averbacao = TipoAto(
             Campo("valor_averbacao", "Valor declarado (R$)", "dinheiro", quando=("com_valor", "Sim")),
             Campo("habite_se", "Nº do habite-se", quando=("especie", "Construção")),
             Campo("cnd_inss", "CND de obra (CNO/SERO) ou dispensa legal", quando=("especie", "Construção")),
-            Campo("texto_averbacao", "Texto da averbação (AV)", "area", largura="inteira"),
+            Campo("texto_averbacao", "Texto da averbação (AV)", "area", largura="inteira", quando=("especie", "Outra")),
         ], [
             Requisito("documento_habil", "Documento hábil à averbação apresentado", f"{LRP}, art. 246"),
             Requisito("construcao_docs", "Habite-se e regularidade previdenciária da obra", "Lei 8.212/1991, art. 47, II; LRP, art. 247-A",
@@ -173,7 +174,6 @@ nota_devolutiva = TipoAto(
     etapas=[
         Etapa("Exigências", "", [
             Campo("prenotacao", "Nº da prenotação", "numero"),
-            Campo("exigencias", "Exigências (uma por linha, cada uma com o fundamento legal)", "area", largura="inteira"),
             Campo("prazo_cumprimento", "Prazo para cumprimento (dias úteis)", "numero"),
         ], [
             Requisito("todas", "Todas as exigências formuladas de uma só vez", f"{LRP}, art. 198"),
@@ -237,3 +237,28 @@ certidao_ri = TipoAto(
 )
 
 TIPOS = [prenotacao, registro_cv, averbacao, abertura_matricula, nota_devolutiva, certidao_ri]
+
+
+# ---- minutas padronizadas com cláusulas selecionáveis (cartorio/catalogo/clausulas.py)
+from . import clausulas as CL  # noqa: E402
+from .minutas import Clausula, etapa_minuta  # noqa: E402,F401
+
+
+def _uma_exigencia(d: dict) -> list[str]:
+    from .minutas import escolhida
+    n = sum(1 for c in CL.RI_NOTA if not c.fixa and escolhida(c, d))
+    return [] if n else ["Marque ao menos uma exigência para a nota devolutiva"]
+
+
+for _t, _cl, _estilo, _titulo, _regra in [
+    (registro_cv, CL.RI_REG_CV, "corrido", "Minuta do registro (R)", None),
+    (averbacao, CL.RI_AV, "corrido", "Minuta da averbação (AV)", None),
+    (abertura_matricula, CL.RI_MAT, "corrido", "Minuta da matrícula", None),
+    (nota_devolutiva, CL.RI_NOTA, "itens", "Exigências da nota devolutiva", _uma_exigencia),
+]:
+    _t.etapas.append(etapa_minuta(_titulo, "Marque as cláusulas aplicáveis e preencha os dados de cada uma; o texto é gerado automaticamente.", _cl, regra=_regra))
+    _t.clausulas, _t.estilo_clausulas = _cl, _estilo
+registro_cv.documento = "{clausulas_minuta}"
+averbacao.documento = "{clausulas_minuta}"
+abertura_matricula.documento = "{clausulas_minuta}"
+nota_devolutiva.documento = "NOTA DEVOLUTIVA\n{clausulas_minuta}"

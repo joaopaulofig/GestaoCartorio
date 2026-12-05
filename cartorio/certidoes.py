@@ -208,7 +208,10 @@ def prazo(tipo: str, dados: dict, inicio: date, extras: set[date]) -> tuple[date
 
 def modelo(tipo: str, dados: dict, padrao: str) -> str:
     e = especie(tipo, dados)
-    return (e.modelo + RODAPE) if e else padrao
+    if e:
+        return e.modelo + RODAPE
+    from .catalogo import minutas, tipo as tipo_ato
+    return minutas.aplicar(padrao, tipo_ato(tipo), dados)
 
 
 def preparar_dados(dados: dict, serv=None) -> dict:
@@ -218,6 +221,7 @@ def preparar_dados(dados: dict, serv=None) -> dict:
     for k in ("conteudo", "anotacoes", "prenotacoes"):
         if not str(d.get(k) or "").strip():
             d[k] = "nenhuma" if k != "conteudo" else "(transcrever/anexar o conteúdo conferido)"
+    d.setdefault("data_hoje", date.today().strftime("%d/%m/%Y"))
     d.setdefault("objeto_busca", d.get("requerente", ""))
     if serv is not None:
         cidade = serv["municipio"] if "municipio" in serv.keys() else ""

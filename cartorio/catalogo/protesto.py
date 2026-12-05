@@ -206,3 +206,16 @@ retirada = TipoAto(
 )
 
 TIPOS = [protocolizacao, lavratura, pagamento, retirada, cancelamento, certidao_prot]
+
+
+# ---- minutas padronizadas com cláusulas selecionáveis (cartorio/catalogo/clausulas.py)
+from . import clausulas as CL  # noqa: E402
+from .minutas import etapa_minuta  # noqa: E402
+
+for _t, _cl, _titulo, _doc in [
+    (protocolizacao, CL.PROT_INT, "Minuta da intimação", "INTIMAÇÃO – Protocolo nº {numero_ato}.\n{clausulas_minuta}"),
+    (lavratura, CL.PROT_LAV, "Minuta do instrumento de protesto", "INSTRUMENTO DE PROTESTO – Livro {livro}, folha {folha}.\n{clausulas_minuta}"),
+    (cancelamento, CL.PROT_CANC, "Minuta do cancelamento", "{clausulas_minuta}"),
+]:
+    _t.etapas.append(etapa_minuta(_titulo, "Marque as cláusulas aplicáveis e preencha os dados de cada uma; o texto é gerado automaticamente.", _cl))
+    _t.clausulas, _t.estilo_clausulas, _t.documento = _cl, "itens" if _t is protocolizacao else "corrido", _doc
