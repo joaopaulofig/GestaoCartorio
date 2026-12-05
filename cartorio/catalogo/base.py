@@ -97,6 +97,9 @@ class TipoAto:
     referencia: tuple[str, str] | None = None  # (ato de origem, campo) cujo selo vai na tag <referenteSelo>
     origem_siex: str = ""  # campo que define a origem (1 balcão, 2 site, 3 central, 4 distribuidor)
     siex_extra: Callable[[dict], dict] | None = None  # tags adicionais do selo (ex.: tipo de intimação, motivo do cancelamento)
+    # ---- minutas padronizadas (cartorio/catalogo/minutas.py): cláusulas fixas/opcionais que geram o texto em {clausulas_minuta}
+    clausulas: list = field(default_factory=list)
+    estilo_clausulas: str = "corrido"  # corrido (assentos), itens (exigências/instrumentos) ou clausula (CLÁUSULA PRIMEIRA…)
 
     def todas_etapas(self) -> list[Etapa]:
         return self.etapas
@@ -180,6 +183,11 @@ def validar_tudo(tipo: TipoAto, dados: dict, checklist: dict) -> dict[int, list[
         e = validar_etapa(tipo, i, dados, checklist)
         if e:
             res[i] = e
+    if not res and tipo.clausulas:
+        from .minutas import validar as validar_clausulas
+        e = validar_clausulas(tipo, dados)
+        if e:
+            res[len(tipo.etapas) - 1] = e
     if not res and tipo.regra_final:
         e = tipo.regra_final(dados)
         if e:

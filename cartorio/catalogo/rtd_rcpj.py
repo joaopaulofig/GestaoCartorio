@@ -174,3 +174,17 @@ certidao_pj = TipoAto(
 
 TIPOS_RTD = [registro_rtd, notificacao, certidao_rtd]
 TIPOS_RCPJ = [registro_pj, averbacao_pj, certidao_pj]
+
+
+# ---- minutas padronizadas com cláusulas selecionáveis (cartorio/catalogo/clausulas.py)
+from . import clausulas as CL  # noqa: E402
+from .minutas import etapa_minuta  # noqa: E402
+
+for _t, _cl, _titulo in [
+    (registro_rtd, CL.RTD_REG, "Minuta do registro"),
+    (notificacao, CL.RTD_NOTIF, "Minuta da certidão de notificação"),
+    (registro_pj, CL.RCPJ_CONST, "Minuta do registro da pessoa jurídica (LRP art. 120)"),
+    (averbacao_pj, CL.RCPJ_AV, "Minuta da averbação"),
+]:
+    _t.etapas.append(etapa_minuta(_titulo, "Marque as cláusulas aplicáveis e preencha os dados de cada uma; o texto é gerado automaticamente.", _cl))
+    _t.clausulas, _t.documento = _cl, "{clausulas_minuta}"
