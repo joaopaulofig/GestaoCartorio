@@ -34,6 +34,10 @@ def automaticos(codigo: str) -> tuple[str, ...]:
         base += ("livro_ref",)
     if codigo == "PROT-APONT":
         base = ("data_protocolo",)
+    from . import catalogo
+    t = catalogo.tipo(codigo)
+    if t and t.referencia == ("RI-PREN", "prenotacao"):
+        base += ("prenotacao",)  # gerada pelo sistema na etapa 1 do fluxo
     return base
 
 

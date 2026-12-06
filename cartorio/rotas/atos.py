@@ -80,7 +80,7 @@ async def novo_protocolo(request: Request):
     tipo = f.get("tipo", "")
     if tipo and catalogo.tipo(tipo):
         aid = servicos.criar_ato(con, u, pid, tipo, ip_de(request))
-        return voltar(f"/atos/{aid}/etapa/0", ok="Protocolo aberto. Preencha o passo a passo do ato.")
+        return voltar(_inicio_do_fluxo(con, aid), ok="Protocolo aberto. Siga as 7 etapas do serviço.")
     return voltar(f"/protocolos/{pid}", ok="Protocolo aberto.")
 
 
@@ -114,7 +114,7 @@ async def adicionar_ato(request: Request, pid: int):
     u = exigir(request, "protocolo.criar")
     f = await form_de(request)
     aid = servicos.criar_ato(con, u, pid, f.get("tipo", ""), ip_de(request))
-    return voltar(f"/atos/{aid}/etapa/0")
+    return voltar(_inicio_do_fluxo(con, aid))
 
 
 @router.get("/protocolos/{pid}/recibo")
@@ -135,6 +135,13 @@ def recibo(request: Request, pid: int):
 
 # ------------------------------------------------------------------ passo a passo
 
+def _inicio_do_fluxo(con, aid: int) -> str:
+    """Todo serviço (menos o balcão) começa e segue pelo fluxo de 7 etapas; o passo a passo do ato é só um formulário dentro dele."""
+    from .. import fluxo
+    p = fluxo.proc_do_ato(con, aid)
+    return f"/procedimentos/{p['id']}/fluxo/1" if p else f"/atos/{aid}/revisao"
+
+
 def _do_balcao(con, a):
     if a["tipo"] in catalogo.TIPOS_BALCAO:
         at = um(con, "SELECT id FROM atendimentos WHERE protocolo_id = ?", a["protocolo_id"])
@@ -147,9 +154,7 @@ def ato(request: Request, aid: int):
     con, u, a, t = _ato_e_tipo(request, aid)
     if (r := _do_balcao(con, a)) is not None:
         return r
-    if a["situacao"] == "rascunho" and pode(u, "ato.editar"):
-        return voltar(f"/atos/{aid}/etapa/{min(a['etapa'], len(t.etapas) - 1)}" if a["etapa"] < len(t.etapas) else f"/atos/{aid}/revisao")
-    return voltar(f"/atos/{aid}/revisao")
+    return voltar(_inicio_do_fluxo(con, aid))
 
 
 def _ctx_etapa(con, a, t, idx: int, erros=None):
@@ -162,7 +167,11 @@ def _ctx_etapa(con, a, t, idx: int, erros=None):
         else:
             status.append("atual" if i == idx else "futura")
     anexos = todos(con, "SELECT * FROM anexos WHERE ato_id = ? ORDER BY id", a["id"])
-    return dict(a=a, t=t, idx=idx, etapa=t.etapas[idx], dados=dados, check=check, erros=erros or [], status=status,
+    from .. import fluxo
+    proc = fluxo.proc_do_ato(con, a["id"])
+    fase = fluxo.fase_da_etapa(t, idx)
+    flow = dict(p=proc, st=fluxo.situacao(con, proc), n=fase, fase=fase, telas=fluxo.telas_da_fase(t, fase)) if proc else dict(p=None, st=None, n=2, fase=2, telas=[])
+    return dict(**flow, a=a, t=t, idx=idx, etapa=t.etapas[idx], dados=dados, check=check, erros=erros or [], status=status,
                 ESTADOS=ESTADOS_REQUISITO, ativo=ativo, anexos=anexos, importar=notas.aplica(t.codigo),
                 automaticos=vinculos.automaticos(t.codigo))
 
@@ -189,9 +198,12 @@ async def etapa_salvar(request: Request, aid: int, idx: int):
         return pagina(request, "atos/etapa.html", editavel=True, **_ctx_etapa(con, a, t, idx, erros))
     if f.get("acao") == "salvar":
         return voltar(f"/atos/{aid}/etapa/{idx}", ok="Etapa salva.")
-    if idx + 1 < len(t.etapas):
-        return voltar(f"/atos/{aid}/etapa/{idx + 1}", ok=f"Etapa “{t.etapas[idx].titulo}” concluída.")
-    return voltar(f"/atos/{aid}/revisao", ok="Todas as etapas concluídas. Revise e envie para conferência.")
+    from .. import fluxo
+    fase = fluxo.fase_da_etapa(t, idx)
+    if idx + 1 < len(t.etapas) and fluxo.fase_da_etapa(t, idx + 1) == fase:
+        return voltar(f"/atos/{aid}/etapa/{idx + 1}", ok=f"“{t.etapas[idx].titulo}” concluído.")
+    proc = fluxo.proc_do_ato(con, aid)
+    return voltar(f"/procedimentos/{proc['id']}/fluxo/{fase}" if proc else f"/atos/{aid}/revisao", ok=f"“{t.etapas[idx].titulo}” concluído.")
 
 
 @router.post("/atos/{aid}/anexos")

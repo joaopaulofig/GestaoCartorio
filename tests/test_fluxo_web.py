@@ -12,10 +12,21 @@ def _id(r, padrao):
     return int(m.group(1))
 
 
+def _ato_da_url(r) -> int:
+    """O atendimento novo abre no fluxo de 7 etapas (/procedimentos/{id}/fluxo/1); devolve o id do ato desse procedimento."""
+    from cartorio.config import config
+    from cartorio.db import conectar
+    con = conectar(config.banco)
+    try:
+        return con.execute("SELECT ato_id FROM procedimentos WHERE id = ?", (_id(r, r"/procedimentos/(\d+)/fluxo/1"),)).fetchone()["ato_id"]
+    finally:
+        con.close()
+
+
 def _abrir(c, atr, tipo):
     r = c.post("/protocolos/novo", {"atribuicao": atr, "tipo": tipo, "apresentante_id": "1", "descricao": "teste"})
     assert r.status_code == 200, r.text[:500]
-    return _id(r, r"/atos/(\d+)/etapa/0")
+    return _ato_da_url(r)
 
 
 
@@ -68,13 +79,16 @@ def _preencher_tudo(c, aid, tipo_codigo, extra=None):
     """Preenche cada etapa com valores válidos e marca os requisitos como atendidos."""
     t = catalogo.tipo(tipo_codigo)
     if tipo_codigo in ("RI-REG-CV", "RI-AV"):
+        # a prenotação é gerada pelo sistema na etapa 1 do fluxo (o número não se digita)
         from cartorio.config import config
         from cartorio.db import conectar
         con = conectar(config.banco)
-        existe = con.execute("SELECT 1 FROM atos WHERE tipo = 'RI-PREN' AND numero_ato = '1' AND situacao = 'selado'").fetchone()
+        pid = con.execute("SELECT id FROM procedimentos WHERE ato_id = ?", (aid,)).fetchone()["id"]
+        con.execute("UPDATE protocolos SET descricao = 'Título apresentado para registro, com os documentos anexos' WHERE id = (SELECT protocolo_id FROM atos WHERE id = ?)", (aid,))
+        con.commit()
         con.close()
-        if not existe:
-            criar_origem("RI-PREN", "1")
+        r = c.post(f"/procedimentos/{pid}/fluxo/1/concluir")
+        assert "Prenotação" in r.text or "Etapa 1" in r.text
     valores = {"cpf": "529.982.247-25", "cnpj": "11.222.333/0001-81", "doc": "529.982.247-25", "data": "2020-01-10",
                "dinheiro": "150000,00", "numero": "1", "email": "a@b.com", "hora": "09:30", "cep": "59650-000",
                "telefone": "(84) 99999-0000", "matricula": "1", "uf": "RN"}
@@ -274,7 +288,7 @@ def test_ri_prenotacao_e_registro_na_matricula(cliente):
     assert "eficácia até" in cliente.get(f"/protocolos/{pid}").text
     # registro na matrícula 1
     r = cliente.post(f"/protocolos/{pid}/atos", {"tipo": "RI-REG-CV"})
-    aid2 = _id(r, r"/atos/(\d+)/etapa/0")
+    aid2 = _ato_da_url(r)
     _preencher_tudo(cliente, aid2, "RI-REG-CV", {0: {"prenotacao": pren, "matricula": "1"}, 3: {"resultado": "Apto ao registro"}})
     _qualificar(cliente, aid2)
     cliente.post(f"/atos/{aid2}/enviar")

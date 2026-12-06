@@ -254,6 +254,9 @@ def calcular(con, ato, gratuito: bool | None = None, opcoes: dict | None = None)
     gratis = bool(ato["gratuito"] if gratuito is None else gratuito)
     lista = t.servicos(d) if t.servicos else []
     lista += _postergados(con, t, d)
+    if d.get("_pren_embutida"):  # a prenotação gerada na etapa 1 é cobrada junto com o serviço (Tabela TJRN 2600103)
+        from .catalogo.base import S
+        lista.append(S("2600103", status=1, rotulo="Prenotação / exame / qualificação / cálculo (Livro 1)"))
     memoria = emolumentos.calcular(con, serv["iss_percentual"], lista, gratis, op.get("redutor") or None, float(op.get("cortesia_pct") or 0),
                                    op.get("extra") or {}, op.get("adicionais") or [], postergado=d.get("postergar") == "Sim")
     return memoria

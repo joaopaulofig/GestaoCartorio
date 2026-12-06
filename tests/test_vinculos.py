@@ -88,9 +88,9 @@ def test_titulo_baixado_sai_do_painel_de_prazos(ambiente, con):
 
 
 def test_registro_com_prenotacao_inexistente_e_barrado(ambiente, con):
-    u, aid = _novo(con, "RI-REG-CV")
-    erros = servicos.salvar_etapa(con, u, aid, 0, {"prenotacao": "777", "matricula": "1", "titulo": "Escritura"})
-    assert any("não existe prenotação selada" in e for e in erros)
+    from cartorio.vinculos import erros as vinc
+    # o número não é digitado (o sistema o gera na etapa 1); a regra de vínculo continua barrando número inexistente em dados importados
+    assert any("não existe prenotação selada" in m for _c, m in vinc(con, "RI-REG-CV", {"prenotacao": "777", "matricula": "1", "titulo": "Escritura"}))
 
 
 def test_registro_com_transmitente_que_nao_e_o_titular_quebra_continuidade(ambiente, con):

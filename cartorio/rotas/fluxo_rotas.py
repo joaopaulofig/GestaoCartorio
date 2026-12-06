@@ -73,6 +73,8 @@ def etapa(request: Request, proc_id: int, n: int):
     if not p:
         return voltar("/tarefas", erro="Procedimento não encontrado.")
     if not fluxo.aplica(p):
+        if p["entregue_documento"] == fluxo.EMBUTIDA:
+            return voltar(_dest(fluxo.proc_do_ato(con, p["ato_id"])["id"], 1))
         return voltar(f"/atos/{p['ato_id']}/procedimento", erro="Serviço do balcão: segue o atendimento próprio, fora das 7 etapas.")
     if not 1 <= n <= 7:
         return voltar(_dest(proc_id))
@@ -83,12 +85,17 @@ def etapa(request: Request, proc_id: int, n: int):
     prot = um(con, "SELECT pt.*, pe.nome AS apresentante_nome, pe.documento AS apresentante_doc FROM protocolos pt LEFT JOIN pessoas pe ON pe.id = pt.apresentante_id WHERE pt.id = ?", ato["protocolo_id"])
     ctx: dict = dict(p=p, ato=ato, st=st, n=n, t=t, prot=prot, nome_ato=t.nome, rotulos=fluxo.ROTULOS.get(p["atribuicao"], {}), NOMES=fluxo.NOMES,
                      contr=fluxo.contraditorio(con, p), avisos_contr=[c["aviso"] for c in fluxo.contraditorio(con, p) if c["aviso"]])
+    for g in (2, 3, 4):
+        ctx[f"telas{g}"] = [{"i": i, "titulo": t.etapas[i].titulo, "feita": i < ato["etapa"]} for i in fluxo.telas_da_fase(t, g)]
+    ctx["dados"] = servicos.dados_de(ato)
+    ctx["vai_prenotar"] = fluxo.tem_prenotacao(p["tipo"])
     if n == 1:
         ctx["precota"] = fluxo.precota(con, ato)
     elif n == 2:
-        ctx["pendencias"] = sum(servicos.pendencias(ato).values(), []) if ato["situacao"] == "rascunho" else []
+        ctx["pendencias"] = fluxo.pendencias_da_fase(ato, 2) if ato["situacao"] == "rascunho" else []
     elif n == 3:
         ctx["q"] = ql.situacao(con, p) if ql.exige_qualificacao(p["tipo"]) else None
+        ctx["pend3"] = fluxo.pendencias_da_fase(ato, 3) if ato["situacao"] == "rascunho" else []
     elif n == 4:
         ult = fluxo.minuta_atual(con, p)
         f = st["f"]
@@ -99,6 +106,7 @@ def etapa(request: Request, proc_id: int, n: int):
         else:
             texto = fluxo.texto_inicial(con, p, ato)
         existentes, novo = fluxo.prever_matricula(con, ato, texto, codigos, ids)
+        ctx["pend4"] = fluxo.pendencias_da_fase(ato, 4) if ato["situacao"] == "rascunho" else []
         ctx.update(ult=ult, texto=texto, ids=ids, codigos=codigos, possiveis=fluxo.signatarios_possiveis(con), existentes=existentes, novo=novo,
                    rodape=fluxo.rodape(con, ids, codigos).replace(fluxo.RODAPE, ""), matricula=fluxo.matricula_atual(con, ato)[0],
                    desatualizada=bool(ult and acervo.minuta_desatualizada(con, p)), colunas=int(ql.parametro(con, "par_colunas_linha")),

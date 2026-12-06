@@ -30,3 +30,11 @@ Parâmetro **Fluxo único em 7 etapas** (Administração → Parâmetros): *obri
 - **Comparação do escaneado**: confere o número de folhas do PDF e a última linha lida; leitura automática da imagem depende de integração com o escâner (PEND-FL-02).
 - **Prioridade do contraditório** pela ordem de cadastro no sistema (PEND-FL-04).
 - Texto das minutas continua pendente de revisão do oficial (ver `cartorio/catalogo/clausulas.py`).
+
+## Unificação (v10): um único procedimento por serviço
+- **Prenotação é a etapa 1.** No RI, ao concluir a etapa 1 o sistema gera o nº da prenotação (numeração atômica do Livro 1, PR 14), grava a prenotação com data e hora e a vincula ao serviço. O número não se digita em lugar nenhum (o campo aparece como "Gerado pelo sistema"). O título é preenchido com a descrição do que foi entregue.
+- **Prenotação e nota devolutiva deixam de ser itens do menu do RI.** Continuam existindo no Livro 1 e nos prazos, mas o serviço é um só (compra e venda, averbação, abertura de matrícula, certidão...). A nota devolutiva sai do exame (etapa 3).
+- **O passo a passo antigo deixou de ser um caminho à parte.** As telas de partes, imóvel e declarações continuam, mas abrem de dentro das etapas 2, 3 e 4 do fluxo, com a mesma linha 1 a 7 no topo; ao terminar voltam à etapa. Novo atendimento já abre na etapa 1.
+- **Cobrança única:** o emolumento da prenotação (Tabela TJRN 2600103) entra na cobrança do serviço e é pago na etapa 5.
+- **Pendência para o oficial (PEND-FL-06):** a prenotação passa a ter número e data na etapa 1, antes do pagamento. A LRP art. 206-A admite prenotar com pagamento posterior do saldo, mas o oficial deve confirmar se quer exigir depósito prévio.
+- **Protesto:** apontamento, lavratura, pagamento, retirada e cancelamento continuam sendo atos encadeados do mesmo título (cada um com as 7 etapas), porque a lei os trata como atos distintos no tempo.

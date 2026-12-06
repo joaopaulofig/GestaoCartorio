@@ -67,8 +67,49 @@ def obrigatorio(con) -> bool:
     return qualificacao.parametro(con, "par_fluxo_sete_etapas") == "obrigatorio"
 
 
+EMBUTIDA = "EMBUTIDA"
+
+
 def aplica(proc) -> bool:
-    return proc["tipo"] not in catalogo.TIPOS_BALCAO
+    """Balcão tem atendimento próprio; a prenotação embutida é a etapa 1 do procedimento do serviço, não um serviço à parte."""
+    return proc["tipo"] not in catalogo.TIPOS_BALCAO and proc["entregue_documento"] != EMBUTIDA
+
+
+def fase_da_etapa(t, idx: int) -> int:
+    """Etapa do fluxo a que pertence cada tela do formulário do ato: partes e imóvel (2), resultado da qualificação (3), minuta e declarações (4)."""
+    titulo = t.etapas[idx].titulo
+    if titulo.startswith("Qualificação e minuta"):
+        return 3
+    if titulo.startswith(("Minuta", "Leitura", "Assinatura")):
+        return 4
+    return 2
+
+
+def telas_da_fase(t, fase: int) -> list[int]:
+    return [i for i in range(len(t.etapas)) if fase_da_etapa(t, i) == fase]
+
+
+def pendencias_da_fase(ato, fase: int) -> list[str]:
+    t = catalogo.tipo(ato["tipo"])
+    pend = servicos.pendencias(ato)
+    return [m for i, ms in pend.items() if i < len(t.etapas) and fase_da_etapa(t, i) == fase for m in ms]
+
+
+def tem_prenotacao(tipo: str) -> bool:
+    t = catalogo.tipo(tipo)
+    return bool(t and t.referencia == ("RI-PREN", "prenotacao"))
+
+
+def proc_do_ato(con, ato_id: int):
+    """Procedimento do ato, criado na hora quando ainda não existe."""
+    r = um(con, "SELECT * FROM procedimentos WHERE ato_id = ?", ato_id)
+    if not r:
+        pr.sincronizar(con)
+        r = um(con, "SELECT * FROM procedimentos WHERE ato_id = ?", ato_id)
+    if r and r["entregue_documento"] == EMBUTIDA:  # a prenotação embutida é a etapa 1 do serviço: abre o procedimento do serviço
+        filho = um(con, "SELECT * FROM procedimentos WHERE pai_id = ? ORDER BY id LIMIT 1", r["id"])
+        r = filho or r
+    return r
 
 
 def garantir(con, proc_id: int):
@@ -101,7 +142,7 @@ def feitas(con, proc) -> dict[int, bool]:
     e1 = bool(f["etapa1_em"]) or selado or _pai_prenotado(con, proc)
     e2 = bool(f["etapa2_em"]) or selado
     ql_ok = (not qualificacao.exige_qualificacao(proc["tipo"]) and e2) or (proc["qualificacao_ok_rodada"] == proc["rodada"] and proc["qualificacao_ok_rodada"] > 0) or selado
-    e3 = ql_ok and e2
+    e3 = ql_ok and e2 and (selado or not pendencias_da_fase(ato, 3))
     e4 = bool(f["etapa4_em"]) or selado
     return {1: e1, 2: e2 and e1, 3: e3 and e1, 4: e4 and e3 and e1, 5: selado, 6: bool(f["digitalizacao_em"]) and selado, 7: bool(proc["entrega_em"]) and selado}
 
@@ -164,11 +205,59 @@ def concluir_1(con, u, proc_id: int, ip: str = "") -> None:
         raise ErroEtapa("Informe o apresentante do título (Pessoas) antes de concluir a prenotação.")
     if len((prot["descricao"] or "").strip()) < 10:
         raise ErroEtapa("Descreva o que foi entregue (mínimo de 10 caracteres) no protocolo.")
-    pc = precota(con, ato)
     with transacao(con):
+        numero = prenotar(con, u, p, ato, prot, ip)
+        ato = _ato(con, p)
+        pc = precota(con, ato)
         garantir(con, proc_id)
         con.execute("UPDATE fluxo SET etapa1_em = COALESCE(etapa1_em, ?), etapa1_por = ?, precota = ? WHERE procedimento_id = ?", (agora(), u["id"], pc["total"], proc_id))
-        _registrar(con, u, proc_id, "etapa1", f"Prenotação concluída; precota {pc['total']} centavos" + ("" if pc["ok"] else " (estimativa indisponível)"), ip)
+        _registrar(con, u, proc_id, "etapa1", (f"Prenotação nº {numero} gerada pelo sistema; " if numero else "Protocolo conferido; ") + f"precota {pc['total']} centavos"
+                   + ("" if pc["ok"] else " (estimativa indisponível)"), ip)
+
+
+def prenotar(con, u, proc, ato, prot, ip: str = "") -> str:
+    """RI: gera a prenotação (Livro 1) na etapa 1, numerada pelo sistema, e a vincula ao serviço. Sem digitação do número.
+
+    A prenotação é gravada como ato do Livro 1 já lavrado, ligado ao mesmo protocolo e escondido da lista de serviços: o número, a data
+    e a hora fixam a prioridade; o emolumento da prenotação entra na cobrança única do serviço (etapa 5)."""
+    if not tem_prenotacao(ato["tipo"]):
+        return ""
+    d = servicos.dados_de(ato)
+    if d.get("prenotacao") and um(con, "SELECT 1 FROM atos WHERE tipo = 'RI-PREN' AND numero_ato = ? AND situacao = 'selado'", str(d["prenotacao"])):
+        return str(d["prenotacao"])
+    if um(con, "SELECT 1 FROM encerramentos_diarios WHERE livro = 'RI-LIVRO1' AND data = ?", date.today().isoformat()):
+        raise ErroEtapa("O Livro 1 já foi encerrado hoje: a prenotação fica para o próximo dia útil.")
+    from .db import proximo_numero
+    n = proximo_numero(con, "RI-LIVRO1")
+    volume, folha = (n - 1) // servicos.FOLHAS_POR_LIVRO + 1, (n - 1) % servicos.FOLHAS_POR_LIVRO + 1
+    ap = um(con, "SELECT nome, documento FROM pessoas WHERE id = ?", prot["apresentante_id"])
+    desc = (prot["descricao"] or "").strip()
+    dados = {"apresentante": ap["nome"] if ap else "", "apresentante_doc": ap["documento"] if ap else "", "natureza_titulo": "Outro", "descricao_titulo": desc,
+             "matriculas": str(d.get("matricula") or ""), "finalidade_pren": "Análise de título", "canal": "Balcão",
+             "pagamento_opcao": "Prenotação + saldo após cálculo (LRP art. 206-A)", "_embutida": ato["id"]}
+    agora_ = agora()
+    cur = con.execute("INSERT INTO atos(protocolo_id, atribuicao, tipo, versao_catalogo, etapa, situacao, dados, livro, folha, numero_ato, criado_em, criado_por,"
+                      " conferido_por, conferido_em, concluido_em, gratuito, fundamento_gratuidade) VALUES (?,?,?,?,1,'selado',?,?,?,?,?,?,?,?,?,1,?)",
+                      (ato["protocolo_id"], "ri", "RI-PREN", catalogo.VERSAO_CATALOGO, json.dumps(dados, ensure_ascii=False), str(volume), str(folha), str(n),
+                       agora_, u["id"], u["id"], agora_, agora_, "Prenotação gerada na etapa 1 do procedimento do serviço; emolumento cobrado junto com o serviço (etapa 5)"))
+    pren_id = cur.lastrowid
+    servicos.evento(con, pren_id, u, "prenotado", f"Prenotação nº {n} gerada automaticamente na etapa 1 do procedimento {proc['numero_juridico']}")
+    novo = dict(d)
+    novo["prenotacao"] = str(n)
+    novo["_pren_embutida"] = pren_id
+    if not str(novo.get("titulo") or "").strip() and desc:
+        novo["titulo"] = desc
+    auto = list(novo.get("_auto") or [])
+    if "prenotacao" not in auto:
+        auto.append("prenotacao")
+    novo["_auto"] = auto
+    con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(novo, ensure_ascii=False), ato["id"]))
+    pa = pr.garantir(con, um(con, "SELECT * FROM atos WHERE id = ?", pren_id))
+    con.execute("UPDATE procedimentos SET entrega_em = ?, entregue_nome = 'Prenotação embutida no procedimento do serviço', entregue_documento = ?, pai_id = NULL WHERE id = ?",
+                (agora_, EMBUTIDA, pa))
+    con.execute("UPDATE procedimentos SET pai_id = ? WHERE id = ?", (pa, proc["id"]))
+    auditoria.registrar(con, "fluxo.prenotacao", u, "ato", pren_id, {"numero": n, "servico": ato["id"]}, ip)
+    return str(n)
 
 
 # ------------------------------------------------------------------ etapa 2: qualificação e contraditório
@@ -179,9 +268,9 @@ def concluir_2(con, u, proc_id: int, ip: str = "") -> list[str]:
     ato = _ato(con, p)
     if ato["situacao"] != "rascunho":
         raise ErroEtapa("O ato não está em elaboração.")
-    pend = servicos.pendencias(ato)
+    pend = pendencias_da_fase(ato, 2)
     if pend:
-        raise ErroEtapa("O passo a passo tem pendências: " + "; ".join(sum(pend.values(), [])[:5]))
+        raise ErroEtapa("Faltam dados das partes e do imóvel: " + "; ".join(pend[:5]))
     erros = [m for _c, m in vinculos.erros(con, ato["tipo"], servicos.dados_de(ato), ato["id"])]
     if erros:
         raise ErroEtapa(" ".join(erros))

@@ -22,10 +22,15 @@
 {% endmacro %}
 {% block conteudo %}
 <div class="migalha"><a href="/modulo/{{ t.atribuicao }}">{{ ATRIBUICOES[t.atribuicao][0] }}</a> › <a href="/protocolos/{{ a.protocolo_id }}">Protocolo</a> › {{ t.nome }}</div>
-<div class="cabecalho"><div><h1>{{ t.nome }}</h1><p>Etapa {{ idx + 1 }} de {{ t.etapas|length }} · <span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span></p></div></div>
-{% set ato_id = a.id %}{% set aba = "passos" %}{% include "atos/_abas_ato.html" %}
+<div class="cabecalho"><div><h1>{{ t.nome }}</h1><p>Etapa {{ fase }} de 7 do serviço · {{ etapa.titulo }} · <span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span></p></div>
+{% if p %}<div class="botoes"><a class="botao secundario" href="/procedimentos/{{ p.id }}/fluxo/{{ fase }}">Voltar à etapa {{ fase }}</a></div>{% endif %}</div>
+{% set ato_id = a.id %}{% set aba = "fluxo" %}{% include "atos/_abas_ato.html" %}
+{% if st %}{% include "procedimentos/_fluxo_linha.html" %}{% endif %}
 <div class="assistente">
-  {% include "atos/_passos.html" %}
+  <ol class="passos" aria-label="Telas desta etapa">
+  {% for i in telas %}<li class="{{ 'atual' if i == idx else ('ok' if i < a.etapa else 'futura') }}" data-n="{{ loop.index }}">{% if i <= a.etapa %}<a href="/atos/{{ a.id }}/etapa/{{ i }}">{{ t.etapas[i].titulo }}</a>{% else %}{{ t.etapas[i].titulo }}{% endif %}<small>{{ requisitos_aplicaveis(t.etapas[i], a) }} requisito(s)</small></li>
+  {% endfor %}
+  </ol>
   <div>
     {% if erros %}<div class="aviso erro" role="alert"><div><b>Corrija antes de avançar:</b><ul>{% for e in erros %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
     {% if not editavel %}<div class="aviso info">Este ato não está em elaboração (ou o seu perfil não edita atos). Os dados estão somente para consulta.</div>{% endif %}

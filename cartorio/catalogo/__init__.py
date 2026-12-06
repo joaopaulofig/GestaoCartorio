@@ -19,7 +19,8 @@ assert len(TIPOS) == len(_TODOS), "código de ato duplicado no catálogo"
 # Atos do balcão de firmas e autenticações: criados pelo próprio balcão, sem passo a passo.
 TIPOS_BALCAO: dict[str, TipoAto] = {t.codigo: t for t in balcao.TIPOS}
 # Firmas, autenticações e fichas passaram a ser feitas no balcão; os tipos antigos continuam válidos para os atos já existentes.
-FORA_DO_MENU = {"NOT-RF-SEM", "NOT-RF-AUT", "NOT-AUT", "NOT-FICHA"}
+# A prenotação é a etapa 1 do procedimento de cada serviço do RI e a nota devolutiva sai do exame (etapa 3): não são serviços à parte.
+FORA_DO_MENU = {"NOT-RF-SEM", "NOT-RF-AUT", "NOT-AUT", "NOT-FICHA", "RI-PREN", "RI-NOTA"}
 
 
 def por_atribuicao(atribuicao: str, menu: bool = True) -> list[TipoAto]:

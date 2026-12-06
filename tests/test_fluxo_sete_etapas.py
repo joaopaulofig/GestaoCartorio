@@ -190,3 +190,34 @@ def test_ri_contraditorio_trecho_e_espaco(cliente):
         r = cliente.get(f"{base}/{n}")
         assert r.status_code == 200 and "Traceback" not in r.text and f"Etapa {n}" in r.text
     assert cliente.get(f"/atos/{a1}/procedimento").status_code == 200
+
+
+def test_prenotacao_automatica_e_menu_unico(cliente):
+    """Nº da prenotação gerado pelo sistema na etapa 1; o menu do RI não lista prenotação nem nota devolutiva como serviços."""
+    cliente.entrar("oficial")
+    menu = cliente.get("/modulo/ri").text
+    assert "Registro de compra e venda" in menu and "Prenotação de título" not in menu and "Nota devolutiva (exigências)" not in menu
+    aid = _abrir(cliente, "ri", "RI-REG-CV")
+    pid = _proc(cliente, aid)
+    r = cliente.get(f"/procedimentos/{pid}/fluxo/1")
+    assert "gerado pelo sistema" in r.text and "Passo a passo</a>" not in r.text
+    con = _banco()
+    con.execute("UPDATE protocolos SET descricao = 'Escritura de compra e venda para registro'")
+    con.commit()
+    con.close()
+    r = cliente.post(f"/procedimentos/{pid}/fluxo/1/concluir")
+    assert "Etapa 1 concluída" in _msg(r)
+    con = _banco()
+    ato = con.execute("SELECT dados FROM atos WHERE id = ?", (aid,)).fetchone()
+    import json
+    d = json.loads(ato["dados"])
+    pren = con.execute("SELECT * FROM atos WHERE tipo = 'RI-PREN'").fetchone()
+    assert d["prenotacao"] == pren["numero_ato"] and d["titulo"] == "Escritura de compra e venda para registro"
+    assert pren["situacao"] == "selado"
+    con.close()
+    r = cliente.get(f"/atos/{aid}/etapa/0")
+    assert "Gerado pelo sistema" in r.text and "Etapa 2 de 7" in r.text  # o formulário do ato é uma tela da etapa 2
+    # a prenotação embutida não vira serviço à parte nas tarefas nem no fluxo
+    assert cliente.get(f"/procedimentos/{pid}/fluxo/1").status_code == 200
+    r = cliente.get("/tarefas?todas=1")
+    assert "Entregar documento" not in r.text

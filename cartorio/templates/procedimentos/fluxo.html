@@ -16,13 +16,14 @@
   <div class="grade g2">
     <div><p><b>Tipo de serviço:</b> {{ nome_ato }}</p><p><b>Apresentante:</b> {{ prot.apresentante_nome or "— não informado —" }}{% if prot.apresentante_doc %} ({{ prot.apresentante_doc }}){% endif %}</p>
     <p><b>O que foi entregue:</b> {{ prot.descricao or "— não descrito —" }}</p>
+    {% if vai_prenotar %}<p><b>Nº da prenotação (Livro 1):</b> {% if dados.prenotacao %}<span class="etiqueta e-cumprida" style="font-size:1.1rem">{{ dados.prenotacao }}</span>{% else %}<span class="suave">gerado pelo sistema ao concluir esta etapa; não se digita</span>{% endif %}</p>{% endif %}
     <p class="suave">Corrija o apresentante e a descrição em <a href="/protocolos/{{ prot.id }}">Protocolo {{ prot.numero }}</a>.</p></div>
     <div><h3>Precota (orçamento)</h3>
     {% if precota.ok %}<p style="font-size:1.4rem"><b>{{ reais(precota.total) }}</b></p><p class="suave">Estimativa pela tabela de custas do TJRN com os dados já informados; o valor final é fixado na conferência (etapa 5).</p>
     {% else %}<p class="suave">Ainda não há dados suficientes para o cálculo: {{ precota.motivo }}</p>{% endif %}
     {% if st.ok[1] and f.etapa1_em %}<p class="suave">Valor registrado ao concluir: {{ reais(f.precota) }}.</p>{% endif %}</div>
   </div>
-  {% if not st.ok[1] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/1/concluir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Concluir etapa 1 e seguir para a qualificação</button></form>{% endif %}
+  {% if not st.ok[1] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/1/concluir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{% if vai_prenotar %}Prenotar (gerar o nº) e seguir para a qualificação{% else %}Concluir etapa 1 e seguir para a qualificação{% endif %}</button></form>{% endif %}
   {% if st.ok[1] and not f.etapa1_em %}<p class="suave">Etapa já cumprida pela prenotação/selagem existente.</p>{% endif %}
 
 {% elif n == 2 %}
@@ -30,17 +31,21 @@
   <p>Preencha o passo a passo do ato com as <b>partes</b> e o <b>imóvel/objeto</b>. Ao concluir esta etapa o título entra {% if p.atribuicao == "ri" %}no <b>cadastro de contraditório</b> de cada matrícula citada{% else %}na fila de exame (esta competência não tem contraditório){% endif %}.</p>
   {% if pendencias %}<div class="aviso info"><span><b>Pendências do passo a passo:</b> {{ pendencias[:6]|join("; ") }}</span></div>{% endif %}
   {% if contr %}<table><thead><tr><th>Matrícula</th><th>Cadastrado em</th><th>Aviso</th></tr></thead><tbody>{% for c in contr %}<tr><td>{{ c.matricula }}</td><td>{{ data_br(c.cadastrado_em) }}</td><td>{{ c.aviso or "Sem outro título para o imóvel." }}</td></tr>{% endfor %}</tbody></table>{% endif %}
-  <div class="botoes"><a class="botao secundario" href="/atos/{{ ato.id }}/etapa/0">Abrir o passo a passo (partes e imóvel)</a>
+  {% if telas2 %}<h3>Dados a qualificar</h3><div class="assinantes">{% for x in telas2 %}<a class="botao {{ 'secundario' if x.feita else '' }}" href="/atos/{{ ato.id }}/etapa/{{ x.i }}">{{ "✓ " if x.feita }}{{ x.titulo }}</a>{% endfor %}</div>{% endif %}
+  <div class="botoes" style="margin-top:12px">
   {% if not st.ok[2] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/2/concluir" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Concluir qualificação</button></form>{% endif %}</div>
 
 {% elif n == 3 %}
   <p>Exame do título pelos check-lists da qualificação (guia por tipo de serviço). Todos os itens precisam estar conformes; item não conforme vira exigência fundamentada na nota devolutiva.</p>
   {% if q %}<p><b>{{ q.marcados }} de {{ q.total }}</b> itens marcados · {{ q.nao_conformes }} não conforme(s) · {% if q.positivo %}<span class="etiqueta e-cumprida">qualificação positiva</span>{% else %}<span class="etiqueta e-aberta">exame em aberto</span>{% endif %}</p>
   {% else %}<p class="suave">Este serviço não tem check-list de qualificação: a etapa se cumpre ao concluir a etapa 2.</p>{% endif %}
+  {% if pend3 %}<div class="aviso info"><span><b>Falta registrar o resultado da qualificação:</b> {{ pend3[:4]|join("; ") }}</span></div>{% endif %}
+  {% if telas3 %}<div class="assinantes">{% for x in telas3 %}<a class="botao {{ 'secundario' if x.feita else '' }}" href="/atos/{{ ato.id }}/etapa/{{ x.i }}">{{ "✓ " if x.feita }}{{ x.titulo }}</a>{% endfor %}</div>{% endif %}
   <div class="botoes"><a class="botao" href="/atos/{{ ato.id }}/procedimento#aba-qualificacao">Abrir o check-list de exame</a><a class="botao secundario" href="/procedimentos/{{ p.id }}/nota-devolutiva">Nota devolutiva</a></div>
 
 {% elif n == 4 %}
   {% if desatualizada %}<div class="aviso erro"><span>A matrícula mudou depois da minuta aprovada: salve e aprove de novo.</span></div>{% endif %}
+  {% if telas4 %}<div class="aviso {{ 'info' if pend4 else 'ok' }}"><span>Declarações e complementos do ato: {% for x in telas4 %}<a href="/atos/{{ ato.id }}/etapa/{{ x.i }}">{{ x.titulo }}</a>{{ " (pendente)" if not x.feita }}{% if not loop.last %} · {% endif %}{% endfor %}</span></div>{% endif %}
   <form method="post" action="/procedimentos/{{ p.id }}/fluxo/4/salvar" id="form-minuta"><input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="minuta-lado">
     <div><h3>Minuta do ato (editável)</h3>
