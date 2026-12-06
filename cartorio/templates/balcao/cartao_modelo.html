@@ -9,7 +9,7 @@
   <table style="margin-top:18px;width:100%;border-collapse:collapse" class="ficha">
     <tr><th>Nome</th><td colspan="3">{{ c.nome }}</td></tr>
     <tr><th>CPF</th><td>{{ c.documento }}</td><th>Nascimento</th><td>{{ data_br(c.nascimento) }}</td></tr>
-    <tr><th>Filiação</th><td colspan="3">{{ c.filiacao }}</td></tr>
+    <tr><th>Mãe</th><td colspan="3">{{ c.filiacao_mae }}</td></tr><tr><th>Pai</th><td colspan="3">{{ c.filiacao_pai }}</td></tr>
     <tr><th>Estado civil</th><td>{{ c.estado_civil }}</td><th>Nacionalidade</th><td>{{ c.nacionalidade }}</td></tr>
     <tr><th>Profissão</th><td colspan="3">{{ c.profissao }}</td></tr>
     <tr><th>Endereço</th><td colspan="3">{{ c.endereco }}</td></tr>

@@ -34,27 +34,38 @@ ITENS = {
              ("Entidades e diretorias", "/rcpj/entidades", "lista", "protocolo.ver", "/rcpj/entidades")],
 }
 
-# Menu transversal (vale para qualquer serventia): (grupo, [(rótulo, caminho, ícone, permissão, prefixo)]).
-TRANSVERSAIS = [
-    ("Atendimento", [("Novo atendimento", "/protocolos/novo", "protocolo", "protocolo.criar", "/protocolos/novo"),
-                     ("Protocolos", "/protocolos", "protocolo", "protocolo.ver", "/protocolos"),
-                     ("Pessoas", "/pessoas", "pessoa", "pessoa.ver", "/pessoas"),
-                     ("Minhas tarefas", "/tarefas", "lista", "protocolo.ver", "/tarefas"),
-                     ("Prazos", "/prazos", "livro", "protocolo.ver", "/prazos"),
-                     ("Certidões", "/certidoes", "lista", "protocolo.ver", "/certidoes"),
-                     ("Consultas", "/consultas", "lista", "protocolo.ver", "/consultas")]),
-    ("Acervo e relatórios", [("Termos de livros e volumes", "/livros", "livro", "protocolo.ver", "/livros"),
-                             ("Índices (pessoal e real)", "/indices", "lista", "protocolo.ver", "/indices"),
-                             ("Relatório mensal", "/relatorios/mensal", "lista", "caixa.relatorios", "/relatorios")]),
-    ("Financeiro e fiscal", [("Caixa", "/caixa", "caixa", "caixa.operar", "/caixa$"),
-                             ("Conciliação", "/caixa/relatorios", "lista", "caixa.relatorios", "/caixa/relatorios"),
-                             ("Notas fiscais (NFS-e)", "/fiscal/nfse", "protocolo", "nfse.ver", "/fiscal"),
-                             ("Livro diário auxiliar (caixa)", "/livro", "livro", "livro.ver", "/livro"),
-                             ("Selos (SIEX)", "/selos", "selo", "selo.ver", "/selos")]),
-    ("Centrais", [("Centrais e integrações", "/integracoes", "rede", "integracao.ver", "/integracoes")]),
-    ("Governança", [("LGPD", "/lgpd", "cadeado", "lgpd.gerir", "/lgpd"),
-                    ("Auditoria", "/auditoria", "livro", "auditoria.ver", "/auditoria")]),
-]
+# Áreas transversais (valem para qualquer serventia). Cada uma é UM item da barra lateral e abre uma tela com abas e cartões grandes:
+# chave -> (nome, ícone, descrição, [(aba, [(rótulo, caminho, ícone, permissão, prefixo que marca "ativo", descrição)])]).
+AREAS = {
+    "acompanhar": ("Acompanhar", "lista", "Tarefas, prazos, certidões, consultas, livros e índices", [
+        ("Hoje", [("Minhas tarefas", "/tarefas", "lista", "protocolo.ver", "/tarefas", "O que depende de você agora"),
+                  ("Prazos", "/prazos", "livro", "protocolo.ver", "/prazos", "Vencimentos de exigências, dúvidas e atos"),
+                  ("Certidões", "/certidoes", "lista", "protocolo.ver", "/certidoes", "Pedidos e prazos de entrega"),
+                  ("Consultas", "/consultas", "lista", "protocolo.ver", "/consultas", "Buscar atos, partes e selos")]),
+        ("Livros e relatórios", [("Termos de livros e volumes", "/livros", "livro", "protocolo.ver", "/livros", "Abertura, encerramento e volumes"),
+                                 ("Índices (pessoal e real)", "/indices", "lista", "protocolo.ver", "/indices", "Índice por nome e por imóvel"),
+                                 ("Relatório mensal", "/relatorios/mensal", "lista", "caixa.relatorios", "/relatorios", "Atos, selos e arrecadação do mês")])]),
+    "financeiro": ("Financeiro e fiscal", "caixa", "Caixa, conciliação, notas fiscais, livro diário e selos", [
+        ("Caixa", [("Caixa", "/caixa", "caixa", "caixa.operar", "/caixa$", "Receber, dar troco e fechar o dia"),
+                   ("Conciliação", "/caixa/relatorios", "lista", "caixa.relatorios", "/caixa/relatorios", "Caixa × atos × selos")]),
+        ("Fiscal", [("Notas fiscais (NFS-e)", "/fiscal/nfse", "protocolo", "nfse.ver", "/fiscal", "Notas emitidas e configuração"),
+                    ("Livro diário auxiliar (caixa)", "/livro", "livro", "livro.ver", "/livro", "Receitas e despesas do mês")]),
+        ("Selos", [("Selos (SIEX)", "/selos", "selo", "selo.ver", "/selos", "Estoque, lotes e rastreio")])]),
+    "gestao": ("Gestão e conformidade", "cadeado", "Centrais, LGPD e auditoria", [
+        ("Centrais", [("Centrais e integrações", "/integracoes", "rede", "integracao.ver", "/integracoes", "Fila de envios e credenciais")]),
+        ("LGPD e auditoria", [("LGPD", "/lgpd", "cadeado", "lgpd.gerir", "/lgpd", "Pedidos de titulares e incidentes"),
+                              ("Auditoria", "/auditoria", "livro", "auditoria.ver", "/auditoria", "Trilha de quem fez o quê")])]),
+}
+
+
+def itens_da_area(chave: str, usuario) -> list[tuple[str, list[dict]]]:
+    """Abas da área com os itens que o usuário pode abrir (aba sem item some)."""
+    out = []
+    for aba, lista in AREAS[chave][3]:
+        itens = [{"rotulo": r, "url": u, "icone": i, "descricao": d} for r, u, i, p, _m, d in lista if seguranca.pode(usuario, p)]
+        if itens:
+            out.append((aba, itens))
+    return out
 
 
 def ativas(serv) -> list[str]:
@@ -91,22 +102,34 @@ def _ativo(caminho: str, marca: str) -> bool:
 
 
 def montar_menu(serv, usuario, caminho: str) -> list[dict]:
-    """Menu lateral agrupado: transversais de atendimento, uma seção por competência ativa e o restante."""
+    """Barra lateral enxuta (uso por toque): atender, uma entrada por competência e uma por área. O resto vem em cartões e abas."""
     pode = lambda p: seguranca.pode(usuario, p)  # noqa: E731
-
-    def itens(lista):
-        return [{"rotulo": r, "url": u, "icone": i, "ativo": _ativo(caminho, m)} for r, u, i, p, m in lista if pode(p)]
-
     grupos: list[dict] = []
-    for i, (nome, lista) in enumerate(TRANSVERSAIS):
-        if nome == "Acervo e relatórios":
-            for atr in do_usuario(serv, usuario):  # seções das competências entre o atendimento e o acervo
-                it = itens(ITENS[atr])
-                if it and pode("protocolo.ver"):
-                    grupos.append({"nome": NOMES_CURTOS[atr], "competencia": atr, "itens": it})
-        it = itens(lista)
-        if it:
-            grupos.append({"nome": nome, "competencia": None, "itens": it})
+    atender = []
+    if pode("protocolo.criar"):
+        atender.append({"rotulo": "Novo atendimento", "url": "/protocolos/novo", "icone": "protocolo", "ativo": caminho == "/protocolos/novo"})
+    if pode("protocolo.ver"):
+        atender.append({"rotulo": "Protocolos", "url": "/protocolos", "icone": "lista", "ativo": caminho.startswith("/protocolos") and caminho != "/protocolos/novo"})
+    if pode("pessoa.ver"):
+        atender.append({"rotulo": "Pessoas", "url": "/pessoas", "icone": "pessoa", "ativo": caminho.startswith("/pessoas")})
+    if atender:
+        grupos.append({"nome": "Atender", "competencia": None, "itens": atender})
+    comp = []
+    if pode("protocolo.ver"):
+        for atr in do_usuario(serv, usuario):
+            info = catalogo.ATRIBUICOES[atr]
+            comp.append({"rotulo": NOMES_CURTOS[atr], "url": f"/modulo/{atr}", "icone": info[2],
+                         "ativo": competencia_da_rota(caminho) == atr or caminho.startswith(f"/modulo/{atr}")})
+    if comp:
+        grupos.append({"nome": "Competências", "competencia": "todas", "itens": comp})
+    areas = []
+    for chave, (nome, icone, _d, abas) in AREAS.items():
+        if itens_da_area(chave, usuario):
+            marcas = [m for _a, lista in abas for _r, _u, _i, _p, m, _d in lista]
+            areas.append({"rotulo": nome, "url": f"/area/{chave}", "icone": icone,
+                          "ativo": caminho == f"/area/{chave}" or any(_ativo(caminho, m) for m in marcas)})
+    if areas:
+        grupos.append({"nome": "Trabalho", "competencia": None, "itens": areas})
     return grupos
 
 

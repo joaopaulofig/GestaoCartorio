@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from .. import catalogo, notas, servicos
+from .. import catalogo, notas, preenchimento, servicos
 from .. import validacao as v
 from ..db import todos, um
 from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
@@ -23,6 +23,18 @@ def pessoa_campos(request: Request, pid: int):
            "profissao": "profissão", "endereco": "endereço"}
     faltando = [rot[k] for k, val in notas.pessoa_para_campos(p).items() if not val]
     return JSONResponse({"campos": notas.pessoa_para_campos(p), "faltando": faltando})
+
+
+@router.get("/api/pessoas-por-documento")
+def pessoa_por_documento(request: Request):
+    """CPF/CNPJ digitado no passo a passo: devolve a qualificação do cadastro para preencher os campos vazios da parte."""
+    con = con_de(request)
+    exigir(request, "ato.editar")
+    doc = (request.query_params.get("doc") or "").strip()
+    if not (v.cpf_valido(doc) or v.cnpj_valido(doc)):
+        return JSONResponse({"campos": None})
+    p = um(con, "SELECT * FROM pessoas WHERE documento = ? AND anonimizada = 0", v.formatar_documento(doc))
+    return JSONResponse({"campos": preenchimento.campos_da_pessoa(p) if p else None})
 
 
 @router.get("/api/matriculas")

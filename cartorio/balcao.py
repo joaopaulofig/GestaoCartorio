@@ -34,11 +34,11 @@ UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "
 CAMPOS_NF = {"nome": "Nome completo / razão social", "documento": "CPF ou CNPJ", "cep": "CEP", "logradouro": "Logradouro",
              "numero_end": "Número", "bairro": "Bairro", "municipio": "Município", "uf": "UF"}
 CAMPOS_PESSOA = ["tipo", "nome", "documento", "email", "telefone", "cep", "logradouro", "numero_end", "complemento", "bairro", "municipio", "uf",
-                 "rg", "rg_orgao", "rg_emissao", "nascimento", "estado_civil", "profissao", "nacionalidade", "filiacao"]
+                 "rg", "rg_orgao", "rg_emissao", "nascimento", "estado_civil", "profissao", "nacionalidade", "filiacao_pai", "filiacao_mae"]
 
 # Elementos do cartão de assinaturas (CN TJRN, art. 566).
 CAMPOS_CARTAO = {"nome": "Nome do signatário", "documento": "CPF", "logradouro": "Endereço", "profissao": "Profissão",
-                 "nacionalidade": "Nacionalidade", "estado_civil": "Estado civil", "filiacao": "Filiação", "nascimento": "Data de nascimento",
+                 "nacionalidade": "Nacionalidade", "estado_civil": "Estado civil", "filiacao_mae": "Nome da mãe", "filiacao_pai": "Nome do pai", "nascimento": "Data de nascimento",
                  "rg": "Nº do documento de identidade", "rg_emissao": "Data de emissão do documento", "rg_orgao": "Órgão expedidor"}
 REQUISITOS_CARTAO = [
     ("doc_original", "Documento de identidade original conferido, com foto, dentro da validade", f"{cb.CN_RN}, arts. 566, II, e 568"),
@@ -129,6 +129,10 @@ def salvar_pessoa(con, usuario, f: dict, pessoa_id: int | None = None, exigir: d
         dados["cep"] = f"{c[:5]}-{c[5:]}" if len(c) == 8 else dados["cep"]
     dados["uf"] = dados["uf"].upper()
     erros = _validar_pessoa(dados, exigir if exigir is not None else CAMPOS_NF)
+    if exigir and "filiacao_pai" in exigir:
+        erros = [e for e in erros if e not in ("Informe: Nome da mãe", "Informe: Nome do pai")] + v.validar_filiacao(dados["filiacao_pai"], dados["filiacao_mae"])
+    elif dados["filiacao_pai"] and dados["filiacao_mae"]:
+        erros += [e for e in v.validar_filiacao(dados["filiacao_pai"], dados["filiacao_mae"]) if e.startswith("Pai e mãe")]
     if not erros and dados["documento"]:
         outro = um(con, "SELECT id FROM pessoas WHERE documento = ? AND id != ?", dados["documento"], pessoa_id or 0)
         if outro:
@@ -301,7 +305,7 @@ def buscar_cartoes(con, q: str):
 
 
 def cartao(con, cartao_id: int):
-    c = um(con, "SELECT c.*, p.nome, p.documento, p.nascimento, p.filiacao, p.endereco, p.profissao, p.nacionalidade, p.estado_civil"
+    c = um(con, "SELECT c.*, p.nome, p.documento, p.nascimento, p.filiacao_pai, p.filiacao_mae, p.endereco, p.profissao, p.nacionalidade, p.estado_civil"
                 " FROM cartoes_autografo c JOIN pessoas p ON p.id = c.pessoa_id WHERE c.id = ?", cartao_id)
     if not c:
         raise ErroFluxo("Cartão de autógrafo não encontrado")

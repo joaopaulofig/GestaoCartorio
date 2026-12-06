@@ -4,59 +4,75 @@
 {% block conteudo %}
 <div class="cabecalho">
   <div><h1>Olá, {{ usuario.nome.split(" ")[0] }}</h1><p>{{ serventia.nome }} · {{ serventia.municipio }}/{{ serventia.uf }}</p></div>
-  {% if pode("protocolo.criar") %}<a class="botao" href="/protocolos/novo">+ Novo atendimento</a>{% endif %}
 </div>
 {% if not usuario.mfa_ativo %}<div class="aviso atencao"><span><b>Proteja a sua conta:</b> ative a verificação em duas etapas (MFA). <a href="/mfa/configurar">Ativar agora</a></span></div>{% endif %}
-<div class="grade g4" style="margin-bottom:18px">
-  <div class="kpi"><span>Protocolos abertos</span><b>{{ ind.protocolos_abertos }}</b></div>
-  <div class="kpi {{ 'alerta' if ind.conferencia }}"><span>Aguardando conferência</span><b>{{ ind.conferencia }}</b></div>
-  <div class="kpi {{ 'alerta' if ind.pagamento }}"><span>Aguardando pagamento</span><b>{{ ind.pagamento }}</b></div>
-  <div class="kpi {{ 'ok' if ind.selar }}"><span>Prontos para selar</span><b>{{ ind.selar }}</b></div>
-  <div class="kpi"><span>Atos selados hoje</span><b>{{ ind.selados_hoje }}</b></div>
-  <div class="kpi"><span>Recebido hoje</span><b>{{ reais(ind.recebido_hoje) }}</b></div>
-  <div class="kpi {{ 'alerta' if ind.integracoes_pendentes }}"><span>Centrais: itens a acompanhar</span><b>{{ ind.integracoes_pendentes }}</b></div>
-  <div class="kpi {{ 'alerta' if ind.lgpd_abertas }}"><span>Pedidos LGPD abertos</span><b>{{ ind.lgpd_abertas }}</b></div>
+<div class="toques destaque-toques">
+  {% if pode("protocolo.criar") %}<a class="toque destaque-principal" href="/protocolos/novo"><span class="icone">{{ icone("protocolo") }}</span><span><b>Novo atendimento</b><small>Abrir protocolo e escolher o ato</small></span></a>{% endif %}
+  {% if pode("protocolo.ver") %}<a class="toque" href="/protocolos"><span class="icone">{{ icone("lista") }}</span><span><b>Protocolos</b><small>{{ ind.protocolos_abertos }} aberto(s)</small></span></a>{% endif %}
+  {% if pode("pessoa.ver") %}<a class="toque" href="/pessoas"><span class="icone">{{ icone("pessoa") }}</span><span><b>Pessoas</b><small>Cadastro e busca por CPF/CNPJ</small></span></a>{% endif %}
+  {% if pode("caixa.operar") %}<a class="toque" href="/caixa"><span class="icone">{{ icone("caixa") }}</span><span><b>Caixa</b><small>Recebido hoje: {{ reais(ind.recebido_hoje) }}</small></span></a>{% endif %}
+</div>
+<div class="grade kpis" style="margin:14px 0">
+  <a class="kpi {{ 'alerta' if ind.conferencia }}" href="#aba-filas"><span>Aguardando conferência</span><b>{{ ind.conferencia }}</b></a>
+  <a class="kpi {{ 'alerta' if ind.pagamento }}" href="/caixa"><span>Aguardando pagamento</span><b>{{ ind.pagamento }}</b></a>
+  <a class="kpi {{ 'ok' if ind.selar }}" href="#aba-filas"><span>Prontos para selar</span><b>{{ ind.selar }}</b></a>
+  <a class="kpi" href="#aba-andamento"><span>Atos selados hoje</span><b>{{ ind.selados_hoje }}</b></a>
+  {% if pode("integracao.ver") %}<a class="kpi {{ 'alerta' if ind.integracoes_pendentes }}" href="/integracoes"><span>Centrais: itens a acompanhar</span><b>{{ ind.integracoes_pendentes }}</b></a>{% endif %}
+  {% if pode("lgpd.gerir") %}<a class="kpi {{ 'alerta' if ind.lgpd_abertas }}" href="/lgpd"><span>Pedidos LGPD abertos</span><b>{{ ind.lgpd_abertas }}</b></a>{% endif %}
 </div>
 
-<h2>Competências da serventia</h2>
-<div class="modulos" style="margin-bottom:22px">
+<nav class="abas" aria-label="Seções do painel">
+  <a href="#aba-resumo" data-aba-link="resumo" class="ativa">Competências</a>
+  <a href="#aba-filas" data-aba-link="filas">Conferir e selar{% if ind.conferencia or ind.selar %} <span class="etiqueta amarelo">{{ ind.conferencia + ind.selar }}</span>{% endif %}</a>
+  <a href="#aba-andamento" data-aba-link="andamento">Em andamento</a>
+</nav>
+
+<section data-aba="resumo">
+<div class="modulos">
   {% for c in por_competencia %}
-  <div class="modulo" style="flex-direction:column;align-items:stretch">
-    <a href="/modulo/{{ c.chave }}" style="display:flex;gap:12px;text-decoration:none;color:inherit"><div class="icone">{{ icone(c.info[2]) }}</div><div><b>{{ c.info[0] }}</b><small class="suave">{{ c.info[1] }}</small></div></a>
-    <small class="suave" style="margin-top:8px">{{ c.abertos }} protocolo(s) aberto(s) · {{ c.conferencia }} p/ conferir · {{ c.selar }} p/ selar · {{ c.selados_hoje }} selado(s) hoje</small>
-    <small style="margin-top:4px"><a href="/modulo/{{ c.chave }}">Novo ato</a>{% for rot, url in c.atalhos %} · <a href="{{ url }}">{{ rot }}</a>{% endfor %} · <a href="/consultas/{{ c.chave }}">Consultar</a></small>
+  <div class="modulo cartao-competencia">
+    <a class="cabeca" href="/modulo/{{ c.chave }}"><span class="icone">{{ icone(c.info[2]) }}</span><span><b>{{ c.info[0] }}</b><small class="suave">{{ c.info[1] }}</small></span></a>
+    <small class="suave">{{ c.abertos }} aberto(s) · {{ c.conferencia }} p/ conferir · {{ c.selar }} p/ selar · {{ c.selados_hoje }} selado(s) hoje</small>
+    <div class="acoes">
+      <a class="botao" href="/modulo/{{ c.chave }}">Novo ato</a>
+      {% for rot, url, ico in c.atalhos %}<a class="botao secundario" href="{{ url }}">{{ rot }}</a>{% endfor %}
+      <a class="botao secundario" href="/consultas/{{ c.chave }}">Consultar</a>
+    </div>
   </div>
   {% else %}<p class="suave">Nenhuma competência habilitada para o seu usuário. Fale com quem administra o sistema.</p>
   {% endfor %}
 </div>
+</section>
 
+<section data-aba="filas" hidden>
 <div class="grade g2">
   <div class="cartao">
     <h3>Fila de conferência</h3>
-    {% for a in filas.conferencia %}<p style="margin:.3em 0"><a href="/atos/{{ a.id }}/revisao">{{ catalogo.tipo(a.tipo).nome }}</a> <small>· protocolo {{ a.numero }}</small></p>
+    {% for a in filas.conferencia %}<a class="linha-toque" href="/atos/{{ a.id }}/revisao"><b>{{ catalogo.tipo(a.tipo).nome }}</b><small>protocolo {{ a.numero }}</small></a>
     {% else %}<p class="suave">Nada aguardando conferência.</p>{% endfor %}
   </div>
   <div class="cartao">
     <h3>Prontos para selar</h3>
-    {% for a in filas.selar %}<p style="margin:.3em 0"><a href="/atos/{{ a.id }}/revisao">{{ catalogo.tipo(a.tipo).nome }}</a> <small>· protocolo {{ a.numero }}</small></p>
+    {% for a in filas.selar %}<a class="linha-toque" href="/atos/{{ a.id }}/revisao"><b>{{ catalogo.tipo(a.tipo).nome }}</b><small>protocolo {{ a.numero }}</small></a>
     {% else %}<p class="suave">Nenhum ato pago aguardando selo.</p>{% endfor %}
   </div>
 </div>
+</section>
 
+<section data-aba="andamento" hidden>
 <div class="grade g2">
 <div class="cartao">
   <h3>Atos em andamento</h3>
-  <table><thead><tr><th>Ato</th><th>Protocolo</th><th>Situação</th></tr></thead><tbody>
-  {% for a in minhas %}<tr><td><a href="/atos/{{ a.id }}">{{ catalogo.tipo(a.tipo).nome }}</a></td><td>{{ a.numero }}</td><td><span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span></td></tr>
-  {% else %}<tr><td colspan="3" class="suave">Nenhum ato em andamento.</td></tr>{% endfor %}
-  </tbody></table>
+  {% for a in minhas %}<a class="linha-toque" href="/atos/{{ a.id }}"><b>{{ catalogo.tipo(a.tipo).nome }}</b><small>protocolo {{ a.numero }} · <span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span></small></a>
+  {% else %}<p class="suave">Nenhum ato em andamento.</p>{% endfor %}
 </div>
 <div class="cartao">
   <h3>Estoque de selos</h3>
   {% for tipo, n in estoque.items() %}<p style="margin:.2em 0">{{ tipo }}: <b>{{ n }}</b> {% if n < 50 %}<span class="etiqueta amarelo">baixo</span>{% endif %}</p>
   {% else %}<div class="aviso atencao">Sem selos disponíveis. Cadastre um lote em <a href="/selos">Selos</a>.</div>{% endfor %}
   {% if prenotacoes %}<h3 style="margin-top:16px">Prenotações recentes (RI)</h3>
-  {% for a in prenotacoes %}<p style="margin:.2em 0"><a href="/atos/{{ a.id }}/revisao">Prenotação nº {{ a.numero_ato }}</a> <small>· {{ data_br(a.concluido_em) }}</small></p>{% endfor %}{% endif %}
+  {% for a in prenotacoes %}<a class="linha-toque" href="/atos/{{ a.id }}/revisao"><b>Prenotação nº {{ a.numero_ato }}</b><small>{{ data_br(a.concluido_em) }}</small></a>{% endfor %}{% endif %}
 </div>
 </div>
+</section>
 {% endblock %}

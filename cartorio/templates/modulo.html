@@ -3,6 +3,13 @@
 {% block titulo %}{{ info[0] }}{% endblock %}
 {% block conteudo %}
 <div class="cabecalho"><div><h1>{{ info[0] }}</h1><p>{{ info[1] }}</p></div></div>
+{% if atalhos %}<div class="toques" style="margin-bottom:18px">{% for rot, url, ico in atalhos %}<a class="toque" href="{{ url }}"><span class="icone">{{ icone(ico) }}</span><span><b>{{ rot }}</b></span></a>{% endfor %}<a class="toque" href="/consultas/{{ atribuicao }}"><span class="icone">{{ icone("lista") }}</span><span><b>Consultar</b></span></a></div>{% endif %}
+<nav class="abas" aria-label="Seções de {{ info[0] }}">
+  <a href="#aba-resumo" data-aba-link="resumo" class="ativa">Novo ato</a>
+  <a href="#aba-recentes" data-aba-link="recentes">Atos recentes</a>
+  {% if matriculas is defined %}<a href="#aba-matriculas" data-aba-link="matriculas">Matrículas</a>{% endif %}
+</nav>
+<section data-aba="resumo">
 {% if pode("protocolo.criar") %}
 <h2>Escolha o ato</h2>
 <p class="suave">Cada ato abre um passo a passo com os requisitos legais. O selo só é emitido depois da conferência e do pagamento.</p>
@@ -16,16 +23,21 @@
 {% endfor %}
 </div>
 {% else %}<div class="aviso info"><span>Seu perfil consulta esta competência, mas não abre atos. As consultas e os atos recentes continuam disponíveis abaixo.</span></div>{% endif %}
+</section>
 {% if matriculas is defined %}
+<section data-aba="matriculas" hidden>
 <div class="cartao"><h3>Matrículas</h3>
 <table><thead><tr><th>Nº</th><th>Imóvel</th><th>Proprietário(s)</th></tr></thead><tbody>
 {% for m in matriculas %}<tr><td><a href="/ri/matriculas/{{ m.numero }}">{{ m.numero }}</a></td><td>{{ m.descricao_imovel[:110] }}…</td><td>{{ m.proprietarios[:60] }}</td></tr>{% endfor %}
 </tbody></table></div>
+</section>
 {% endif %}
+<section data-aba="recentes" hidden>
 <div class="cartao"><h3>Atos recentes</h3>
 <table><thead><tr><th>Ato</th><th>Protocolo</th><th>Livro/folha</th><th>Situação</th><th class="num">Valor</th></tr></thead><tbody>
 {% for a in atos %}<tr><td><a href="/atos/{{ a.id }}">{{ nome_ato(a.tipo) }}</a></td><td><a href="/protocolos/{{ a.protocolo_id }}">{{ a.numero }}</a></td><td>{{ a.livro }}{% if a.folha %}/{{ a.folha }}{% endif %}</td>
 <td><span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span></td><td class="num">{% if not a.valor_total and a.situacao in ("rascunho", "aguardando_conferencia") %}<small class="suave">a calcular</small>{% else %}{{ reais(a.valor_total) }}{% endif %}</td></tr>
 {% else %}<tr><td colspan="5" class="suave">Nenhum ato ainda.</td></tr>{% endfor %}
 </tbody></table></div>
+</section>
 {% endblock %}

@@ -15,17 +15,82 @@
   document.addEventListener("change", aplicarCondicoes);
   document.addEventListener("DOMContentLoaded", aplicarCondicoes);
 
-  // Máscara simples de CPF/CNPJ
+  // Máscaras: o campo se ajusta ao formato padrão enquanto se digita (data-mascara="cpf|cnpj|doc|cep|telefone|hora|data|dinheiro|numero")
+  // O servidor aplica a mesma normalização (cartorio/validacao.py: normalizar) e é quem vale.
+  function so(d) { return String(d || "").replace(/\D/g, ""); }
+  var MASCARAS = {
+    cpf: function (v) { return so(v).slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2"); },
+    cnpj: function (v) { return so(v).slice(0, 14).replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2"); },
+    doc: function (v) { return so(v).length <= 11 ? MASCARAS.cpf(v) : MASCARAS.cnpj(v); },
+    cep: function (v) { return so(v).slice(0, 8).replace(/(\d{5})(\d)/, "$1-$2"); },
+    telefone: function (v) {
+      var d = so(v).slice(0, 11);
+      if (d.length > 10) { return d.replace(/(\d{2})(\d{5})(\d{1,4})/, "($1) $2-$3"); }
+      if (d.length > 6) { return d.replace(/(\d{2})(\d{4})(\d{1,4})/, "($1) $2-$3"); }
+      if (d.length > 2) { return d.replace(/(\d{2})(\d+)/, "($1) $2"); }
+      return d;
+    },
+    hora: function (v) { var d = so(v).slice(0, 4); return d.length > 2 ? d.slice(0, 2) + ":" + d.slice(2) : d; },
+    data: function (v) { var d = so(v).slice(0, 8); return d.length > 4 ? d.slice(0, 2) + "/" + d.slice(2, 4) + "/" + d.slice(4) : d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d; },
+    numero: function (v) { return so(v); },
+    dinheiro: function (v) { return String(v || "").replace(/[^\d.,]/g, ""); }
+  };
+  MASCARAS.matricula = MASCARAS.numero;
+  var AO_SAIR = {
+    hora: function (v) {
+      var d = so(v); if (!d) { return ""; }
+      var h, m;
+      if (d.length <= 2) { h = +d; m = 0; } else { h = +d.slice(0, d.length - 2); m = +d.slice(-2); }
+      return h < 24 && m < 60 ? ("0" + h).slice(-2) + ":" + ("0" + m).slice(-2) : v;
+    },
+    dinheiro: function (v) {
+      var s = String(v || "").replace(/\s/g, ""); if (!s) { return ""; }
+      if (s.indexOf(",") < 0 && /^\d{1,3}(\.\d{3})+$/.test(s)) { s = s.replace(/\./g, ""); }
+      else if (s.indexOf(",") >= 0) { s = s.replace(/\./g, "").replace(",", "."); }
+      var n = parseFloat(s); if (isNaN(n)) { return v; }
+      return n.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    },
+    numero: function (v) { return so(v); }
+  };
+  AO_SAIR.matricula = AO_SAIR.numero;
   document.addEventListener("input", function (e) {
     var t = e.target;
+    if (!t.dataset || !t.dataset.mascara || e.isComposing) return;
+    var f = MASCARAS[t.dataset.mascara];
+    if (f) { var novo = f(t.value); if (novo !== t.value) { t.value = novo; } }
+  });
+  document.addEventListener("focusout", function (e) {
+    var t = e.target;
     if (!t.dataset || !t.dataset.mascara) return;
-    var d = t.value.replace(/\D/g, "").slice(0, 14);
-    if (t.dataset.mascara === "cpf" || (t.dataset.mascara === "doc" && d.length <= 11)) {
-      d = d.slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-    } else if (t.dataset.mascara === "cnpj" || t.dataset.mascara === "doc") {
-      d = d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
-    }
-    t.value = d;
+    var f = AO_SAIR[t.dataset.mascara];
+    if (f && t.value) { t.value = f(t.value); }
+  });
+  // Campos de formulários avulsos ganham a máscara pelo nome (mesmo critério de validacao.tipo_pelo_nome)
+  function tipoPeloNome(n) {
+    n = (n || "").toLowerCase();
+    if (n === "cep" || /_cep$/.test(n)) return "cep";
+    if (/^(telefone|celular|whatsapp)$/.test(n) || /_telefone$/.test(n)) return "telefone";
+    if (n === "cpf" || /_cpf$/.test(n)) return "cpf";
+    if (n === "cpf_cnpj") return "doc";
+    if (n === "cnpj" || /_cnpj$/.test(n)) return "cnpj";
+    if (n === "hora" || /^hora_/.test(n)) return "hora";
+    if (n === "valor" || n === "troco" || n === "recebido" || /^valor_/.test(n) || /_valor$/.test(n)) return "dinheiro";
+    return null;
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("input[name]:not([data-mascara]):not([type=hidden]):not([type=date]):not([type=password]):not([type=file]):not([type=checkbox]):not([type=radio])").forEach(function (t) {
+      var tipo = tipoPeloNome(t.name);
+      if (!tipo || t.dataset.livre !== undefined) return;
+      t.dataset.mascara = tipo;
+      if (tipo === "telefone") { t.type = "tel"; t.inputMode = "tel"; } else if (tipo === "dinheiro") { t.inputMode = "decimal"; } else { t.inputMode = "numeric"; }
+    });
+  });
+  // Campos já preenchidos (edição) também entram no formato padrão ao abrir a página
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-mascara]").forEach(function (t) {
+      var f = MASCARAS[t.dataset.mascara];
+      if (f && t.value && t.type !== "date") { t.value = f(t.value); }
+    });
   });
 
   // Busca de pessoa (apresentante) com resultado mascarado
@@ -115,6 +180,35 @@
     });
   });
 
+  // Preenche só os campos vazios (o que o escrevente já digitou nunca é trocado) e marca o que veio do cadastro
+  function preencherVazios(prefixo, campos) {
+    Object.keys(campos).forEach(function (k) {
+      var val = campos[k];
+      var el = document.getElementById("f_" + prefixo + k) || (k === "nome" && prefixo.slice(-1) === "_" ? document.getElementById("f_" + prefixo.slice(0, -1)) : null);
+      if (!el || el.disabled || val === "" || val === null || el.value) { return; }
+      el.value = val;
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      el.classList.add("importado");
+      var caixa = el.closest(".campo");
+      if (caixa && !caixa.querySelector(".auto")) { caixa.insertAdjacentHTML("beforeend", '<small class="auto fraco">Preenchido automaticamente com dados já cadastrados: confira.</small>'); }
+    });
+  }
+  // Passo a passo do ato: CPF/CNPJ conhecido traz a qualificação; nº de matrícula conhecido traz o imóvel
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t.name || !t.closest('form[action*="/etapa/"]')) return;
+    if (/_(cpf|cnpj)$/.test(t.name) && t.value) {
+      var pref = t.name.replace(/(cpf|cnpj)$/, "");
+      fetch("/api/pessoas-por-documento?doc=" + encodeURIComponent(t.value), { credentials: "same-origin" })
+        .then(function (r) { return r.json(); }).then(function (j) { if (j.campos) { preencherVazios(pref, j.campos); } });
+    }
+    if (t.name === "matricula" && t.value) {
+      fetch("/api/matriculas?q=" + encodeURIComponent(t.value), { credentials: "same-origin" })
+        .then(function (r) { return r.json(); })
+        .then(function (itens) { var m = itens.filter(function (x) { return String(x.numero) === t.value; })[0]; if (m) { preencherVazios("", m.campos); } });
+    }
+  });
+
   // Confirmação antes de ações sensíveis: data-confirmar="mensagem"
   document.addEventListener("submit", function (e) {
     var f = e.target;
@@ -125,6 +219,11 @@
   });
 
   document.addEventListener("click", function (e) {
+    var pr = e.target.closest("[data-preencher]");
+    if (pr) {
+      var alvo = pr.closest("form").querySelector('[name="' + pr.dataset.preencher + '"]');
+      if (alvo) { alvo.value = pr.dataset.valor; alvo.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
     if (e.target.closest("[data-imprimir]")) { window.print(); }
   });
 
@@ -186,7 +285,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (h.startsWith("aba-")) return h.slice(4);
     const alvo = h && document.getElementById(h);
     const sec = alvo && alvo.closest("section[data-aba]");
-    return sec ? sec.dataset.aba : "resumo";
+    return sec ? sec.dataset.aba : (secoes.some(s => s.dataset.aba === "resumo") ? "resumo" : secoes[0].dataset.aba);
   };
   mostrar(doHash());
   window.addEventListener("hashchange", () => mostrar(doHash()));
@@ -204,4 +303,22 @@ document.addEventListener("DOMContentLoaded", () => {
     const nome = el.placeholder || el.title || (el.tagName === "SELECT" && el.options[0] ? el.options[0].text : "") || el.name;
     if (nome) el.setAttribute("aria-label", nome);
   });
+});
+
+/* Novo atendimento (toque): os cartões de ato acompanham a competência escolhida */
+document.addEventListener("DOMContentLoaded", () => {
+  const radios = document.querySelectorAll("input[data-filtra-atos-tiles]");
+  if (!radios.length) return;
+  const aplicar = () => {
+    const atual = (document.querySelector("input[data-filtra-atos-tiles]:checked") || {}).value;
+    document.querySelectorAll("#atos-tiles [data-atr]").forEach(l => {
+      const ok = l.dataset.atr === atual;
+      l.hidden = !ok;
+      const r = l.querySelector("input");
+      r.disabled = !ok;
+      if (!ok && r.checked) { document.querySelector('#atos-tiles input[value=""]').checked = true; }
+    });
+  };
+  radios.forEach(r => r.addEventListener("change", aplicar));
+  aplicar();
 });

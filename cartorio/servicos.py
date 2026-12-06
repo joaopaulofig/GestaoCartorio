@@ -5,7 +5,7 @@ import json
 import re
 from datetime import date
 
-from . import auditoria, caixa, catalogo, competencias, emolumentos, integracoes, selos
+from . import auditoria, caixa, catalogo, competencias, emolumentos, integracoes, preenchimento, selos
 from .integracoes import siex
 from . import validacao as v
 from .catalogo.base import ativo, validar_etapa, validar_tudo
@@ -99,6 +99,9 @@ def criar_ato(con, usuario, protocolo_id: int, codigo: str, ip: str = "") -> int
                           (protocolo_id, t.atribuicao, codigo, catalogo.VERSAO_CATALOGO, agora(), usuario["id"], gratuito, t.gratuito_por_lei))
         aid = cur.lastrowid
         evento(con, aid, usuario, "criado", t.nome)
+        dados_iniciais = {}
+        if preenchimento.completar(con, protocolo_id, t, dados_iniciais, aid):  # o que já consta do protocolo, do cadastro e dos outros atos
+            con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(dados_iniciais, ensure_ascii=False), aid))
         auditoria.registrar(con, "ato.criar", usuario, "ato", aid, {"tipo": codigo, "protocolo": p["numero"]}, ip)
         atualizar_protocolo(con, protocolo_id)
     return aid
@@ -115,17 +118,14 @@ def salvar_etapa(con, usuario, ato_id: int, idx: int, form: dict, ip: str = "") 
     dados = dados_de(ato)
     check = checklist_de(ato)
     for c in etapa.campos:
-        val = (form.get(c.nome) or "").strip()
-        if c.tipo in ("cpf", "cnpj", "doc") and val:
-            val = v.formatar_documento(val)
-        if c.tipo == "numero" and val and re.fullmatch(r"\d{1,3}([.\s]\d{3})+", val):
-            val = re.sub(r"\D", "", val)  # aceita "12.345" (matrícula, nº de ficha) e guarda só os dígitos
+        val = v.normalizar(c.tipo, form.get(c.nome))
         dados[c.nome] = val[:5000]
     for r in etapa.requisitos:
         est = form.get(f"req_{r.id}", "")
         obs = (form.get(f"obs_{r.id}") or "").strip()[:1000]
         if est or obs or r.id in check:
             check[r.id] = {"estado": est, "obs": obs, "por": usuario["login"], "em": agora()}
+    preenchimento.completar(con, ato["protocolo_id"], t, dados, ato_id)  # dados informados agora alimentam os campos seguintes
     erros = validar_etapa(t, idx, dados, check)
     with transacao(con):
         nova_etapa = idx + 1 if not erros and idx + 1 > ato["etapa"] else ato["etapa"]

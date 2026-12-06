@@ -109,7 +109,7 @@ async def form_de(request: Request) -> dict:
     f = await request.form()
     if not request.state.sessao or f.get("csrf") != request.state.sessao["csrf"]:
         raise Proibido("Formulário expirado ou inválido (proteção CSRF). Recarregue a página e tente novamente.")
-    return {k: (val if isinstance(val, str) else val) for k, val in f.multi_items()}
+    return v.normalizar_formulario({k: val for k, val in f.multi_items()})
 
 
 _migalha_propria: dict[str, bool] = {}

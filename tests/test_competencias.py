@@ -89,7 +89,8 @@ def test_painel_e_certidoes_respeitam_a_regra(cliente):
     _definir("notas")
     cliente.entrar("admin")
     h = cliente.get("/").text
-    assert "Competências da serventia" in h and "Registro de Imóveis" not in h.split("Competências da serventia")[1].split("Fila de conferência")[0]
+    cartoes = h.split('data-aba="resumo"')[1].split('data-aba="filas"')[0]  # aba "Competências" do painel
+    assert "Tabelionato de Notas" in cartoes and "Registro de Imóveis" not in cartoes
     c = cliente.get("/certidoes").text
     assert "RI-CERT" not in c and "NOT-CERT" in c
 

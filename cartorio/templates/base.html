@@ -21,8 +21,7 @@
     {% endfor %}
     <div class="grupo">Sistema</div>
     {% if pode("admin.config") or pode("admin.usuarios") %}<a href="/admin/serventia" class="{{ 'ativo' if caminho.startswith('/admin') }}">{{ icone("engrenagem") }} Administração</a>{% endif %}
-    <a href="/ajuda" class="{{ 'ativo' if caminho == '/ajuda' }}">{{ icone("ajuda") }} Guia de uso</a>
-    <a href="/normas" class="{{ 'ativo' if caminho == '/normas' }}">{{ icone("livro") }} Normas aplicadas</a>
+    <a href="/ajuda" class="{{ 'ativo' if caminho in ('/ajuda', '/normas') }}">{{ icone("ajuda") }} Ajuda e normas</a>
     <div class="rodape">Catálogo de atos 2026.11<br>{% if modo_integracoes != "producao" %}Integrações em modo simulado{% else %}Integrações: produção{% endif %}</div>
   </nav>
   <div class="principal">

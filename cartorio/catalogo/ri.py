@@ -58,7 +58,7 @@ registro_cv = TipoAto(
     etapas=[
         Etapa("Prenotação e título", "", [
             Campo("prenotacao", "Nº da prenotação", "numero"),
-            Campo("matricula", "Nº da matrícula", "numero"),
+            Campo("matricula", "Nº da matrícula", "matricula"),
             Campo("titulo", "Título (escritura: livro, folha, tabelionato e data)", largura="inteira"),
         ], [
             Requisito("prenotacao_vigente", "Prenotação vigente (dentro da eficácia)", f"{LRP}, art. 205"),
@@ -118,7 +118,7 @@ averbacao = TipoAto(
     etapas=[
         Etapa("Averbação", "", [
             Campo("prenotacao", "Nº da prenotação", "numero"),
-            Campo("matricula", "Nº da matrícula", "numero"),
+            Campo("matricula", "Nº da matrícula", "matricula"),
             Campo("especie", "Espécie", "opcoes", opcoes=["Construção", "Casamento / divórcio / óbito", "Cancelamento de ônus", "Alteração de denominação/logradouro", "Outra"]),
             Campo("interessado", "Proprietário ou parte interessada (nome)", largura="inteira"),
             Campo("interessado_doc", "CPF/CNPJ do interessado", "doc", pessoal=True),
@@ -216,7 +216,7 @@ certidao_ri = TipoAto(
         Etapa("Pedido", "", [
             Campo("requerente", "Solicitante (nome)", largura="inteira"),
             Campo("req_doc", "CPF/CNPJ do solicitante", "doc", pessoal=True),
-            Campo("matricula", "Nº da matrícula (deixe em branco na negativa)", "numero", obrigatorio=False),
+            Campo("matricula", "Nº da matrícula (deixe em branco na negativa)", "matricula", obrigatorio=False),
             Campo("tipo_certidao", "Tipo", "opcoes", opcoes=list(CERTIDOES_RI)),
             Campo("itens", "Quantidade de itens (vintenária)", "numero", quando=("tipo_certidao", "Vintenária e ônus reais"),
                   ajuda="Até 5 itens no valor base; cada item excedente é cobrado à parte (2601583)"),

@@ -157,7 +157,8 @@ ficha_firma = TipoAto(
     etapas=[
         Etapa("Depositante", "Dados mínimos exigidos para a ficha.", campos_pf("dep", "depositante") + [
             Campo("dep_nascimento", "Data de nascimento", "data", pessoal=True),
-            Campo("dep_filiacao", "Filiação", largura="inteira", pessoal=True),
+            Campo("dep_mae", "Nome da mãe", pessoal=True),
+            Campo("dep_pai", "Nome do pai", pessoal=True, ajuda="Escreva “Não consta” quando o pai não consta no registro"),
             Campo("dep_telefone", "Telefone (opcional, para contato)", "telefone", obrigatorio=False, pessoal=True),
         ], requisitos_identificacao("dep", "depositante") + [
             Requisito("foto", "Fotografia/biometria colhida quando o sistema dispuser do recurso", CNN, obrigatorio=False),
@@ -194,7 +195,7 @@ escritura_cv = TipoAto(
         ]),
         Etapa("Comprador(es)", "", pf_com_genero("comp", "comprador"), requisitos_identificacao("comp", "comprador")),
         Etapa("Imóvel", "Identificação conforme a matrícula.", [
-            Campo("matricula", "Nº da matrícula", "numero"),
+            Campo("matricula", "Nº da matrícula", "matricula"),
             Campo("cartorio_ri", "Cartório de Registro de Imóveis", largura="inteira"),
             Campo("descricao_imovel", "Descrição do imóvel (como na matrícula)", "area", largura="inteira"),
             Campo("zona", "Imóvel urbano ou rural", "opcoes", opcoes=["Urbano", "Rural"]),

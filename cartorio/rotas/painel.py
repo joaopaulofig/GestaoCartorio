@@ -43,7 +43,7 @@ def painel(request: Request):
             "conferencia": n("SELECT COUNT(*) n FROM atos WHERE situacao = 'aguardando_conferencia' AND atribuicao = ?", atr),
             "selar": n("SELECT COUNT(*) n FROM atos WHERE situacao = 'pronto_para_selar' AND atribuicao = ?", atr),
             "selados_hoje": n("SELECT COUNT(*) n FROM atos WHERE situacao = 'selado' AND substr(concluido_em,1,10) = ? AND atribuicao = ?", hoje, atr),
-            "atalhos": [(r, url) for r, url, _i, perm, _m in competencias.ITENS[atr][1:] if seguranca.pode(u, perm)],
+            "atalhos": [(r, url, i) for r, url, i, perm, _m in competencias.ITENS[atr][1:] if seguranca.pode(u, perm)],
         })
     minhas = todos(con, f"SELECT a.*, p.numero FROM atos a JOIN protocolos p ON p.id = a.protocolo_id WHERE a.situacao NOT IN ('selado','cancelado') AND {em}"
                         " ORDER BY a.id DESC LIMIT 12", *ativas)
@@ -55,6 +55,19 @@ def painel(request: Request):
                              " AND p.situacao = 'aberto' ORDER BY a.id DESC LIMIT 5") if "ri" in ativas else []
     return pagina(request, "painel.html", ind=indicadores, minhas=minhas, filas=filas, estoque=selos.estoque(con),
                   catalogo=catalogo, prenotacoes=prenotacoes, por_competencia=por_competencia)
+
+
+@router.get("/area/{chave}")
+def area(request: Request, chave: str):
+    """Área transversal (Acompanhar, Financeiro, Gestão): abas com cartões grandes no lugar de uma lista de menus."""
+    u = usuario_de(request)
+    if chave not in competencias.AREAS:
+        return voltar("/", erro="Área inexistente")
+    abas = competencias.itens_da_area(chave, u)
+    if not abas:
+        raise Proibido("Seu perfil não tem acesso a esta área.")
+    nome, icone, descricao, _ = competencias.AREAS[chave]
+    return pagina(request, "area.html", chave=chave, area_nome=nome, icone_area=icone, descricao=descricao, abas=abas)
 
 
 @router.get("/modulo/{atribuicao}")
@@ -69,8 +82,9 @@ def modulo(request: Request, atribuicao: str):
     extra = {}
     if atribuicao == "ri":
         extra["matriculas"] = todos(con, "SELECT * FROM matriculas ORDER BY numero DESC LIMIT 20")
+    atalhos = [(r, url, i) for r, url, i, perm, _m in competencias.ITENS[atribuicao][1:] if seguranca.pode(u, perm)]
     return pagina(request, "modulo.html", atribuicao=atribuicao, info=catalogo.ATRIBUICOES[atribuicao],
-                  tipos=catalogo.por_atribuicao(atribuicao), atos=atos, **extra)
+                  tipos=catalogo.por_atribuicao(atribuicao), atos=atos, atalhos=atalhos, **extra)
 
 
 @router.get("/ri/matriculas/{numero}")
