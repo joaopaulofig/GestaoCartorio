@@ -156,3 +156,33 @@ def test_matricula_com_ponto_e_contagem_requisitos(cliente):
     _preencher_tudo(cliente, aid, "NOT-ESC-CV")
     r = cliente.get(f"/atos/{aid}/etapa/2")
     assert "4 requisito(s)" in r.text and "7 requisito(s)" not in r.text
+
+
+def test_procuracao_gera_clausula_por_poder():
+    from cartorio.catalogo import notas as cat
+    d = {"pod_vender": "Sim", "pod_vender_imovel": "Casa na Rua A, 10, Natal/RN", "pod_vender_matricula": "123",
+         "pod_vender_ri": "2º Ofício de Natal", "pod_veiculo": "Sim", "pod_veiculo_descricao": "Fiat Uno 2015",
+         "pod_veiculo_placa": "ABC1D23", "pod_veiculo_renavam": "12345678901", "pod_bancario": "Não", "poderes": "Assinar o que for preciso."}
+    txt = cat.clausulas_poderes(d)
+    assert txt.startswith("1) com poderes especiais e expressos") and "matrícula nº 123 do 2º Ofício de Natal" in txt
+    assert "pelo preço e condições que ajustar" in txt and "2) vender, ceder ou transferir o veículo Fiat Uno 2015, placa ABC1D23" in txt
+    assert "3) Assinar o que for preciso." in txt and "movimentar" not in txt
+    assert "________" in cat.clausulas_poderes({"pod_bancario": "Sim"})  # poder marcado sem os dados: a verificação acusa
+    assert cat.clausulas_poderes({}) == ""
+
+
+def test_doacao_cláusulas_e_minuta(cliente):
+    from cartorio import notas
+    from cartorio.catalogo import notas as cat
+    txt = cat.clausulas_doacao({"doacao_adiantamento": "Sim", "doacao_reserva_usufruto": "Sim", "doacao_inalienabilidade": "Sim",
+                                "doacao_justa_causa": "proteção do patrimônio familiar"})
+    assert "adiantamento da legítima" in txt and "usufruto vitalício" in txt and "art. 1.848" in txt
+    assert "dispensa de colação" in cat.clausulas_doacao({"doacao_adiantamento": "Não"})
+    d = notas.redigir({"vend_genero": "Feminino", "comp_genero": "Masculino", "doacao_adiantamento": "Não"}, "NOT-ESC-DOA")
+    assert d["doador_rotulo"] == "DOADORA" and d["donatario_rotulo"] == "DONATÁRIO"
+    cliente.entrar("oficial")
+    aid = _abrir(cliente, "notas", "NOT-ESC-DOA")
+    _preencher_tudo(cliente, aid, "NOT-ESC-DOA", {3: {"pld_suspeita": "Não", "valor_venal": "", "modalidade": "Presencial",
+                                                      "doacao_reserva_usufruto": "Sim"}})
+    r = cliente.get(f"/atos/{aid}/revisao")
+    assert "ESCRITURA PÚBLICA DE DOAÇÃO" in r.text and "usufruto vitalício" in r.text and "forma e os meios de pagamento" not in r.text

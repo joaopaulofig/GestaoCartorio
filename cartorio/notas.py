@@ -20,10 +20,11 @@ from . import validacao as v
 from .catalogo.base import preencher_modelo
 from .db import agora, proximo_numero, todos, um
 
-TIPOS = {"NOT-ESC-CV", "NOT-PROC"}
+TIPOS = {"NOT-ESC-CV", "NOT-ESC-DOA", "NOT-PROC"}
 # partes de cada tipo: prefixo -> (papel, etapa do assistente)
 PARTES = {
     "NOT-ESC-CV": {"vend": "vendedor(a)", "comp": "comprador(a)"},
+    "NOT-ESC-DOA": {"vend": "doador(a)", "comp": "donatário(a)"},
     "NOT-PROC": {"out": "outorgante", "oud": "outorgado(a)"},
 }
 CARACTERES_POR_FOLHA = 3200  # folha com frente e verso; parâmetro de diagramação, não norma
@@ -147,10 +148,11 @@ _ESTADO_CIVIL = {"Solteiro(a)": ("solteiro", "solteira"), "Casado(a)": ("casado"
                  "Viúvo(a)": ("viúvo", "viúva")}
 CAMPOS_VALOR = ("valor_negocio", "valor_venal", "itbi_valor", "valor_financiado", "valor_causa_propria")
 # chaves geradas na redação: não são lacunas do formulário
-DERIVADOS = {"vendedor_rotulo", "comprador_rotulo", "outorgante_rotulo"}
+DERIVADOS = {"vendedor_rotulo", "comprador_rotulo", "outorgante_rotulo", "poderes_clausulas", "substabelecimento_clausula", "prazo_clausula",
+             "doador_rotulo", "donatario_rotulo", "doacao_clausulas"}
 
 
-def redigir(d: dict) -> dict:
+def redigir(d: dict, codigo: str = "") -> dict:
     """Ajusta os dados para o texto lavrado: valores com milhar e extenso, estado civil e papéis concordando com o gênero."""
     d = dict(d)
     for k in CAMPOS_VALOR:
@@ -167,6 +169,17 @@ def redigir(d: dict) -> dict:
     for k in ("descricao_imovel", "forma_pagamento", "poderes"):
         if isinstance(d.get(k), str):
             d[k] = d[k].strip().rstrip(".;,").strip()
+    if codigo == "NOT-PROC":  # procuração: cláusulas geradas a partir dos poderes marcados
+        d["poderes_clausulas"] = catalogo.notas.clausulas_poderes(d)
+        d["substabelecimento_clausula"] = ("Pode substabelecer, no todo ou em parte, com ou sem reserva de iguais poderes."
+                                           if d.get("substabelecimento") == "Sim" else "Vedado o substabelecimento.")
+        prazo = str(d.get("prazo_validade") or "").strip().rstrip(".")
+        d["prazo_clausula"] = f"Este mandato vigorará por {prazo}." if prazo else ""
+    if codigo == "NOT-ESC-DOA":
+        fem = {p: d.get(f"{p}_genero") == "Feminino" for p in ("vend", "comp")}
+        d["doador_rotulo"] = "DOADORA" if fem["vend"] else ("DOADOR" if d.get("vend_genero") else "DOADOR(A)")
+        d["donatario_rotulo"] = "DONATÁRIA" if fem["comp"] else ("DONATÁRIO" if d.get("comp_genero") else "DONATÁRIO(A)")
+        d["doacao_clausulas"] = catalogo.notas.clausulas_doacao(d)
     return d
 
 
@@ -181,7 +194,7 @@ def texto_minuta(con, ato, dados: dict | None = None) -> str:
     from . import certidoes, servicos
     t = catalogo.tipo(ato["tipo"])
     d = dict(dados if dados is not None else servicos.dados_de(ato))
-    texto = preencher_modelo(certidoes.modelo(t.codigo, d, t.documento), certidoes.preparar_dados(redigir(d), servicos.serventia(con)))
+    texto = preencher_modelo(certidoes.modelo(t.codigo, d, t.documento), certidoes.preparar_dados(redigir(d, t.codigo), servicos.serventia(con)))
     return _limpar_pontuacao(texto) if aplica(t.codigo) else texto
 
 
@@ -232,7 +245,7 @@ def verificar(con, ato) -> list[dict]:
         if d.get(f"{pref}_estado_civil") in ("Casado(a)", "União estável") and not (d.get(f"{pref}_conjuge") or "").strip():
             _achado(out, "erro", f"{papel.capitalize()} casado(a)/em união estável sem cônjuge qualificado.", et)
     # 3. regras do tipo
-    if t.codigo == "NOT-ESC-CV":
+    if t.codigo in ("NOT-ESC-CV", "NOT-ESC-DOA"):
         _verificar_escritura(con, t, d, out, anexos)
     else:
         _verificar_procuracao(t, d, out)
@@ -257,11 +270,13 @@ def _verificar_escritura(con, t, d, out, anexos):
         _achado(out, "erro", "Valor do negócio não informado.", et_ng)
     if venal and valor < venal and not (d.get("justif_valor") or "").strip():
         _achado(out, "erro", "Preço menor que o valor venal/de referência sem justificativa.", et_ng)
+    doacao = t.codigo == "NOT-ESC-DOA"
+    imposto = "ITCD" if doacao else "ITBI"
     if itbi <= 0 and not (d.get("itbi_guia") or "").strip():
-        _achado(out, "erro", "ITBI sem guia nem valor recolhido (ou imunidade/isenção declarada).", et_ng)
+        _achado(out, "erro", f"{imposto} sem guia nem valor recolhido (ou imunidade/isenção declarada).", et_ng)
     elif itbi and valor and itbi > valor:
-        _achado(out, "erro", "Valor do ITBI maior que o preço: confira os valores.", et_ng)
-    if len((d.get("forma_pagamento") or "").strip()) < 10:
+        _achado(out, "erro", f"Valor do {imposto} maior que o valor do negócio: confira os valores.", et_ng)
+    if not doacao and len((d.get("forma_pagamento") or "").strip()) < 10:
         _achado(out, "erro", "Descreva a forma e os meios de pagamento (CNN, art. 165-A).", et_ng)
     m = um(con, "SELECT * FROM matriculas WHERE numero = ?", int(v.so_digitos(str(d.get("matricula") or "")) or 0))
     if not m:
@@ -273,7 +288,7 @@ def _verificar_escritura(con, t, d, out, anexos):
             _achado(out, "alerta", "A descrição do imóvel difere da matrícula cadastrada: use “Importar imóvel” ou justifique.", et_im)
         prop = _norm(m["proprietarios"])
         if prop and _norm(d.get("vend_nome", "")) and _norm(d.get("vend_nome", "")) not in prop:
-            _achado(out, "erro", f"O vendedor não consta como proprietário na matrícula {m['numero']} (continuidade, LRP art. 195).", et_im)
+            _achado(out, "erro", f"O {'doador' if doacao else 'vendedor'} não consta como proprietário na matrícula {m['numero']} (continuidade, LRP art. 195).", et_im)
         onus = um(con, "SELECT COUNT(*) n FROM matricula_lancamentos WHERE matricula_id = ? AND tipo = 'R' AND "
                        "(texto LIKE '%hipoteca%' OR texto LIKE '%fiduci%' OR texto LIKE '%penhora%')", m["id"])
         if onus and onus["n"]:
@@ -284,7 +299,9 @@ def _verificar_escritura(con, t, d, out, anexos):
 
 def _verificar_procuracao(t, d, out):
     et = _etapa_de(t, "poderes")
-    poderes = (d.get("poderes") or "").strip()
+    poderes = catalogo.notas.clausulas_poderes(d)
+    if "________" in poderes:
+        _achado(out, "erro", "Preencha os dados de cada poder marcado (há cláusula com lacuna).", et)
     if len(poderes) < 20:
         _achado(out, "erro", "Poderes outorgados descritos de forma insuficiente.", et)
     fin = d.get("finalidade", "")

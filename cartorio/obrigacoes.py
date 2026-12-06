@@ -66,7 +66,7 @@ OBRIGACOES: list[Ob] = [
     Ob("OB-RI-04", ("RI-REG-CV", "RI-AV"), "Título (escritura, contrato ou mandado) digitalizado e guardado com o protocolo", "documento", "selar", "alerta",
        item="Título digitalizado", pen="PEN-33"),
     # Notas
-    Ob("OB-NT-01", ("NOT-ESC-CV", "NOT-PROC", "NOT-INV", "NOT-DIV"), "Índice pessoal de Notas pesquisado para cada parte (atos, procurações e revogações anteriores)",
+    Ob("OB-NT-01", ("NOT-ESC-CV", "NOT-ESC-DOA", "NOT-PROC", "NOT-INV", "NOT-DIV"), "Índice pessoal de Notas pesquisado para cada parte (atos, procurações e revogações anteriores)",
        "indicador_pessoal", "conferencia", "alerta", fundamento="CC arts. 682 a 688 (revogação de mandato); " + FUND_ORG, pen="PEN-35", indice="notas"),
     Ob("OB-NT-02", ("NOT-INV", "NOT-TEST"), "Consulta ao RCTO/CENSEC feita, com o resultado e o número do recibo declarados", "declaracao", "selar", "bloqueia",
        fundamento="CNN (Prov. CNJ 149/2023), consulta ao RCTO; " + FUND_ORG, pen="PEN-36"),
