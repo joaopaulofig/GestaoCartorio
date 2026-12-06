@@ -39,7 +39,7 @@ prenotacao = TipoAto(
     ],
     titulo_documento="Recibo de prenotação",
     documento=("Prenotação nº {numero_ato} no Livro 1 – Protocolo. Apresentante: {apresentante}. Título: {natureza_titulo} – {descricao_titulo}. "
-               "Prazo para registro ou nota devolutiva: 10 dias úteis (LRP art. 188). Eficácia da prenotação: 20 dias úteis (LRP art. 205), "
+               "Prazo para registro ou nota devolutiva: 10 dias úteis (LRP art. 188), 5 dias úteis quando o título não tem exigências (art. 188, §1º). Eficácia da prenotação: 20 dias úteis (LRP art. 205), "
                "salvo hipóteses legais."),
 )
 

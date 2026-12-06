@@ -14,6 +14,8 @@ def sessao_aberta(con, operador_id: int):
 
 
 def abrir(con, operador_id: int, saldo_inicial: int) -> int:
+    if saldo_inicial < 0:
+        raise ValueError("O fundo de troco não pode ser negativo")
     if sessao_aberta(con, operador_id):
         raise ValueError("Você já tem um caixa aberto")
     cur = con.execute("INSERT INTO sessoes_caixa(operador_id, aberta_em, saldo_inicial) VALUES (?,?,?)", (operador_id, agora(), saldo_inicial))
@@ -101,6 +103,8 @@ def resumo_sessao(con, sessao_id: int) -> dict:
 
 
 def fechar(con, sessao_id: int, saldo_informado: int, observacao: str) -> dict:
+    if saldo_informado < 0:
+        raise ValueError("A contagem do dinheiro na gaveta não pode ser negativa")
     r = resumo_sessao(con, sessao_id)
     dif = saldo_informado - r["esperado_dinheiro"]
     if dif != 0 and len(observacao.strip()) < 10:

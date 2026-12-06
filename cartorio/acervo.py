@@ -54,6 +54,8 @@ def guardar_documento(con, usuario, proc_id: int | None, pessoa_id: int | None, 
         raise ErroAcervo("Arquivo maior que 15 MB.")
     if tipo not in TIPOS_DIGITALIZACAO:
         raise ErroAcervo("Envie PDF, JPG, PNG ou TIFF.")
+    if not v.conteudo_confere(tipo, conteudo):
+        raise ErroAcervo("O conteúdo do arquivo não corresponde ao formato informado (PDF, JPG, PNG ou TIFF).")
     if face not in FACES:
         face = "unica"
     sha = hashlib.sha256(conteudo).hexdigest()

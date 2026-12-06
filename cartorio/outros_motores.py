@@ -7,7 +7,7 @@ import io
 import json
 from datetime import date, datetime, timedelta
 
-from . import auditoria, catalogo, procedimentos as pr, servicos
+from . import auditoria, catalogo, numeracao, procedimentos as pr, servicos
 from . import validacao as v
 from .db import agora, todos, transacao, um
 
@@ -179,9 +179,16 @@ def gerar_apontamentos(con, usuario, lote_id: int, ip: str = "") -> int:
 
 def painel_protesto(con) -> dict:
     hoje = date.today()
-    rows = todos(con, "SELECT z.*, p.numero_juridico, p.id AS proc FROM prazos z JOIN procedimentos p ON p.id = z.procedimento_id WHERE p.atribuicao = 'protesto' AND z.chave = 'protesto_3d' AND z.cumprido_em IS NULL AND p.encerramento = '' ORDER BY z.fim")
+    rows = todos(con, "SELECT z.*, p.numero_juridico, p.id AS proc, a.numero_ato AS apontamento FROM prazos z JOIN procedimentos p ON p.id = z.procedimento_id "
+                      "JOIN atos a ON a.id = p.ato_id WHERE p.atribuicao = 'protesto' AND z.chave = 'protesto_3d' AND z.cumprido_em IS NULL AND p.encerramento = '' ORDER BY z.fim")
+    # título já protestado, pago ou retirado sai do painel (não se intima nem se lavra duas vezes)
+    baixados = set()
+    for a in todos(con, "SELECT dados FROM atos WHERE tipo IN ('PROT-LAV','PROT-PAGO','PROT-RET') AND situacao = 'selado'"):
+        baixados.add(str(json.loads(a["dados"] or "{}").get("protocolo_titulo") or "").strip())
     out = {"hoje": [], "amanha": [], "vencidos": [], "proximos": []}
     for r in rows:
+        if str(r["apontamento"] or "") in baixados:
+            continue
         d = (date.fromisoformat(r["fim"]) - hoje).days
         (out["vencidos"] if d < 0 else out["hoje"] if d == 0 else out["amanha"] if d == 1 else out["proximos"]).append(r)
     return out
@@ -292,10 +299,11 @@ def emitir_traslado(con, usuario, proc_id: int, tipo: str, entregue_a: str) -> i
         raise Erro("O primeiro traslado já foi emitido: emita segundo traslado ou certidão.")
     if len(entregue_a.strip()) < 3:
         raise Erro("Informe a quem o traslado é entregue.")
-    n = um(con, "SELECT COALESCE(MAX(numero),0)+1 n FROM traslados WHERE procedimento_id = ?", proc_id)["n"]
-    cur = con.execute("INSERT INTO traslados(procedimento_id, numero, tipo, emitido_em, entregue_a, usuario_id) VALUES (?,?,?,?,?,?)", (proc_id, n, tipo, agora(), entregue_a.strip()[:120], usuario["id"]))
-    pr.evento(con, proc_id, usuario, "traslado", f"{tipo} nº {n} entregue a {entregue_a.strip()[:50]}")
-    return cur.lastrowid
+    with transacao(con):
+        n = numeracao.proximo_filho(con, "traslados", proc_id)
+        cur = con.execute("INSERT INTO traslados(procedimento_id, numero, tipo, emitido_em, entregue_a, usuario_id) VALUES (?,?,?,?,?,?)", (proc_id, n, tipo, agora(), entregue_a.strip()[:120], usuario["id"]))
+        pr.evento(con, proc_id, usuario, "traslado", f"{tipo} nº {n} entregue a {entregue_a.strip()[:50]}")
+        return cur.lastrowid
 
 
 # =================================================================== Onda 5 – Registro Civil

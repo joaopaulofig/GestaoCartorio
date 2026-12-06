@@ -46,9 +46,35 @@ def _qualificar(c, aid):
     if itens and m:
         c.post(f"/procedimentos/{m.group(1)}/qualificacao", {**{f"q_{i}": "conforme" for i in itens}, "acao": "concluir"})
 
+def criar_origem(tipo: str, numero: str, dados: dict | None = None, concluido_em: str | None = None):
+    """Ato de origem já selado (prenotação, apontamento): os atos seguintes só citam números que existem."""
+    import json
+    from datetime import date
+    from cartorio import servicos
+    from cartorio.config import config
+    from cartorio.db import conectar
+    con = conectar(config.banco)
+    u = con.execute("SELECT * FROM usuarios WHERE login = 'oficial'").fetchone()
+    t = catalogo.tipo(tipo)
+    pid = servicos.abrir_protocolo(con, u, t.atribuicao, None, "origem de teste")
+    aid = servicos.criar_ato(con, u, pid, tipo)
+    con.execute("UPDATE atos SET situacao = 'selado', numero_ato = ?, concluido_em = ?, dados = ? WHERE id = ?",
+                (numero, concluido_em or (date.today().isoformat() + " 10:00:00"), json.dumps(dados or {}), aid))
+    con.close()
+    return aid
+
+
 def _preencher_tudo(c, aid, tipo_codigo, extra=None):
     """Preenche cada etapa com valores válidos e marca os requisitos como atendidos."""
     t = catalogo.tipo(tipo_codigo)
+    if tipo_codigo in ("RI-REG-CV", "RI-AV"):
+        from cartorio.config import config
+        from cartorio.db import conectar
+        con = conectar(config.banco)
+        existe = con.execute("SELECT 1 FROM atos WHERE tipo = 'RI-PREN' AND numero_ato = '1' AND situacao = 'selado'").fetchone()
+        con.close()
+        if not existe:
+            criar_origem("RI-PREN", "1")
     valores = {"cpf": "529.982.247-25", "cnpj": "11.222.333/0001-81", "doc": "529.982.247-25", "data": "2020-01-10",
                "dinheiro": "150000,00", "numero": "1", "email": "a@b.com", "hora": "09:30", "cep": "59650-000",
                "telefone": "(84) 99999-0000", "matricula": "1", "uf": "RN"}
@@ -57,10 +83,12 @@ def _preencher_tudo(c, aid, tipo_codigo, extra=None):
         for campo in e.campos:
             if campo.tipo in ("opcoes", "sim_nao"):
                 d[campo.nome] = (campo.opcoes or ["Sim", "Não"])[-1 if campo.tipo == "sim_nao" else 0]
-            elif campo.tipo == "cpf" and campo.nome.split("_")[0] in ("comp", "oud"):
+            elif campo.tipo == "cpf" and campo.nome.split("_")[0] in ("comp", "oud", "n2"):
                 d[campo.nome] = "111.444.777-35"  # partes distintas (a verificação da minuta recusa CPF repetido)
             elif campo.nome.endswith("_nome") and campo.nome.split("_")[0] in ("vend", "out", "comp", "oud"):
                 d[campo.nome] = "João da Silva" if campo.nome.split("_")[0] in ("vend", "out") else "Maria Souza"  # como no cadastro demo
+            elif campo.nome == "n2_nome":
+                d[campo.nome] = "Outro Nubente de Teste"
             elif campo.nome == "matricula" and tipo_codigo == "NOT-ESC-CV":
                 d[campo.nome] = "9999"  # imóvel de outra serventia: só alerta
             elif campo.nome == "forma_pagamento":
@@ -287,7 +315,7 @@ def test_csrf_obrigatorio(cliente):
     assert r.status_code == 403 and "CSRF" in r.text
 
 
-def test_cancelamento_cancela_selo(cliente):
+def test_ato_selado_nao_se_cancela(cliente):
     cliente.entrar("oficial")
     aid = _abrir(cliente, "rcpn", "RCPN-OBITO")
     from datetime import date
@@ -297,10 +325,11 @@ def test_cancelamento_cancela_selo(cliente):
     cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     r = cliente.post(f"/atos/{aid}/selar")
     selo = re.search(SELO, r.text).group(0)
+    # ato selado não se cancela (relatório de chefia, C-1): livro, folha e número ficam no acervo
     r = cliente.post(f"/atos/{aid}/cancelar", {"motivo": "erro material no registro"})
-    assert "Ato cancelado" in r.text
+    assert "Ato selado não se cancela" in r.text
     r = cliente.get(f"/validar?selo={selo}")
-    assert "cancelado" in r.text.lower()
+    assert "cancelado" not in r.text.lower()
 
 
 def test_lgpd_mascaramento_e_registro_de_acesso(cliente):

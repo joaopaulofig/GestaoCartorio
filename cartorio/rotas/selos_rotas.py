@@ -136,7 +136,7 @@ async def cancelar_selo(request: Request, codigo: str):
     if not s or s["situacao"] == "cancelado":
         return voltar("/selos", erro="Selo inexistente ou já cancelado")
     if s["situacao"] == "utilizado":
-        return voltar(f"/selos/{codigo}", erro="Selo utilizado: cancele o ato (o selo é cancelado junto, com o motivo de nulidade)")
+        return voltar(f"/selos/{codigo}", erro="Selo utilizado em ato selado não se cancela aqui: o ato fica no livro e se corrige por retificação, averbação ou revogação. A baixa excepcional depende de decisão do oficial.")
     if motivo not in selos.MOTIVOS_CANCELAMENTO or len(descricao) < 10:
         return voltar(f"/selos/{codigo}", erro="Escolha o motivo e descreva o ocorrido (mínimo de 10 caracteres)")
     serv = um(con, "SELECT * FROM serventia WHERE id = 1")

@@ -122,6 +122,15 @@ CREATE TABLE IF NOT EXISTS numeracao (
     valor INTEGER NOT NULL
 );
 
+-- razão dos números entregues: o banco recusa o mesmo número duas vezes na mesma série
+CREATE TABLE IF NOT EXISTS numeros_emitidos (
+    id INTEGER PRIMARY KEY,
+    chave TEXT NOT NULL,
+    numero INTEGER NOT NULL,
+    emitido_em TEXT NOT NULL,
+    UNIQUE (chave, numero)
+);
+
 CREATE TABLE IF NOT EXISTS protocolos (
     id INTEGER PRIMARY KEY,
     numero TEXT NOT NULL UNIQUE,
@@ -423,7 +432,7 @@ COLUNAS_V2 = {
         "par_prazos_ri": "TEXT NOT NULL DEFAULT 'lei'",
         "par_mp_habilitacao": "TEXT NOT NULL DEFAULT 'lei'",
         "par_intimacao_eletronica": "TEXT NOT NULL DEFAULT 'permitir'",
-        "par_segregacao_funcoes": "TEXT NOT NULL DEFAULT 'desligada'",
+        "par_segregacao_funcoes": "TEXT NOT NULL DEFAULT 'conferencia'",
         "par_traslado": "TEXT NOT NULL DEFAULT 'tabela'",
         # versão 5: cadastro da serventia alinhado ao Justiça Aberta (CNJ, Prov. 218/2026)
         "cnpj": "TEXT NOT NULL DEFAULT ''",
@@ -1119,6 +1128,17 @@ def criar_esquema(con: sqlite3.Connection) -> None:
                 con.execute(f"ALTER TABLE {tabela} ADD COLUMN {nome} {decl}")
     con.executescript(ESQUEMA_V3)
     _migrar_filiacao(con)
+    _indices_numeracao(con)
+
+
+def _indices_numeracao(con: sqlite3.Connection) -> None:
+    """Restrições de unicidade da numeração. Em bancos antigos com número repetido o índice não é criado (o auditor da numeração aponta)."""
+    for nome, sql in (("uq_traslados_num", "CREATE UNIQUE INDEX IF NOT EXISTS uq_traslados_num ON traslados(procedimento_id, numero)"),
+                      ("uq_notas_traslados_num", "CREATE UNIQUE INDEX IF NOT EXISTS uq_notas_traslados_num ON notas_traslados(ato_id, numero)")):
+        try:
+            con.execute(sql)
+        except sqlite3.IntegrityError:
+            pass
 
 
 def _migrar_filiacao(con: sqlite3.Connection) -> None:
@@ -1148,17 +1168,17 @@ def transacao(con: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     try:
         yield con
     except BaseException:
-        con.execute("ROLLBACK")
+        if con.in_transaction:
+            con.execute("ROLLBACK")
         raise
     else:
         con.execute("COMMIT")
 
 
 def proximo_numero(con: sqlite3.Connection, chave: str) -> int:
-    """Número sequencial contínuo (livros, protocolos). Deve rodar dentro de transacao()."""
-    con.execute("INSERT INTO numeracao(chave, valor) VALUES (?, 0) ON CONFLICT(chave) DO NOTHING", (chave,))
-    con.execute("UPDATE numeracao SET valor = valor + 1 WHERE chave = ?", (chave,))
-    return con.execute("SELECT valor FROM numeracao WHERE chave = ?", (chave,)).fetchone()[0]
+    """Número sequencial contínuo (livros, protocolos). Deve rodar dentro de transacao(). Ver cartorio/numeracao.py."""
+    from . import numeracao
+    return numeracao.proximo(con, chave)
 
 
 def um(con: sqlite3.Connection, sql: str, *args) -> sqlite3.Row | None:

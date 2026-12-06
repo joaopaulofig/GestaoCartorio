@@ -285,15 +285,17 @@ PROT_LAV = [
       campos=[Campo("pl_motivo", "Motivo do protesto", "opcoes", opcoes=["pagamento", "aceite", "devolução"])]),
     C("titulo", "Título", "Título: {especie} nº {numero_titulo}, valor R$ {valor_titulo}, vencimento {vencimento}; apresentante: {credor}, CPF/CNPJ {credor_doc}.", fixa=True,
       fundamento="Lei 9.492/1997, art. 22, II e III"),
-    C("forma_intimacao", "Certidão da intimação", "A intimação foi feita {pl_forma}{pl_resposta}.", fixa=True, fundamento="Lei 9.492/1997, art. 22, IV",
-      campos=[Campo("pl_forma", "Forma da intimação", "opcoes", opcoes=["pessoalmente", "por carta com aviso de recebimento", "por meio eletrônico", "por edital"]),
-              Campo("pl_resposta", "Resposta do devedor (ex.: “, sem resposta”)", obrigatorio=False)]),
+    C("forma_intimacao", "Certidão da intimação", "A intimação foi feita {pl_forma}.", fixa=True, fundamento="Lei 9.492/1997, art. 22, IV",
+      campos=[Campo("pl_forma", "Forma da intimação", "opcoes", opcoes=["pessoalmente", "por carta com aviso de recebimento", "por meio eletrônico", "por edital"])]),
+    C("resposta", "Resposta do devedor", "O devedor respondeu à intimação: {pl_resposta}.", campos=[Campo("pl_resposta", "O que o devedor respondeu")]),
     C("coobrigados", "Endossantes / avalistas", "Constam como coobrigados: {pl_coobrigados}.", fundamento="Lei 9.492/1997, art. 22, V",
       campos=[Campo("pl_coobrigados", "Endossantes e avalistas indicados", largura="inteira")]),
     C("falimentar", "Protesto para fins falimentares", "Protesto tirado para fins falimentares, identificada a pessoa que recebeu a intimação: {pl_recebedor}.",
-      fundamento="Lei 11.101/2005, art. 94, §3º; Súmula 361/STJ", campos=[Campo("pl_recebedor", "Quem recebeu a intimação")]),
+      fundamento="Lei 11.101/2005, art. 94, §3º; Súmula 361/STJ", campos=[Campo("pl_recebedor", "Quem recebeu a intimação")],
+      quando=("especie", ("Duplicata mercantil", "Duplicata de serviço", "Nota promissória", "Cheque", "Letra de câmbio", "Contrato/confissão de dívida"))),
     C("cda", "Certidão de Dívida Ativa", "Título apresentado pela Fazenda Pública como CDA nº {numero_titulo}, inscrição {pl_inscricao}.",
-      fundamento="Lei 9.492/1997, art. 1º, parágrafo único", campos=[Campo("pl_inscricao", "Nº da inscrição em dívida ativa")]),
+      fundamento="Lei 9.492/1997, art. 1º, parágrafo único", campos=[Campo("pl_inscricao", "Nº da inscrição em dívida ativa")],
+      quando=("especie", "CDA – Certidão de Dívida Ativa")),
 ]
 
 PROT_CANC = [

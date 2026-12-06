@@ -58,7 +58,7 @@ def semear_demo(con) -> None:
     with transacao(con):
         con.execute("UPDATE serventia SET nome = ?, cns = ?, municipio = ?, endereco = ?, oficial = ?, encarregado_nome = ?, encarregado_email = ?,"
                     " modo_demonstracao = 1, mfa_obrigatorio = 0, url_validacao_selo = ?, iss_percentual = 5.0, iss_configurado = 1,"
-                    " siex_ambiente = 'simulado' WHERE id = 1",
+                    " siex_ambiente = 'simulado', par_segregacao_funcoes = 'desligada' WHERE id = 1",
                     ("Cartório Único Ofício de Demonstração", "99.999-9", "Natal", "Rua Exemplo, 100 – Centro – Natal/RN",
                      "Maria Oficial", "Rita Encarregada", "lgpd@cartorio-demo.invalid", "/validar"))
         for login, nome, perfil in USUARIOS_DEMO:

@@ -91,7 +91,7 @@ async def sair(request: Request):
     seguranca.encerrar_sessao(con, request.cookies.get(COOKIE))
     if u:
         auditoria.registrar(con, "logout", u, "usuario", u["id"], None, ip_de(request))
-    resp = RedirectResponse("/login?ok=Sessão encerrada.", status_code=303)
+    resp = voltar("/login", ok="Sessão encerrada.")
     resp.delete_cookie(COOKIE)
     return resp
 

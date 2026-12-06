@@ -5,7 +5,7 @@
 <div class="migalha"><a href="/modulo/{{ t.atribuicao }}">{{ ATRIBUICOES[t.atribuicao][0] }}</a> › <a href="/protocolos/{{ p.id }}">Protocolo {{ p.numero }}</a> › {{ t.nome }}</div>
 <div class="cabecalho">
   <div><h1>{{ t.nome }}</h1><p>Ato #{{ a.id }} · <span class="etiqueta e-{{ a.situacao }}">{{ SITUACOES_ATO[a.situacao] }}</span>{% if a.gratuito %} <span class="etiqueta roxo">isento</span>{% endif %}
-  {% if a.numero_ato %} · {% if a.livro %}Livro {{ a.livro }}, {% endif %}{% if a.folha %}folha {{ a.folha }}, {% endif %}nº {{ a.numero_ato }}{% endif %}</p></div>
+  {% if a.numero_ato %} · {{ identificacao_ato(a) }}{% endif %}</p></div>
   {% if a.situacao == "selado" %}<div class="botoes">{% if lavratura %}<a class="botao" href="/notas/atos/{{ a.id }}/livro">Imprimir folhas do livro</a>{% endif %}<a class="botao {{ 'secundario' if lavratura }}" href="/atos/{{ a.id }}/documento">Imprimir documento</a></div>{% endif %}
 </div>
 {% set ato_id = a.id %}{% set aba = "revisao" %}{% include "atos/_abas_ato.html" %}
@@ -122,10 +122,11 @@
       {% for ev in eventos %}<li><b>{{ ev.evento.replace("_"," ") }}</b> · {{ data_br(ev.quando) }} · {{ ev.nome or "sistema" }}{% if ev.detalhes %}<br><small class="suave">{{ ev.detalhes }}</small>{% endif %}</li>{% endfor %}
     </ul>{% if conferente %}<p class="suave">Conferido por {{ conferente.nome }} em {{ data_br(a.conferido_em) }}.</p>{% endif %}</div>
 
-    {% if pode("ato.cancelar") and a.situacao != "cancelado" %}
+    {% if a.situacao == "selado" %}<p class="suave">Ato selado não se cancela: livro, folha e número permanecem no acervo. Corrija por averbação, retificação ou ato próprio de revogação.</p>
+    {% elif pode("ato.cancelar") and a.situacao != "cancelado" %}
     <details><summary>Cancelar este ato</summary>
       <form method="post" action="/atos/{{ a.id }}/cancelar"><input type="hidden" name="csrf" value="{{ csrf }}">
-        <p class="suave">Cancelar um ato selado cancela os selos e comunica o SIEX. Valores pagos não são estornados automaticamente.</p>
+        <p class="suave">Valores pagos não são estornados automaticamente.</p>
         <div class="campo"><label>Motivo (registrado na auditoria)</label><input name="motivo" required minlength="10"></div>
         <button class="perigo" data-confirmar="Cancelar o ato? Esta ação fica registrada e não pode ser desfeita.">Cancelar ato</button></form>
     </details>{% endif %}

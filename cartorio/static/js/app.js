@@ -322,3 +322,26 @@ document.addEventListener("DOMContentLoaded", () => {
   radios.forEach(r => r.addEventListener("change", aplicar));
   aplicar();
 });
+
+// Acessibilidade (relatório de chefia, D1): todo campo ganha o rótulo associado (for/id), mesmo nas telas antigas.
+document.addEventListener("DOMContentLoaded", () => {
+  let n = 0;
+  const controles = "input:not([type=hidden]):not([type=radio]):not([type=checkbox]), select, textarea";
+  document.querySelectorAll("label").forEach(l => {
+    if (l.htmlFor || l.querySelector(controles)) return;
+    let alvo = l.nextElementSibling && l.nextElementSibling.matches(controles) ? l.nextElementSibling : null;
+    if (!alvo) {
+      const pai = l.parentElement;
+      alvo = pai ? [...pai.querySelectorAll(controles)].find(c => !c.labels || !c.labels.length) : null;
+    }
+    if (!alvo) return;
+    if (!alvo.id) alvo.id = "auto_" + (++n);
+    l.htmlFor = alvo.id;
+  });
+  document.querySelectorAll(controles).forEach(c => {
+    if ((!c.labels || !c.labels.length) && !c.getAttribute("aria-label")) {
+      const nome = c.getAttribute("placeholder") || c.getAttribute("title") || c.name;
+      if (nome) c.setAttribute("aria-label", nome);
+    }
+  });
+});

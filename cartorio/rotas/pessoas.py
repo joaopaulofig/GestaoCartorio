@@ -46,11 +46,8 @@ def lista(request: Request):
     q = (request.query_params.get("q") or "").strip()
     pessoas = []
     if q:
-        dig = v.so_digitos(q)
-        if len(dig) in (11, 14):
-            pessoas = todos(con, "SELECT * FROM pessoas WHERE documento = ? LIMIT 50", v.formatar_documento(dig))
-        else:
-            pessoas = todos(con, "SELECT * FROM pessoas WHERE nome LIKE ? AND anonimizada = 0 ORDER BY nome LIMIT 50", f"%{q}%")
+        cond, args = v.filtro_pessoas(q)
+        pessoas = todos(con, f"SELECT * FROM pessoas WHERE {cond} AND anonimizada = 0 ORDER BY nome LIMIT 50", *args)
     else:
         pessoas = todos(con, "SELECT * FROM pessoas WHERE anonimizada = 0 ORDER BY id DESC LIMIT 30")
     return pagina(request, "pessoas/lista.html", pessoas=pessoas, q=q)
@@ -63,11 +60,8 @@ def api_buscar(request: Request):
     q = (request.query_params.get("q") or "").strip()
     if len(q) < 3:
         return JSONResponse([])
-    dig = v.so_digitos(q)
-    if len(dig) in (11, 14):
-        rows = todos(con, "SELECT id, tipo, nome, documento FROM pessoas WHERE documento = ? LIMIT 10", v.formatar_documento(dig))
-    else:
-        rows = todos(con, "SELECT id, tipo, nome, documento FROM pessoas WHERE nome LIKE ? AND anonimizada = 0 ORDER BY nome LIMIT 10", f"%{q}%")
+    cond, args = v.filtro_pessoas(q)
+    rows = todos(con, f"SELECT id, tipo, nome, documento FROM pessoas WHERE {cond} AND anonimizada = 0 ORDER BY nome LIMIT 10", *args)
     return JSONResponse([{"id": r["id"], "tipo": r["tipo"], "nome": r["nome"], "documento": mascarar_documento(r["documento"])} for r in rows])
 
 

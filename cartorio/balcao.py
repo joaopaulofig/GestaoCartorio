@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from datetime import date
 
 from . import auditoria, caixa, catalogo, emolumentos, servicos
 from . import validacao as v
@@ -65,12 +66,10 @@ TERMOS_POR_LIVRO = 300
 
 def buscar_pessoas(con, q: str):
     q = (q or "").strip()
-    dig = v.so_digitos(q)
-    if len(dig) in (11, 14):
-        return todos(con, "SELECT * FROM pessoas WHERE documento = ? AND anonimizada = 0 LIMIT 10", v.formatar_documento(dig))
     if len(q) < 3:
         return []
-    return todos(con, "SELECT * FROM pessoas WHERE nome LIKE ? AND anonimizada = 0 ORDER BY nome LIMIT 20", f"%{q}%")
+    cond, args = v.filtro_pessoas(q)
+    return todos(con, f"SELECT * FROM pessoas WHERE {cond} AND anonimizada = 0 ORDER BY nome LIMIT 20", *args)
 
 
 def faltando_nf(p) -> list[str]:
@@ -96,6 +95,15 @@ def _validar_pessoa(f: dict, exigir: dict[str, str]) -> list[str]:
             erros.append("CPF inválido")
         if tipo == "PJ" and not v.cnpj_valido(doc):
             erros.append("CNPJ inválido")
+    nasc = (f.get("nascimento") or "").strip()
+    if nasc:
+        dn = v.ler_data(nasc)
+        if dn is None:
+            erros.append("Data de nascimento inválida")
+        elif dn > date.today():
+            erros.append("Data de nascimento não pode ser futura")
+        elif dn.year < 1880:
+            erros.append("Data de nascimento anterior a 1880: confira o ano")
     if f.get("cep") and len(v.so_digitos(f["cep"])) != 8:
         erros.append("CEP deve ter 8 dígitos")
     if f.get("uf") and f["uf"].upper() not in UFS:
@@ -277,6 +285,8 @@ def guardar_arquivo(con, usuario, conteudo: bytes, nome: str, tipo: str, finalid
         raise ErroFluxo("Arquivo maior que 15 MB")
     if tipo not in TIPOS_DIGITALIZACAO:
         raise ErroFluxo("Digitalize em PDF, JPG, PNG ou TIFF")
+    if not v.conteudo_confere(tipo, conteudo):
+        raise ErroFluxo("O conteúdo do arquivo não corresponde ao formato informado")
     sha = hashlib.sha256(conteudo).hexdigest()
     pasta = config.banco.parent / "digitalizacoes" / (str(atendimento_id) if atendimento_id else "cartoes")
     pasta.mkdir(parents=True, exist_ok=True)
@@ -529,7 +539,7 @@ def remover_item(con, usuario, aid: int, ato_id: int, ip: str = "", motivo: str 
         con.execute("UPDATE cartoes_autografo SET situacao = 'inativo' WHERE ato_id = ?", (ato_id,))
         auditoria.registrar(con, "balcao.item_removido", usuario, "ato", ato_id, {"atendimento": aid, "motivo": motivo}, ip)
     # selo já utilizado: cancelado no SIEX como selo inutilizado (motivo 1, CN TJRN art. 121-E)
-    servicos.cancelar(con, usuario, ato_id, motivo if len(motivo) >= 10 else motivo + " (balcão)", ip, motivo_siex=1)
+    servicos.cancelar(con, usuario, ato_id, motivo if len(motivo) >= 10 else motivo + " (balcão)", ip, motivo_siex=1, retirada_balcao=True)
 
 
 # ------------------------------------------------------------------ encerramento, pagamento e selos

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Numeração{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Numeração dos atos</h1><p>Protocolo, prenotação, livros, folhas, matrículas e demais números saem do sistema, em sequência, e nunca se repetem.</p></div></div>
+{% include "admin/_abas.html" %}
+<div class="cartao"><h3>Conferência</h3>
+{% if achados %}<ul>{% for a in achados %}<li><span class="etiqueta {{ 'e-cancelado' if a.nivel == 'erro' else '' }}">{{ "erro" if a.nivel == "erro" else "aviso" }}</span> {{ a.mensagem }}</li>{% endfor %}</ul>
+{% else %}<p>Nenhum número repetido, nenhuma lacuna e nenhum contador atrás dos atos realizados.</p>{% endif %}</div>
+<div class="cartao"><h3>Séries</h3>
+<table><thead><tr><th>Série</th><th class="num">Último número entregue</th><th class="num">Maior número nos atos</th></tr></thead><tbody>
+{% for s in series %}<tr><td>{{ s.chave }}</td><td class="num">{{ s.contador }}</td><td class="num">{{ s.maior_usado }}</td></tr>{% else %}<tr><td colspan="3" class="suave">Nenhum número entregue ainda.</td></tr>{% endfor %}
+</tbody></table>
+<p class="suave">O próximo número é sempre o maior entre o contador e o maior número já usado nos atos, mais um. A virada de ano vale para o protocolo geral (série PROTOCOLO-aaaa).</p></div>
+{% endblock %}

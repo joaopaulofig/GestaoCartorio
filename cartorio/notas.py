@@ -18,7 +18,8 @@ import re
 from . import auditoria, catalogo
 from . import validacao as v
 from .catalogo.base import preencher_modelo
-from .db import agora, proximo_numero, todos, um
+from . import numeracao
+from .db import agora, proximo_numero, todos, transacao, um
 
 TIPOS = {"NOT-ESC-CV", "NOT-ESC-DOA", "NOT-PROC"}
 # partes de cada tipo: prefixo -> (papel, etapa do assistente)
@@ -397,14 +398,15 @@ def emitir_traslado(con, usuario, ato_id: int, tipo: str, entregue_a: str, ip: s
     from . import qualificacao
     if tipo != "primeiro" and qualificacao.parametro(con, "par_traslado") == "tabela":
         raise PedirCertidao(_pedir_certidao(con, usuario, ato, tipo, entregue_a.strip(), ip))
-    n = um(con, "SELECT COALESCE(MAX(numero),0)+1 n FROM notas_traslados WHERE ato_id = ?", ato_id)["n"]
-    lav = lavratura(con, ato_id)
-    cur = con.execute("INSERT INTO notas_traslados(ato_id, numero, tipo, entregue_a, sha256_texto, emitido_em, usuario_id) VALUES (?,?,?,?,?,?,?)",
-                      (ato_id, n, tipo, entregue_a.strip()[:120], lav["sha256"], agora(), usuario["id"]))
-    con.execute("INSERT INTO ato_eventos(ato_id, evento, detalhes, usuario_id, quando) VALUES (?,?,?,?,?)",
-                (ato_id, "traslado", f"{TIPOS_TRASLADO[tipo]} nº {n} entregue a {entregue_a.strip()[:60]}", usuario["id"], agora()))
-    auditoria.registrar(con, "notas.traslado", usuario, "ato", ato_id, {"tipo": tipo, "numero": n}, ip)
-    return cur.lastrowid
+    with transacao(con):  # numeração do traslado na mesma transação do registro (sem número repetido)
+        n = numeracao.proximo_filho(con, "notas_traslados", ato_id)
+        lav = lavratura(con, ato_id)
+        cur = con.execute("INSERT INTO notas_traslados(ato_id, numero, tipo, entregue_a, sha256_texto, emitido_em, usuario_id) VALUES (?,?,?,?,?,?,?)",
+                          (ato_id, n, tipo, entregue_a.strip()[:120], lav["sha256"], agora(), usuario["id"]))
+        con.execute("INSERT INTO ato_eventos(ato_id, evento, detalhes, usuario_id, quando) VALUES (?,?,?,?,?)",
+                    (ato_id, "traslado", f"{TIPOS_TRASLADO[tipo]} nº {n} entregue a {entregue_a.strip()[:60]}", usuario["id"], agora()))
+        auditoria.registrar(con, "notas.traslado", usuario, "ato", ato_id, {"tipo": tipo, "numero": n}, ip)
+        return cur.lastrowid
 
 
 class PedirCertidao(Exception):
