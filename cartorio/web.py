@@ -39,6 +39,29 @@ def humanizar(texto: str) -> str:
 
 
 templates.env.globals["nome_ato"] = nome_ato
+
+
+def identificacao_ato(a) -> str:
+    """Como o ato se identifica no acervo: cada livro tem a sua forma (matrícula, R/AV da matrícula, prenotação, livro e folha)."""
+    if not a["numero_ato"]:
+        return ""
+    t = catalogo.tipo(a["tipo"])
+    if a["tipo"] == "RI-MAT":
+        return f"Matrícula nº {a['numero_ato']} (Livro 2)"
+    if t and t.livro == "RI-LIVRO2":
+        return f"{'AV' if a['tipo'] == 'RI-AV' else 'R'}-{a['numero_ato']} da matrícula nº {a['folha']} (Livro 2)"
+    if a["tipo"] == "RI-PREN":
+        return f"Prenotação nº {a['numero_ato']} (Livro 1 – Protocolo)"
+    partes = []
+    if a["livro"]:
+        partes.append(f"Livro {a['livro']}")
+    if a["folha"]:
+        partes.append(f"folha {a['folha']}")
+    partes.append(f"nº {a['numero_ato']}")
+    return ", ".join(partes)
+
+
+templates.env.globals["identificacao_ato"] = identificacao_ato
 templates.env.filters["humanizar"] = humanizar
 templates.env.filters["json"] = lambda s: json.loads(s or "{}")
 

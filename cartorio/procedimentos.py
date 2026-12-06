@@ -172,6 +172,9 @@ def sincronizar(con) -> None:
                 else:
                     _prazo(con, pid, "ri_registro", "Qualificação e registro da prenotação", "LRP art. 188 (Lei 14.382/2022)", ini,
                            v.somar_dias_uteis(ini, 10, extras), "10 dias úteis, com calendário da serventia")
+                    if not um(con, "SELECT 1 FROM exigencias WHERE procedimento_id = ?", pid):
+                        _prazo(con, pid, "ri_registro_5d", "Registro de título sem exigências", "LRP art. 188, §1º (conferir com o oficial)", ini,
+                               v.somar_dias_uteis(ini, 5, extras), "5 dias úteis quando o título não tem exigências")
                     _prazo(con, pid, "ri_eficacia", "Eficácia da prenotação", "LRP art. 205 (Lei 14.382/2022)", ini,
                            v.somar_dias_uteis(ini, 20, extras), "20 dias úteis, com calendário da serventia")
             if ato["situacao"] == "selado" and retirada and not proc["entrega_em"] and ato["concluido_em"]:

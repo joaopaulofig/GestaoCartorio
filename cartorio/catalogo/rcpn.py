@@ -82,8 +82,9 @@ nascimento = TipoAto(
 def _regra_obito(d: dict) -> list[str]:
     erros = regra_data_nao_futura("data_obito", "Data do óbito")(d)
     ob = v.ler_data(d.get("data_obito", ""))
-    if ob and (date.today() - ob).days > 15 and d.get("fora_prazo") != "Sim":
-        erros.append("Óbito há mais de 15 dias: registro fora do prazo exige requerimento e, se for o caso, autorização (LRP art. 78 e CNN)")
+    limite = 90 if d.get("distante_obito") == "Sim" else 15  # LRP art. 78 remete aos prazos do art. 50 (até 3 meses se a mais de 30 km)
+    if ob and (date.today() - ob).days > limite and d.get("fora_prazo") != "Sim":
+        erros.append(f"Óbito há mais de {limite} dias: registro fora do prazo exige requerimento e, se for o caso, autorização (LRP art. 78 e CNN)")
     return erros
 
 
@@ -108,6 +109,7 @@ obito = TipoAto(
             Campo("sepultamento", "Local de sepultamento/cremação"),
             Campo("deixou_bens", "Deixou bens? / Deixou testamento? / Filhos?", largura="inteira", obrigatorio=False),
             Campo("cremacao", "Haverá cremação?", "sim_nao"),
+            Campo("distante_obito", "Local do óbito a mais de 30 km do cartório?", "sim_nao", ajuda="Amplia o prazo para 3 meses (LRP arts. 50 e 78)"),
             Campo("fora_prazo", "Registro fora do prazo legal?", "sim_nao"),
         ], [
             Requisito("do_original", "DO original assinada por médico retida", f"{LRP}, art. 77"),
@@ -124,8 +126,32 @@ obito = TipoAto(
 )
 
 
-def _regra_casamento(d: dict) -> list[str]:
+def _regra_nubentes(d: dict) -> list[str]:
     erros = []
+    c1, c2 = v.so_digitos(d.get("n1_cpf", "")), v.so_digitos(d.get("n2_cpf", ""))
+    if c1 and c1 == c2:
+        erros.append("Os dois nubentes não podem ter o mesmo CPF: confira a identificação de cada um")
+    if (d.get("n1_nome") or "").strip().lower() and (d.get("n1_nome") or "").strip().lower() == (d.get("n2_nome") or "").strip().lower():
+        erros.append("Os dois nubentes não podem ter o mesmo nome completo")
+    return erros
+
+
+def _regra_habilitacao(d: dict) -> list[str]:
+    """Ordem do processo: edital (publicidade) → certificado de habilitação → celebração (LRP art. 67, §§1º e 5º; CC art. 1.532)."""
+    erros = []
+    ed = v.ler_data(d.get("data_edital", ""))
+    hab = v.ler_data(d.get("data_habilitacao", ""))
+    if ed and ed > date.today():
+        erros.append("A data da publicação do edital não pode ser futura")
+    if hab and hab > date.today():
+        erros.append("A data do certificado de habilitação não pode ser futura")
+    if ed and hab and hab < ed:
+        erros.append("O certificado de habilitação não pode ser anterior à publicação do edital")
+    return erros
+
+
+def _regra_casamento(d: dict) -> list[str]:
+    erros = _regra_habilitacao(d)
     hab = v.ler_data(d.get("data_habilitacao", ""))
     cel = v.ler_data(d.get("data_celebracao", ""))
     if hab and cel:
@@ -175,7 +201,7 @@ casamento = TipoAto(
             Requisito("declaracao_testemunhas", "Declaração de duas testemunhas sobre a inexistência de impedimento", "Código Civil, art. 1.525, III"),
             Requisito("autorizacao_pais", "Autorização dos pais/representantes", "Código Civil, arts. 1.517 e 1.525, II", quando=("menor_16_18", "Sim")),
             Requisito("impedimentos", "Ausência de impedimentos (CC art. 1.521) e causas suspensivas analisadas", "Código Civil, arts. 1.521 a 1.524"),
-        ]),
+        ], _regra_nubentes),
         Etapa("Habilitação e edital", "", [
             Campo("regime", "Regime de bens", "opcoes", opcoes=["Comunhão parcial", "Comunhão universal", "Separação convencional", "Separação obrigatória", "Participação final nos aquestos"]),
             Campo("pacto", "Escritura de pacto antenupcial (livro/folha/tabelionato)", quando=("regime", ("Comunhão universal", "Separação convencional", "Participação final nos aquestos"))),
@@ -187,7 +213,7 @@ casamento = TipoAto(
                       quando=("regime", ("Comunhão universal", "Separação convencional", "Participação final nos aquestos"))),
             Requisito("sep_obrigatoria", "Hipótese de separação obrigatória verificada (CC art. 1.641, observado o STF Tema 1.236)", "Código Civil, art. 1.641",
                       obrigatorio=False),
-        ]),
+        ], _regra_habilitacao),
         Etapa("Celebração", "", [
             Campo("data_celebracao", "Data da celebração", "data"),
             Campo("celebrante", "Celebrante (juiz de paz / autoridade religiosa)", largura="inteira"),

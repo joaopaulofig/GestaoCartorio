@@ -83,10 +83,12 @@ def _preencher_tudo(c, aid, tipo_codigo, extra=None):
         for campo in e.campos:
             if campo.tipo in ("opcoes", "sim_nao"):
                 d[campo.nome] = (campo.opcoes or ["Sim", "Não"])[-1 if campo.tipo == "sim_nao" else 0]
-            elif campo.tipo == "cpf" and campo.nome.split("_")[0] in ("comp", "oud"):
+            elif campo.tipo == "cpf" and campo.nome.split("_")[0] in ("comp", "oud", "n2"):
                 d[campo.nome] = "111.444.777-35"  # partes distintas (a verificação da minuta recusa CPF repetido)
             elif campo.nome.endswith("_nome") and campo.nome.split("_")[0] in ("vend", "out", "comp", "oud"):
                 d[campo.nome] = "João da Silva" if campo.nome.split("_")[0] in ("vend", "out") else "Maria Souza"  # como no cadastro demo
+            elif campo.nome == "n2_nome":
+                d[campo.nome] = "Outro Nubente de Teste"
             elif campo.nome == "matricula" and tipo_codigo == "NOT-ESC-CV":
                 d[campo.nome] = "9999"  # imóvel de outra serventia: só alerta
             elif campo.nome == "forma_pagamento":

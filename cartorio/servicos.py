@@ -601,4 +601,4 @@ def prazos_ri(ato, con=None) -> dict | None:
         return None
     inicio = date.fromisoformat(ato["concluido_em"][:10])
     extras = feriados_extras(con) if con is not None else None
-    return {"registro": v.somar_dias_uteis(inicio, 10, extras), "eficacia": v.somar_dias_uteis(inicio, 20, extras)}
+    return {"registro_sem_exigencia": v.somar_dias_uteis(inicio, 5, extras), "registro": v.somar_dias_uteis(inicio, 10, extras), "eficacia": v.somar_dias_uteis(inicio, 20, extras)}

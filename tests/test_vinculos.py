@@ -141,3 +141,14 @@ def test_caixa_recusa_valores_negativos(ambiente, con):
     sid = caixa.abrir(con, 1, 10000)
     with pytest.raises(ValueError):
         caixa.fechar(con, sid, -1000, "")
+
+
+def test_casamento_nubentes_distintos_e_ordem_do_processo():
+    from cartorio.catalogo.rcpn import _regra_habilitacao, _regra_nubentes, _regra_obito
+    assert _regra_nubentes({"n1_cpf": "529.982.247-25", "n2_cpf": "52998224725"})
+    assert not _regra_nubentes({"n1_cpf": "529.982.247-25", "n2_cpf": "111.444.777-35", "n1_nome": "A", "n2_nome": "B"})
+    assert _regra_habilitacao({"data_edital": "2026-03-10", "data_habilitacao": "2026-03-01"})
+    assert not _regra_habilitacao({"data_edital": "2026-03-01", "data_habilitacao": "2026-03-10"})
+    antigo = (date.today() - timedelta(days=40)).isoformat()
+    assert _regra_obito({"data_obito": antigo})
+    assert not _regra_obito({"data_obito": antigo, "distante_obito": "Sim"})
