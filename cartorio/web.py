@@ -1,7 +1,10 @@
 """Aplicação web (FastAPI): infraestrutura comum a todas as rotas."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import secrets
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -156,20 +159,33 @@ def pagina(request: Request, nome: str, **ctx) -> HTMLResponse:
         menu=competencias.montar_menu(serv, u, caminho) if u else [],
         migalhas=[] if _tem_migalha_propria(nome) else competencias.migalhas(caminho), pode=lambda p: seguranca.pode(u, p),
         csrf=request.state.sessao["csrf"] if getattr(request.state, "sessao", None) else "",
-        ok=request.query_params.get("ok", ""), erro=ctx.get("erro") or request.query_params.get("erro", ""),
+        ok=mensagem_valida(request, "ok"), erro=ctx.get("erro") or mensagem_valida(request, "erro"),
         tabela_homologada=bool(um(con, "SELECT 1 FROM tabela_emolumentos WHERE homologada = 1 LIMIT 1")),
         modo_integracoes=config.modo_integracoes,
     )
     return templates.TemplateResponse(request, nome, ctx)
 
 
+_CHAVE_MENSAGEM = secrets.token_bytes(32)  # mensagens de aviso só valem se saíram deste servidor (assinatura), não se digitadas na URL
+
+
+def _assinar(tipo: str, texto: str) -> str:
+    return hmac.new(_CHAVE_MENSAGEM, f"{tipo}\x00{texto}".encode(), hashlib.sha256).hexdigest()[:24]
+
+
+def mensagem_valida(request: Request, tipo: str) -> str:
+    texto = request.query_params.get(tipo, "")
+    assinatura = request.query_params.get("sig", "")
+    return texto if texto and hmac.compare_digest(assinatura, _assinar(tipo, texto)) else ""
+
+
 def voltar(url: str, ok: str = "", erro: str = "") -> RedirectResponse:
     url, marca, ancora = url.partition("#")
     sep = "&" if "?" in url else "?"
     if ok:
-        url += f"{sep}ok={quote(ok)}"
+        url += f"{sep}ok={quote(ok)}&sig={_assinar('ok', ok)}"
     elif erro:
-        url += f"{sep}erro={quote(erro)}"
+        url += f"{sep}erro={quote(erro)}&sig={_assinar('erro', erro)}"
     return RedirectResponse(url + marca + ancora, status_code=303)
 
 

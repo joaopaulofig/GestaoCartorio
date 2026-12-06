@@ -42,7 +42,7 @@ code,.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size
 .topo .busca input{width:100%;background:var(--fundo)}
 .topo .usuario{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:.88rem}
 .avatar{width:34px;height:34px;border-radius:50%;background:var(--primaria-clara);color:var(--primaria);display:grid;place-items:center;font-weight:700}
-.conteudo{padding:26px 28px 60px;max-width:1280px;width:100%}
+.conteudo{padding:26px 28px 60px;max-width:1280px;width:100%;margin-inline:auto}
 .cabecalho{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px;flex-wrap:wrap}
 .cabecalho p{margin:.2em 0 0;color:var(--suave)}
 .migalha{font-size:.82rem;color:var(--suave);margin-bottom:6px}

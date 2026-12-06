@@ -152,3 +152,17 @@ def test_casamento_nubentes_distintos_e_ordem_do_processo():
     antigo = (date.today() - timedelta(days=40)).isoformat()
     assert _regra_obito({"data_obito": antigo})
     assert not _regra_obito({"data_obito": antigo, "distante_obito": "Sim"})
+
+
+def test_mensagem_de_aviso_forjada_pela_url_nao_aparece(cliente):
+    cliente.entrar("oficial")
+    r = cliente.get("/caixa?ok=Pagamento de R$ 9.999,00 registrado (TESTE)")
+    assert "9.999,00" not in r.text
+    r = cliente.post("/caixa/abrir", {"saldo_inicial": "50,00"})
+    assert "Caixa aberto" in r.text or "aberto" in r.text.lower()
+
+
+def test_busca_de_pessoa_por_cpf_com_e_sem_mascara_e_parcial(ambiente, con):
+    from cartorio import balcao
+    for q in ("529.982.247-25", "52998224725", "529982", "529.982"):
+        assert [p["nome"] for p in balcao.buscar_pessoas(con, q)], q

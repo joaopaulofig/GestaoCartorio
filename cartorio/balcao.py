@@ -65,12 +65,10 @@ TERMOS_POR_LIVRO = 300
 
 def buscar_pessoas(con, q: str):
     q = (q or "").strip()
-    dig = v.so_digitos(q)
-    if len(dig) in (11, 14):
-        return todos(con, "SELECT * FROM pessoas WHERE documento = ? AND anonimizada = 0 LIMIT 10", v.formatar_documento(dig))
     if len(q) < 3:
         return []
-    return todos(con, "SELECT * FROM pessoas WHERE nome LIKE ? AND anonimizada = 0 ORDER BY nome LIMIT 20", f"%{q}%")
+    cond, args = v.filtro_pessoas(q)
+    return todos(con, f"SELECT * FROM pessoas WHERE {cond} AND anonimizada = 0 ORDER BY nome LIMIT 20", *args)
 
 
 def faltando_nf(p) -> list[str]:

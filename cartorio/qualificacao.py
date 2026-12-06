@@ -43,9 +43,9 @@ PARAMETROS = {
         "permitir": "Permitir quando autorizada pelo devedor e declarada pelo apresentante (CN RN art. 616, IV; Lei 14.711/2023) – recomendado",
         "vedar": "Vedar intimação por correio eletrônico (CN RN art. 619)"}, "permitir"),
     "par_segregacao_funcoes": ("Segregação de funções (quem redige, confere e sela)", {
-        "desligada": "Desligada: o mesmo usuário pode redigir, conferir e selar (serventias pequenas) – padrão",
-        "conferencia": "Quem redigiu o ato não pode conferi-lo",
-        "total": "Quem redigiu não confere, e quem conferiu não sela"}, "desligada"),
+        "desligada": "Desligada: o mesmo usuário pode redigir, conferir e selar (só para demonstração ou serventia de uma pessoa)",
+        "conferencia": "Quem redigiu o ato não pode conferi-lo – padrão de instalação real",
+        "total": "Quem redigiu não confere, e quem conferiu não sela"}, "conferencia"),
     "par_traslado": ("Traslados e certidões de escrituras e procurações", {
         "tabela": "1º traslado incluído no ato (mesmo selo, sem cobrança); 2º traslado e certidões viram ato próprio, "
                   "cobrado pela Tabela TJRN (2200553, 2200554, 2200563) e com selo próprio – recomendado (PEN-32)",

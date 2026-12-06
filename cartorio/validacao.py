@@ -336,3 +336,15 @@ def conteudo_confere(tipo: str, conteudo: bytes) -> bool:
     """O arquivo tem a assinatura do formato declarado (não basta a extensão ou o tipo informado pelo navegador)."""
     marcas = _ASSINATURAS.get(tipo)
     return bool(marcas) and any(conteudo[:8].startswith(m) for m in marcas) if tipo != "application/pdf" else b"%PDF-" in conteudo[:1024]
+
+
+def filtro_pessoas(q: str) -> tuple[str, tuple]:
+    """Condição SQL para buscar pessoa por nome ou documento: CPF/CNPJ vale com ou sem máscara, inteiro ou parcial."""
+    q = (q or "").strip()
+    dig = so_digitos(q)
+    sem_mascara = "replace(replace(replace(documento, '.', ''), '-', ''), '/', '')"
+    if dig and not any(ch.isalpha() for ch in q):
+        if len(dig) in (11, 14):
+            return f"{sem_mascara} = ?", (dig,)
+        return f"{sem_mascara} LIKE ?", (f"%{dig}%",)
+    return "nome LIKE ?", (f"%{q}%",)

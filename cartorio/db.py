@@ -432,7 +432,7 @@ COLUNAS_V2 = {
         "par_prazos_ri": "TEXT NOT NULL DEFAULT 'lei'",
         "par_mp_habilitacao": "TEXT NOT NULL DEFAULT 'lei'",
         "par_intimacao_eletronica": "TEXT NOT NULL DEFAULT 'permitir'",
-        "par_segregacao_funcoes": "TEXT NOT NULL DEFAULT 'desligada'",
+        "par_segregacao_funcoes": "TEXT NOT NULL DEFAULT 'conferencia'",
         "par_traslado": "TEXT NOT NULL DEFAULT 'tabela'",
         # versão 5: cadastro da serventia alinhado ao Justiça Aberta (CNJ, Prov. 218/2026)
         "cnpj": "TEXT NOT NULL DEFAULT ''",
