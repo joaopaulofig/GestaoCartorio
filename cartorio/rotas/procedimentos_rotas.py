@@ -109,7 +109,8 @@ def ver(request: Request, proc_id: int):
     ato = um(con, "SELECT * FROM atos WHERE id = ?", p["ato_id"])
     exigir(request, "protocolo.ver", p["atribuicao"])
     prazos = [{**dict(z), "situacao": pr.situacao_prazo(z)} for z in todos(con, "SELECT * FROM prazos WHERE procedimento_id = ? ORDER BY fim", proc_id)]
-    return pagina(request, "procedimentos/detalhe.html", p=p, ato=ato, e=pr.eixos(con, p, ato), prazos=prazos, nome_ato=catalogo.tipo(p["tipo"]).nome,
+    from .. import fluxo
+    return pagina(request, "procedimentos/detalhe.html", p=p, ato=ato, e=pr.eixos(con, p, ato), st=fluxo.situacao(con, p) if fluxo.aplica(p) else None, prazos=prazos, nome_ato=catalogo.tipo(p["tipo"]).nome,
                   exigencias=todos(con, "SELECT * FROM exigencias WHERE procedimento_id = ? ORDER BY rodada, id", proc_id),
                   eventos=todos(con, "SELECT ev.*, u.nome FROM procedimento_eventos ev LEFT JOIN usuarios u ON u.id = ev.usuario_id WHERE procedimento_id = ? ORDER BY ev.id DESC", proc_id),
                   tarefas=todos(con, "SELECT * FROM tarefas WHERE procedimento_id = ? AND situacao = 'aberta'", proc_id), PAPEIS=pr.PAPEIS,
@@ -183,10 +184,10 @@ async def entrega(request: Request, proc_id: int):
     u = exigir(request, "protocolo.criar")
     f = await form_de(request)
     try:
-        pr.registrar_entrega(con, u, proc_id, f.get("nome", ""), f.get("documento", ""), ip_de(request))
+        pr.registrar_entrega(con, u, proc_id, f.get("nome", ""), f.get("documento", ""), ip_de(request), f.get("forma", "retirada"))
     except pr.ErroProc as e:
-        return voltar(f"/procedimentos/{proc_id}", erro=str(e))
-    return voltar(f"/procedimentos/{proc_id}", ok="Entrega registrada.")
+        return voltar(f.get("volta") or f"/procedimentos/{proc_id}", erro=str(e))
+    return voltar(f.get("volta") or f"/procedimentos/{proc_id}", ok="Entrega registrada.")
 
 
 @router.post("/procedimentos/{proc_id}/qualificacao")

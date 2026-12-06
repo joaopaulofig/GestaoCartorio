@@ -70,7 +70,7 @@ def eixos(con, proc, ato=None) -> dict:
     else:
         pago = um(con, "SELECT COALESCE(SUM(valor),0) v FROM alocacoes WHERE cobranca_id = ?", cob["id"])["v"]
         fin = "parcial" if pago else "cobrança emitida"
-    selos = todos(con, "SELECT * FROM selos WHERE ato_id = ? AND situacao != 'cancelado'", ato["id"])
+    selos = todos(con, "SELECT * FROM selos WHERE ato_id = ? AND situacao NOT IN ('cancelado','reservado')", ato["id"])
     if not selos:
         selo = "não aplicável" if ato["situacao"] != "selado" else "sem selo"
     elif any(s["transmissao"] == "erro" for s in selos):
@@ -187,7 +187,15 @@ def sincronizar(con) -> None:
             _tarefa(con, pid, "selar", f"Atribuir selos e formalizar {proc['tipo']} {proc['numero_juridico']}", "escrevente", ativa=ativo and ato["situacao"] == "pronto_para_selar")
             _tarefa(con, pid, "elaborar", f"Elaborar {proc['tipo']} {proc['numero_juridico']}", "escrevente", ativa=ativo and e["fase"] == "elaboracao")
             _tarefa(con, pid, "exigencia", f"Acompanhar exigências de {proc['numero_juridico']}", "atendente", ativa=ativo and e["fase"] == "exigencia")
-            _tarefa(con, pid, "entregar", f"Entregar documento de {proc['numero_juridico']}", "atendente", ativa=ativo and ato["situacao"] == "selado" and not proc["entrega_em"])
+            from . import fluxo
+            fl = um(con, "SELECT * FROM fluxo WHERE procedimento_id = ?", pid)
+            _tarefa(con, pid, "digitalizar", f"Escanear e conferir o ato de {proc['numero_juridico']} (etapa 6)", "escrevente",
+                    ativa=ativo and ato["situacao"] == "selado" and fluxo.aplica(proc) and not (fl and fl["digitalizacao_em"]))
+            etapa6 = (not fluxo.aplica(proc)) or (fl and fl["digitalizacao_em"]) or not fluxo.obrigatorio(con)
+            _tarefa(con, pid, "avisar", f"Avisar o cliente: serviço pronto {proc['numero_juridico']} (etapa 7)", "atendente",
+                    ativa=ativo and ato["situacao"] == "selado" and bool(etapa6) and fluxo.aplica(proc) and not (fl and fl["pronto_em"]) and not proc["entrega_em"])
+            _tarefa(con, pid, "entregar", f"Entregar documento de {proc['numero_juridico']}", "atendente",
+                    ativa=ativo and ato["situacao"] == "selado" and not proc["entrega_em"] and (not fluxo.aplica(proc) or bool(fl and fl["pronto_em"]) or not fluxo.obrigatorio(con)))
             for pr in todos(con, "SELECT * FROM prazos WHERE procedimento_id = ?", pid):
                 _tarefa(con, pid, f"prazo:{pr['chave']}", f"Prazo vencido: {pr['tipo']} ({proc['numero_juridico']}) – decidir", "oficial", pr["fim"],
                         ativa=situacao_prazo(pr) == "vencido" and ativo)
@@ -256,7 +264,7 @@ def reingressar(con, usuario, proc_id: int, ip: str = "") -> int:
     return proc["rodada"] + 1
 
 
-def registrar_entrega(con, usuario, proc_id: int, nome: str, documento: str, ip: str = "") -> None:
+def registrar_entrega(con, usuario, proc_id: int, nome: str, documento: str, ip: str = "", forma: str = "retirada") -> None:
     proc = um(con, "SELECT * FROM procedimentos WHERE id = ?", proc_id)
     ato = um(con, "SELECT * FROM atos WHERE id = ?", proc["ato_id"]) if proc else None
     if not proc or ato["situacao"] != "selado":
@@ -266,13 +274,22 @@ def registrar_entrega(con, usuario, proc_id: int, nome: str, documento: str, ip:
     e = eixos(con, proc, ato)
     if e["financeiro"] not in ("quitada", "gratuita"):
         raise ErroProc("Há saldo financeiro em aberto: quite antes de entregar.")
+    from . import fluxo
+    try:
+        fluxo.exigir_para_entrega(con, proc)
+    except fluxo.ErroEtapa as ex:
+        raise ErroProc(str(ex)) from ex
+    if forma not in ("retirada", "envio"):
+        raise ErroProc("Informe se o documento foi retirado ou enviado.")
     if len(nome.strip()) < 3 or len(v.so_digitos(documento)) < 5 and len(documento.strip()) < 5:
         raise ErroProc("Informe o nome e o documento de identificação de quem retira.")
     with transacao(con):
         con.execute("UPDATE procedimentos SET entrega_em = ?, entregue_nome = ?, entregue_documento = ?, entregue_por = ? WHERE id = ?",
                     (agora(), nome.strip()[:120], documento.strip()[:40], usuario["id"], proc_id))
         con.execute("UPDATE prazos SET cumprido_em = ?, cumprido_por = ? WHERE procedimento_id = ? AND chave = 'retirada'", (agora(), usuario["id"], proc_id))
-        evento(con, proc_id, usuario, "entregue", f"Retirado por {nome.strip()[:60]}")
+        fluxo.garantir(con, proc_id)
+        con.execute("UPDATE fluxo SET entrega_forma = ? WHERE procedimento_id = ?", (forma, proc_id))
+        evento(con, proc_id, usuario, "entregue", f"{'Retirado' if forma == 'retirada' else 'Enviado a'} {nome.strip()[:60]}")
         auditoria.registrar(con, "procedimento.entrega", usuario, "procedimento", proc_id, {"retirou": nome.strip()}, ip)
     sincronizar(con)
 

@@ -5,6 +5,7 @@
 <div class="cabecalho"><div><h1>{{ nome_ato }}</h1><p>Procedimento <b>{{ p.numero_juridico }}</b> · {{ ATRIBUICOES[p.atribuicao][0] }} · rodada de qualificação {{ p.rodada }}</p></div>
 <div class="botoes"><a class="botao secundario" href="/procedimentos/{{ p.id }}/nota-devolutiva">Nota devolutiva</a></div></div>
 {% set ato_id = ato.id %}{% set aba = "" %}{% include "atos/_abas_ato.html" %}
+{% if st %}{% include "procedimentos/_fluxo_linha.html" %}{% endif %}
 <section data-aba="resumo">
 <h3>Eixos de situação</h3>
 <div class="grade g4" style="margin-bottom:16px">

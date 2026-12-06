@@ -50,6 +50,13 @@ PARAMETROS = {
         "tabela": "1º traslado incluído no ato (mesmo selo, sem cobrança); 2º traslado e certidões viram ato próprio, "
                   "cobrado pela Tabela TJRN (2200553, 2200554, 2200563) e com selo próprio – recomendado (PEN-32)",
         "livre": "Emitir 2º traslado e certidões sem cobrança nem selo próprio (só registro interno)"}, "tabela"),
+    "par_fluxo_sete_etapas": ("Fluxo único em 7 etapas", {
+        "obrigatorio": "Obrigatório: o ato só avança na ordem prenotação, qualificação, exame, minuta, pagamento e registro, digitalização e entrega – recomendado",
+        "orientado": "Orientado: a tela mostra as 7 etapas, mas as telas antigas do ato continuam podendo selar e entregar fora da ordem (só demonstração e testes)"}, "obrigatorio"),
+    "par_linhas_folha": ("Linhas por folha da matrícula e dos livros", {
+        "30": "30 linhas", "36": "36 linhas", "40": "40 linhas (padrão provisório – confirmar com o oficial)", "45": "45 linhas"}, "40"),
+    "par_colunas_linha": ("Caracteres por linha impressa", {
+        "80": "80 caracteres", "90": "90 caracteres (padrão provisório – confirmar com o oficial)", "100": "100 caracteres", "110": "110 caracteres"}, "90"),
 }
 
 

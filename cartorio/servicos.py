@@ -71,7 +71,9 @@ def abrir_protocolo(con, usuario, atribuicao: str, apresentante_id: int | None, 
 
 def atualizar_protocolo(con, protocolo_id: int) -> None:
     atos = todos(con, "SELECT situacao FROM atos WHERE protocolo_id = ?", protocolo_id)
-    if atos and all(a["situacao"] in ("selado", "cancelado") for a in atos) and caixa.saldo_protocolo(con, protocolo_id)["aberto"] == 0:
+    from . import fluxo
+    if atos and all(a["situacao"] in ("selado", "cancelado") for a in atos) and caixa.saldo_protocolo(con, protocolo_id)["aberto"] == 0 \
+            and not fluxo.protocolo_travado(con, protocolo_id):
         con.execute("UPDATE protocolos SET situacao = 'concluido', concluido_em = COALESCE(concluido_em, ?) WHERE id = ?", (agora(), protocolo_id))
     else:
         con.execute("UPDATE protocolos SET situacao = 'aberto', concluido_em = NULL WHERE id = ? AND situacao = 'concluido'", (protocolo_id,))
@@ -149,10 +151,16 @@ def pendencias(ato) -> dict[int, list[str]]:
     return validar_tudo(t, dados_de(ato), checklist_de(ato))
 
 
-def enviar_conferencia(con, usuario, ato_id: int, ip: str = "") -> None:
+def enviar_conferencia(con, usuario, ato_id: int, ip: str = "", via_fluxo: bool = False) -> None:
     ato = ler_ato(con, ato_id)
     if ato["situacao"] != "rascunho":
         raise ErroFluxo("O ato não está em elaboração")
+    from . import fluxo
+    proc = um(con, "SELECT * FROM procedimentos WHERE ato_id = ?", ato_id)
+    if proc and fluxo.obrigatorio(con) and fluxo.aplica(proc):
+        if not via_fluxo:
+            raise ErroFluxo("Fluxo em 7 etapas: o envio à conferência é feito ao concluir a etapa 4 (minuta, signatários e selos) na tela do fluxo.")
+        fluxo.exigir_ate(con, proc, 4)
     p = pendencias(ato)
     if p:
         raise ErroFluxo("Há etapas com pendências: " + "; ".join(sum(p.values(), [])[:5]))
@@ -181,6 +189,8 @@ def devolver(con, usuario, ato_id: int, motivo: str, ip: str = "") -> None:
     ato = ler_ato(con, ato_id)
     if ato["situacao"] not in ("aguardando_conferencia", "aguardando_pagamento", "pronto_para_selar"):
         raise ErroFluxo("Este ato não pode ser devolvido")
+    if True:  # a etapa 4 do fluxo precisa ser refeita depois da devolução
+        con.execute("UPDATE fluxo SET etapa4_em = NULL WHERE procedimento_id IN (SELECT id FROM procedimentos WHERE ato_id = ?)", (ato_id,))
     if ato["tipo"] in catalogo.TIPOS_BALCAO:
         raise ErroFluxo("Serviço do balcão: retire-o no atendimento (antes do encerramento) ou cancele o ato")
     if len(motivo.strip()) < 5:
@@ -454,6 +464,12 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
         if ato["situacao"] == "aguardando_pagamento":
             raise ErroFluxo("O pagamento ainda não foi confirmado no caixa")
         raise ErroFluxo("O ato não está pronto para selar")
+    if not antes_do_pagamento:
+        from . import fluxo
+        try:
+            fluxo.gate_registro(con, ato)
+        except fluxo.ErroEtapa as e:
+            raise ErroFluxo(str(e)) from e
     if not ato["conferido_por"]:
         raise ErroFluxo("Ato sem conferência registrada")
     from . import bloqueios
@@ -503,12 +519,17 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
             lancs = [x for l in memoria["lancamentos"] for x in _dividir(con, serv, memoria, l)]
             if not lancs:
                 raise ErroFluxo("O ato não tem serviço da tabela de custas para selar")
+            reservas = list(todos(con, "SELECT * FROM selos WHERE ato_id = ? AND situacao = 'reservado' ORDER BY ordem, id", ato_id))
             for ordem, l in enumerate(lancs):
                 isento = bool(memoria["gratuito"]) or sum(l["tabelado"].values()) == 0
                 motivo = ato["motivo_isencao"] or t.motivo_isencao_lei or (8 if isento else None)
                 referencia = (usados[0] if usados else "") if l.get("ref_primeiro") else ref_externa
+                res = next((r for r in reservas if bool(r["isento"]) == bool(isento)), None)
+                if res:  # selo emitido na etapa 4 (minuta): passa a utilizado agora, depois do pagamento
+                    reservas.remove(res)
+                    con.execute("UPDATE selos SET situacao = 'disponivel', ato_id = NULL, protocolo_id = NULL WHERE id = ?", (res["id"],))
                 try:
-                    codigo = selos.utilizar(con, isento, ato, usuario["id"], referencia, l["servico"], ordem)
+                    codigo = selos.utilizar(con, isento, ato, usuario["id"], referencia, l["servico"], ordem, preferido=res["codigo"] if res else "")
                 except ValueError as e:
                     raise ErroFluxo(str(e)) from e
                 carga = _carga_selo(con, serv, usuario, t, ato, d, l, codigo, isento, motivo, referencia,
@@ -517,6 +538,8 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
                             (json.dumps(carga, ensure_ascii=False), carga["objeto"], carga.get("status"), carga.get("motivoDaIsencao"), codigo))
                 usados.append(codigo)
                 para_transmitir.append(um(con, "SELECT id FROM selos WHERE codigo = ?", codigo)["id"])
+        from . import fluxo as _fl
+        _fl.liberar_reservas(con, ato_id)  # sobras da reserva voltam ao estoque
         para_transmitir += _atualizar_selo_de_origem(con, usuario, t, ato, d)
         if t.codigo in vinculos.FINAIS:  # título protestado, pago ou retirado: sai do painel de prazos
             ap = vinculos.apontamento(con, d.get("protocolo_titulo"))
@@ -572,6 +595,8 @@ def cancelar(con, usuario, ato_id: int, motivo: str, ip: str = "", motivo_siex: 
         raise ErroFluxo("Motivo de cancelamento do selo inválido")
     cancelar_no_siex = []
     with transacao(con):
+        from . import fluxo as _fl
+        _fl.liberar_reservas(con, ato_id)
         if ato["situacao"] == "selado":
             for s in todos(con, "SELECT * FROM selos WHERE ato_id = ? AND situacao = 'utilizado'", ato_id):
                 con.execute("UPDATE selos SET situacao = 'cancelado', cancelado_motivo = ? WHERE id = ?", (motivo.strip(), s["id"]))

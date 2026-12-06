@@ -16,6 +16,9 @@ def ambiente(tmp_path, monkeypatch):
     from cartorio.semente import inicializar
     con = conectar(cfg.config.banco)
     inicializar(con, demo=True)
+    # os testes antigos dirigem as telas antigas do ato; o fluxo obrigatório de 7 etapas é testado em test_fluxo_sete_etapas.py
+    con.execute("UPDATE serventia SET par_fluxo_sete_etapas = 'orientado'")
+    con.commit()
     con.close()
     return tmp_path
 

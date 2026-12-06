@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Trecho do ato {{ p.numero_juridico }}{% endblock %}
+{% block conteudo %}
+<style>
+.folha-imp{background:#fff;border:1px solid var(--borda);padding:10mm 14mm;margin:0 0 12px;width:{{ t.colunas + 6 }}ch;max-width:100%}
+.folha-imp .linha{height:6mm;line-height:6mm;font-family:"Courier New",monospace;font-size:10.5pt;white-space:pre}
+.folha-imp .vazia{color:#c8cdd2;border-bottom:1px dotted #e2e5e8}
+.folha-imp h4{margin:0 0 6px;font-family:"Courier New",monospace}
+@media print{.sem-imprimir,header,nav,.menu,.abas,.migalha{display:none!important}.folha-imp{border:0;margin:0;page-break-after:always}.folha-imp .vazia{color:transparent;border-color:transparent}}
+</style>
+<div class="cabecalho sem-imprimir"><div><h1>Trecho do ato para impressão</h1>
+<p>{{ nome_ato }} · procedimento {{ p.numero_juridico }}. O ato ocupa <b>{{ t.linhas }} linha(s)</b>, a partir da <b>linha {{ t.linha_inicial }}</b>{% if matricula %} da matrícula {{ matricula.numero }}{% endif %}. Coloque a folha já impressa na bandeja: o texto cai no espaço que cabe ao ato, as linhas anteriores ficam em branco.</p></div>
+<div class="botoes"><button type="button" onclick="window.print()">Imprimir</button>
+<form method="post" action="/procedimentos/{{ p.id }}/fluxo/5/impresso" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Já imprimi: seguir para a digitalização</button></form></div></div>
+{% for fo in t.folhas %}
+<div class="folha-imp"><h4 class="sem-imprimir">Folha {{ fo.folha }}</h4>
+{% for i in range(fo.pula) %}<div class="linha vazia">{{ "%02d"|format(i + 1) }}</div>{% endfor %}
+{% for l in fo.linhas %}<div class="linha">{{ l }}</div>{% endfor %}
+</div>
+{% endfor %}
+{% endblock %}

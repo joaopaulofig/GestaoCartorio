@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block titulo %}Etapa {{ n }} · {{ p.numero_juridico }}{% endblock %}
+{% block conteudo %}
+{% set f = st.f %}
+<div class="migalha"><a href="/protocolos/{{ p.pedido_id }}">Protocolo</a> › <a href="/atos/{{ ato.id }}/procedimento">Procedimento {{ p.numero_juridico }}</a> › Fluxo</div>
+<div class="cabecalho"><div><h1>{{ nome_ato }}</h1><p>Procedimento <b>{{ p.numero_juridico }}</b> · {{ ATRIBUICOES[p.atribuicao][0] }} · protocolo {{ prot.numero }}{% if st.encerrado %} · <b>encerrado</b>{% endif %}</p></div>
+<div class="botoes"><a class="botao secundario" href="/atos/{{ ato.id }}/procedimento">Detalhes e histórico</a></div></div>
+{% set ato_id = ato.id %}{% set aba = "fluxo" %}{% include "atos/_abas_ato.html" %}
+{% include "procedimentos/_fluxo_linha.html" %}
+{% if not st.obrigatorio %}<div class="aviso info"><span>Fluxo no modo <b>orientado</b> (Administração → Parâmetros): as telas antigas ainda deixam pular etapas.</span></div>{% endif %}
+{% if st.adaptacoes %}<details class="cartao"><summary><b>Como esta competência segue as 7 etapas</b></summary><ul>{% for a in st.adaptacoes %}<li>{{ a }}</li>{% endfor %}</ul></details>{% endif %}
+
+<div class="cartao"><h2>Etapa {{ n }} · {{ rotulos.get(n, NOMES[n]) }} {% if st.ok[n] %}<span class="etiqueta e-cumprida">concluída</span>{% elif st.atual == n %}<span class="etiqueta e-aberta">etapa atual</span>{% else %}<span class="etiqueta">aguardando etapa {{ st.atual }}</span>{% endif %}</h2>
+
+{% if n == 1 %}
+  <div class="grade g2">
+    <div><p><b>Tipo de serviço:</b> {{ nome_ato }}</p><p><b>Apresentante:</b> {{ prot.apresentante_nome or "— não informado —" }}{% if prot.apresentante_doc %} ({{ prot.apresentante_doc }}){% endif %}</p>
+    <p><b>O que foi entregue:</b> {{ prot.descricao or "— não descrito —" }}</p>
+    <p class="suave">Corrija o apresentante e a descrição em <a href="/protocolos/{{ prot.id }}">Protocolo {{ prot.numero }}</a>.</p></div>
+    <div><h3>Precota (orçamento)</h3>
+    {% if precota.ok %}<p style="font-size:1.4rem"><b>{{ reais(precota.total) }}</b></p><p class="suave">Estimativa pela tabela de custas do TJRN com os dados já informados; o valor final é fixado na conferência (etapa 5).</p>
+    {% else %}<p class="suave">Ainda não há dados suficientes para o cálculo: {{ precota.motivo }}</p>{% endif %}
+    {% if st.ok[1] and f.etapa1_em %}<p class="suave">Valor registrado ao concluir: {{ reais(f.precota) }}.</p>{% endif %}</div>
+  </div>
+  {% if not st.ok[1] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/1/concluir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Concluir etapa 1 e seguir para a qualificação</button></form>{% endif %}
+  {% if st.ok[1] and not f.etapa1_em %}<p class="suave">Etapa já cumprida pela prenotação/selagem existente.</p>{% endif %}
+
+{% elif n == 2 %}
+  {% if avisos_contr %}{% for a in avisos_contr %}<div class="aviso erro"><span><b>Contraditório:</b> {{ a }}</span></div>{% endfor %}{% endif %}
+  <p>Preencha o passo a passo do ato com as <b>partes</b> e o <b>imóvel/objeto</b>. Ao concluir esta etapa o título entra {% if p.atribuicao == "ri" %}no <b>cadastro de contraditório</b> de cada matrícula citada{% else %}na fila de exame (esta competência não tem contraditório){% endif %}.</p>
+  {% if pendencias %}<div class="aviso info"><span><b>Pendências do passo a passo:</b> {{ pendencias[:6]|join("; ") }}</span></div>{% endif %}
+  {% if contr %}<table><thead><tr><th>Matrícula</th><th>Cadastrado em</th><th>Aviso</th></tr></thead><tbody>{% for c in contr %}<tr><td>{{ c.matricula }}</td><td>{{ data_br(c.cadastrado_em) }}</td><td>{{ c.aviso or "Sem outro título para o imóvel." }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  <div class="botoes"><a class="botao secundario" href="/atos/{{ ato.id }}/etapa/0">Abrir o passo a passo (partes e imóvel)</a>
+  {% if not st.ok[2] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/2/concluir" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Concluir qualificação</button></form>{% endif %}</div>
+
+{% elif n == 3 %}
+  <p>Exame do título pelos check-lists da qualificação (guia por tipo de serviço). Todos os itens precisam estar conformes; item não conforme vira exigência fundamentada na nota devolutiva.</p>
+  {% if q %}<p><b>{{ q.marcados }} de {{ q.total }}</b> itens marcados · {{ q.nao_conformes }} não conforme(s) · {% if q.positivo %}<span class="etiqueta e-cumprida">qualificação positiva</span>{% else %}<span class="etiqueta e-aberta">exame em aberto</span>{% endif %}</p>
+  {% else %}<p class="suave">Este serviço não tem check-list de qualificação: a etapa se cumpre ao concluir a etapa 2.</p>{% endif %}
+  <div class="botoes"><a class="botao" href="/atos/{{ ato.id }}/procedimento#aba-qualificacao">Abrir o check-list de exame</a><a class="botao secundario" href="/procedimentos/{{ p.id }}/nota-devolutiva">Nota devolutiva</a></div>
+
+{% elif n == 4 %}
+  {% if desatualizada %}<div class="aviso erro"><span>A matrícula mudou depois da minuta aprovada: salve e aprove de novo.</span></div>{% endif %}
+  <form method="post" action="/procedimentos/{{ p.id }}/fluxo/4/salvar" id="form-minuta"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="minuta-lado">
+    <div><h3>Minuta do ato (editável)</h3>
+      <textarea name="texto" id="texto-minuta" {{ "readonly" if ato.situacao != "rascunho" }}>{{ texto }}</textarea>
+      <p class="suave">{% if ult %}Versão {{ ult.versao }}{% if ult.aprovada_em %} · aprovada em {{ data_br(ult.aprovada_em) }}{% else %} · ainda não aprovada{% endif %}{% else %}Texto gerado pelo sistema a partir do ato e do modelo da competência.{% endif %}</p></div>
+    <div><h3>{% if matricula %}Como fica na matrícula impressa{% else %}Como fica no livro/documento impresso{% endif %}</h3>
+      <div class="prevoa">{% if matricula %}{% for l in existentes %}{{ l }}
+{% endfor %}{% endif %}<div class="novo"><span id="previa-novo">{{ texto }}</span>
+{{ rodape }}</div></div>
+      {% if matricula %}<p class="suave">Matrícula {{ matricula.numero }}: o trecho em amarelo é o lançamento novo; o restante já existe e não é reimpresso.</p>{% endif %}</div>
+  </div>
+  <h3>Quem assina</h3>
+  <div class="assinantes">{% for s in possiveis %}<label><input type="checkbox" name="signatario" value="{{ s.id }}" {{ "checked" if s.id in ids }} {{ "disabled" if ato.situacao != "rascunho" }}> {{ s.nome }} <small>{{ "tabelião/registrador" if s.perfil == "oficial" else "escrevente" }}</small></label>{% endfor %}</div>
+  <h3>Selos</h3>
+  {% if not precisa_selo %}<p class="suave">Este serviço não leva selo próprio.</p>
+  {% elif codigos %}<p>Selos emitidos e já inseridos na minuta: <b>{{ codigos|join(", ") }}</b>. Ficam reservados ao ato; só são consumidos e transmitidos ao SIEX no registro, depois do pagamento.</p>
+  {% else %}<p class="suave">Os selos de cada serviço do ato são emitidos ao salvar a minuta.</p>{% endif %}
+  {% if ato.situacao == "rascunho" and pode("ato.editar") and st.ok[3] %}<div class="botoes" style="margin-top:12px"><button>Salvar minuta, emitir selos e registrar signatários</button></div>{% endif %}
+  </form>
+  {% if ato.situacao == "rascunho" and st.ok[3] %}<div class="botoes" style="margin-top:8px">
+    {% if ult and not ult.aprovada_em and pode("ato.conferir") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/4/aprovar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Aprovar a versão {{ ult.versao }}</button></form>{% endif %}
+    {% if ult and ult.aprovada_em and not st.ok[4] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/4/concluir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Concluir etapa 4 e enviar à conferência</button></form>{% endif %}</div>
+  {% elif not st.ok[3] %}<p class="suave">A minuta é liberada quando o exame (etapa 3) estiver aprovado.</p>{% endif %}
+  <script>(function(){var t=document.getElementById('texto-minuta'),v=document.getElementById('previa-novo');if(t&&v){t.addEventListener('input',function(){v.textContent=t.value;});}})();</script>
+
+{% elif n == 5 %}
+  <p>{{ pag.texto }}</p>
+  {% if cob %}<p><b>Cobrança:</b> {{ reais(cob.valor) }} · pago {{ reais(pago) }} · <a href="/protocolos/{{ prot.id }}">abrir o protocolo no caixa</a></p>{% endif %}
+  {% if postergado %}<div class="aviso info"><span>Emolumentos postergados (CN TJRN art. 615-B): o registro não depende do pagamento prévio.</span></div>{% endif %}
+  {% if ato.gratuito %}<div class="aviso info"><span>Ato gratuito por lei: sem pagamento; a conferência registra o fundamento.</span></div>{% endif %}
+  <div class="botoes">
+  {% if pag.estado == "conferir" %}<a class="botao" href="/atos/{{ ato.id }}/revisao">Conferir e gerar a cobrança</a>{% endif %}
+  {% if pag.estado == "pagar" %}<a class="botao" href="/protocolos/{{ prot.id }}">Ir ao caixa</a>{% endif %}
+  </div>
+  {% if pag.estado == "pago" and pode("ato.selar") %}
+    <form method="post" action="/procedimentos/{{ p.id }}/fluxo/5/registrar"><input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if notas_tipo %}<label class="assinantes"><span><input type="checkbox" name="leitura" value="1"> O ato foi lido às partes, que o acharam conforme e assinaram (CC art. 215, §1º, VI e VII)</span></label>{% endif %}
+    <button>Registrar o ato e consumir os selos</button></form>
+  {% endif %}
+  {% if st.ok[5] %}<p>Registrado: livro {{ ato.livro or "—" }}, folha {{ ato.folha or "—" }}, nº {{ ato.numero_ato or "—" }}. Selos: {% for s in selos %}{{ s.codigo }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  <div class="botoes"><a class="botao" href="/procedimentos/{{ p.id }}/fluxo/trecho" target="_blank">Imprimir só o trecho do ato</a>{% if not f.impresso_em %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/5/impresso"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Marcar como impresso</button></form>{% else %}<span class="etiqueta e-cumprida">impresso em {{ data_br(f.impresso_em) }}</span>{% endif %}</div>{% endif %}
+
+{% elif n == 6 %}
+  {% if not st.ok[5] %}<p class="suave">Disponível depois do registro (etapa 5).</p>
+  {% else %}
+  {% if esp %}<p>O ato ocupa <b>{{ esp.linhas }} linha(s)</b>, da linha {{ esp.linha_inicial }}, até a <b>linha {{ esp.linha_final_folha }} da folha {{ esp.folha_final }}</b> ({{ esp.folhas }} folha(s)). O escaneado precisa conferir com esse espaço.</p>{% else %}<p class="suave">Este serviço não ocupa espaço em livro: arquive a cópia digitalizada do documento emitido.</p>{% endif %}
+  {% if st.ok[6] %}<div class="aviso info"><span><b>Conferido:</b> {{ f.digitalizacao_resultado }}{% if doc %} · arquivo {{ doc.nome }}{% endif %}</span></div>
+  {% elif pode("ato.editar") %}
+  <div class="aviso erro"><span>O serviço fica <b>travado aqui</b>: só conclui quando a matrícula/folha for escaneada e conferida.</span></div>
+  <form method="post" action="/procedimentos/{{ p.id }}/fluxo/6/digitalizar" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="campos"><div class="campo metade"><label>Arquivo escaneado (PDF, JPG, PNG ou TIFF)</label><input type="file" name="arquivo" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff" required></div>
+  {% if esp %}<div class="campo quarto"><label>Última linha lida</label><input name="linha_final" inputmode="numeric" required></div><div class="campo quarto"><label>Folhas (se não for PDF)</label><input name="folhas" inputmode="numeric"></div>{% endif %}</div>
+  <button>Conferir com o espaço devido e concluir</button></form>{% endif %}{% endif %}
+
+{% elif n == 7 %}
+  {% if not st.ok[6] %}<p class="suave">Disponível depois da digitalização conferida (etapa 6).</p>
+  {% else %}
+  {% if p.entrega_em %}<div class="aviso info"><span><b>{{ "Retirado" if f.entrega_forma != "envio" else "Enviado" }}</b> em {{ data_br(p.entrega_em) }} por/para <b>{{ p.entregue_nome }}</b> (doc. {{ p.entregue_documento }}).</span></div>
+  {% else %}
+    {% if f.pronto_em %}<div class="aviso info"><span>Aviso de serviço pronto emitido em {{ data_br(f.pronto_em) }}{% if p.avisado_canal %} (canal: {{ p.avisado_canal }}){% endif %}. O balcão informa o cliente.</span></div>
+    {% elif pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/7/aviso"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="campos"><div class="campo metade"><label>Como o cliente será avisado</label><select name="canal"><option value="balcao">No balcão (o funcionário informa)</option><option value="telefone">Telefone</option><option value="e-mail">E-mail</option><option value="mensagem">Mensagem</option></select></div></div>
+      <button>Emitir aviso de serviço pronto ao balcão</button></form>{% endif %}
+    {% if f.pronto_em and pode("protocolo.criar") %}<form method="post" action="/procedimentos/{{ p.id }}/entrega"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="volta" value="/procedimentos/{{ p.id }}/fluxo/7">
+      <div class="campos"><div class="campo quarto"><label>Forma</label><select name="forma"><option value="retirada">Retirado no balcão</option><option value="envio">Enviado</option></select></div>
+      <div class="campo quarto"><label>Nome de quem retirou / destinatário</label><input name="nome" required value="{{ apresentante or '' }}"></div>
+      <div class="campo quarto"><label>Documento de identificação</label><input name="documento" required></div></div>
+      <button>Registrar retirada ou envio (data e hora automáticas)</button></form>{% endif %}
+  {% endif %}{% endif %}
+{% endif %}
+</div>
+<p class="suave">Prazo ou etapa que depende de norma ou do oficial aparece como pendência em Administração → Parâmetros e na documentação do fluxo.</p>
+{% endblock %}

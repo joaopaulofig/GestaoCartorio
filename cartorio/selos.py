@@ -97,10 +97,11 @@ def estoque(con) -> dict[str, int]:
     return base
 
 
-def utilizar(con, isento: bool, ato, usuario_id, referencia: str = "", servico: str = "", ordem: int = 0) -> str:
-    """Consome um selo do estoque. Deve rodar dentro de transação (BEGIN IMMEDIATE)."""
+def utilizar(con, isento: bool, ato, usuario_id, referencia: str = "", servico: str = "", ordem: int = 0, preferido: str = "") -> str:
+    """Consome um selo do estoque (ou o preferido, já reservado ao ato na minuta). Deve rodar dentro de transação (BEGIN IMMEDIATE)."""
     tipo = "Isento" if isento else "Normal"
-    s = um(con, "SELECT id, codigo FROM selos WHERE isento = ? AND situacao = 'disponivel' ORDER BY codigo LIMIT 1", int(isento))
+    s = um(con, "SELECT id, codigo FROM selos WHERE codigo = ? AND isento = ? AND situacao = 'disponivel'", preferido, int(isento)) if preferido else None
+    s = s or um(con, "SELECT id, codigo FROM selos WHERE isento = ? AND situacao = 'disponivel' ORDER BY codigo LIMIT 1", int(isento))
     if not s:
         raise ValueError(f"Não há Selo {tipo} disponível no estoque. Solicite um novo lote ao SIEX em Selos → Lotes "
                          "(CN TJRN, art. 112).")

@@ -1,0 +1,8 @@
+{# Linha do tempo das 7 etapas. Requer: st (fluxo.situacao), p (procedimento) e n (etapa aberta, opcional). #}
+<ol class="fluxo7" aria-label="Etapas do serviço">
+{% for e in st.etapas %}
+  <li class="{{ e.estado }}{{ ' aberta' if n is defined and n == e.n }}">
+    <a href="/procedimentos/{{ p.id }}/fluxo/{{ e.n }}" aria-label="Etapa {{ e.n }}: {{ e.nome }}"><span class="num">{{ '✓' if e.feita else e.n }}</span><b>{{ e.curto }}</b><small>{{ e.nome }}</small></a>
+  </li>
+{% endfor %}
+</ol>

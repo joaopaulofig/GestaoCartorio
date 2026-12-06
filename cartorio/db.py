@@ -434,6 +434,10 @@ COLUNAS_V2 = {
         "par_intimacao_eletronica": "TEXT NOT NULL DEFAULT 'permitir'",
         "par_segregacao_funcoes": "TEXT NOT NULL DEFAULT 'conferencia'",
         "par_traslado": "TEXT NOT NULL DEFAULT 'tabela'",
+        # fluxo único em 7 etapas (cartorio/fluxo.py)
+        "par_fluxo_sete_etapas": "TEXT NOT NULL DEFAULT 'obrigatorio'",
+        "par_linhas_folha": "TEXT NOT NULL DEFAULT '40'",
+        "par_colunas_linha": "TEXT NOT NULL DEFAULT '90'",
         # versão 5: cadastro da serventia alinhado ao Justiça Aberta (CNJ, Prov. 218/2026)
         "cnpj": "TEXT NOT NULL DEFAULT ''",
         "ja_denominacao_padrao": "TEXT NOT NULL DEFAULT ''",
@@ -1106,6 +1110,35 @@ CREATE TRIGGER IF NOT EXISTS obrigacoes_registro_sem_update BEFORE UPDATE ON obr
 BEGIN SELECT RAISE(ABORT, 'a pesquisa registrada não se altera: faça nova pesquisa'); END;
 CREATE TRIGGER IF NOT EXISTS obrigacoes_registro_sem_delete BEFORE DELETE ON obrigacoes_registro
 BEGIN SELECT RAISE(ABORT, 'a pesquisa registrada não se exclui'); END;
+
+-- fluxo único em 7 etapas: marcos de cada etapa por procedimento, escolha dos signatários, selos reservados, espaço do ato e digitalização
+CREATE TABLE IF NOT EXISTS fluxo (
+    procedimento_id INTEGER PRIMARY KEY REFERENCES procedimentos(id),
+    etapa1_em TEXT, etapa1_por INTEGER,
+    precota INTEGER NOT NULL DEFAULT 0,
+    etapa2_em TEXT, etapa2_por INTEGER,
+    etapa4_em TEXT, etapa4_por INTEGER,
+    signatarios TEXT NOT NULL DEFAULT '[]',
+    selos_reservados TEXT NOT NULL DEFAULT '[]',
+    impresso_em TEXT, impresso_por INTEGER,
+    linha_inicial INTEGER NOT NULL DEFAULT 0,
+    linhas_devidas INTEGER NOT NULL DEFAULT 0,
+    folhas_devidas INTEGER NOT NULL DEFAULT 0,
+    digitalizacao_em TEXT, digitalizacao_por INTEGER,
+    digitalizacao_documento INTEGER REFERENCES documentos(id),
+    digitalizacao_resultado TEXT NOT NULL DEFAULT '',
+    pronto_em TEXT, pronto_por INTEGER,
+    entrega_forma TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS contraditorios (
+    id INTEGER PRIMARY KEY,
+    procedimento_id INTEGER NOT NULL REFERENCES procedimentos(id),
+    matricula INTEGER NOT NULL,
+    cadastrado_em TEXT NOT NULL,
+    cadastrado_por INTEGER,
+    aviso TEXT NOT NULL DEFAULT '',
+    UNIQUE (procedimento_id, matricula)
+);
 """
 
 
