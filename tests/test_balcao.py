@@ -39,7 +39,7 @@ def _atendimento(cliente, cpf="123.456.789-09"):
 def _cartao(cliente, aid, nome, cpf):
     r = cliente.get(f"/balcao/{aid}?cq={cpf}&outra=1")
     assert "Nenhum cartão de autógrafo encontrado" in r.text and "Abrir cartão de autógrafo" in r.text
-    dados = {"nome": nome, "documento": cpf, "nascimento": "1980-05-10", "estado_civil": "Casado(a)", "filiacao": "Mãe e Pai",
+    dados = {"nome": nome, "documento": cpf, "nascimento": "1980-05-10", "estado_civil": "Casado(a)", "filiacao_pai": "José da Silva", "filiacao_mae": "Maria da Silva",
              "nacionalidade": "Brasileira", "profissao": "Comerciante", "doc_tipo": "RG", "rg": "123456", "rg_orgao": "SSP/RN",
              "rg_emissao": "2010-01-01", "logradouro": "Rua B, 20", "municipio": "Natal", "uf": "RN"}
     r = cliente.post(f"/balcao/{aid}/cartao/novo", dados)

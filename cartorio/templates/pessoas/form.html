@@ -12,6 +12,8 @@
     <div class="campo terco"><label>Nascimento</label><input type="date" name="nascimento" value="{{ p.nascimento or '' }}"></div>
     <div class="campo terco"><label>Estado civil</label><input name="estado_civil" value="{{ p.estado_civil or '' }}"></div>
     <div class="campo terco"><label>Profissão</label><input name="profissao" value="{{ p.profissao or '' }}"></div>
+    <div class="campo metade" data-quando="tipo" data-valor="PF"><label>Nome da mãe</label><input name="filiacao_mae" value="{{ p.filiacao_mae or '' }}"></div>
+    <div class="campo metade" data-quando="tipo" data-valor="PF"><label>Nome do pai</label><input name="filiacao_pai" value="{{ p.filiacao_pai or '' }}"><small>Se o pai não consta no registro, escreva “Não consta”.</small></div>
     <div class="campo metade"><label>Nacionalidade</label><input name="nacionalidade" value="{{ p.nacionalidade or '' }}"></div>
     <div class="campo inteira"><label>Endereço</label><input name="endereco" value="{{ p.endereco or '' }}"></div>
     <div class="campo metade"><label>E-mail (opcional)</label><input type="email" name="email" value="{{ p.email or '' }}"></div>

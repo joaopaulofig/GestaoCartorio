@@ -6,7 +6,7 @@ import json
 import re
 from datetime import date
 
-from . import auditoria, catalogo, procedimentos as pr
+from . import auditoria, catalogo, preenchimento, procedimentos as pr
 from . import validacao as v
 from .balcao import TIPOS_DIGITALIZACAO
 from .config import config
@@ -196,7 +196,25 @@ def texto_do_modelo(con, proc, modelo_id: int | None) -> str:
     hoje = date.today()
     ctx["data_extenso"] = f"{hoje.day} de {MESES_EXT[hoje.month - 1]} de {hoje.year}"
     parts = todos(con, "SELECT snapshot FROM participacoes WHERE procedimento_id = ? ORDER BY id", proc["id"])
-    ctx["partes"] = "; ".join(f"{json.loads(p['snapshot'])['nome']}, {json.loads(p['snapshot'])['estado_civil'] or 'estado civil não informado'}, CPF/CNPJ {json.loads(p['snapshot'])['documento']}" for p in parts) or "{partes}"
+    ctx["partes"] = "; ".join(f"{json.loads(p['snapshot'])['nome']}, {json.loads(p['snapshot'])['estado_civil'] or 'estado civil não informado'}, CPF/CNPJ {json.loads(p['snapshot'])['documento']}" for p in parts)
+    if not ctx["partes"]:  # sem participantes lançados, usa as partes já qualificadas no passo a passo do ato
+        tipo = catalogo.tipo(ato["tipo"])
+        vistas = []
+        for pref, doc, nome in preenchimento.partes(tipo):
+            if dados.get(nome or "") and dados.get(doc):
+                ec = dados.get(f"{pref}_estado_civil") or "estado civil não informado"
+                vistas.append(f"{dados[nome]}, {ec}, CPF/CNPJ {dados[doc]}")
+        ctx["partes"] = "; ".join(vistas) or "{partes}"
+    prot = um(con, "SELECT numero FROM protocolos WHERE id = ?", ato["protocolo_id"])
+    ctx.setdefault("protocolo", prot["numero"] if prot else "")
+    if not ctx.get("prenotacao"):
+        pren = um(con, "SELECT numero_ato FROM atos WHERE protocolo_id = ? AND tipo = 'RI-PREN' AND numero_ato IS NOT NULL ORDER BY id DESC", ato["protocolo_id"])
+        ctx["prenotacao"] = str(pren["numero_ato"]) if pren else (prot["numero"] if prot else "")
+    if not ctx.get("objeto"):
+        ctx["objeto"] = dados.get("descricao_imovel") or dados.get("texto_averbacao") or dados.get("descricao") or "{objeto}"
+    serv = um(con, "SELECT nome, municipio FROM serventia WHERE id = 1")
+    ctx.setdefault("serventia", serv["nome"] if serv else "")
+    ctx.setdefault("municipio", serv["municipio"] if serv else "")
     for k in ("valor_negocio", "valor"):
         if dados.get(k):
             ctx["valor"] = f"R$ {dados[k]}"

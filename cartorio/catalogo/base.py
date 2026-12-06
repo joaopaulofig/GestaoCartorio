@@ -6,6 +6,7 @@ etapas estão válidas; só é selado depois de conferido e pago (ou com gratuid
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Callable
@@ -30,13 +31,14 @@ ESTADOS_OK = {"atendido", "atendido_titulo", "nao_se_aplica", "dispensado"}
 class Campo:
     nome: str
     rotulo: str
-    tipo: str = "texto"  # texto, area, data, cpf, cnpj, doc, dinheiro, numero, opcoes, sim_nao, email, telefone
+    tipo: str = "texto"  # texto, area, data, hora, cpf, cnpj, doc, cep, telefone, dinheiro, numero, matricula, uf, opcoes, sim_nao, email
     obrigatorio: bool = True
     opcoes: list[str] | None = None
     ajuda: str = ""
     quando: tuple[str, str | tuple] | None = None  # (campo, valor ou tupla de valores) para exibir/exigir
     largura: str = "metade"  # metade, inteira, terco
     pessoal: bool = False  # dado pessoal: mascarado em listagens
+    de: tuple[str, str] | None = None  # preenchimento automático: (campo de origem ou "@serventia.coluna", modelo com {}), p.ex. ("hora_nascimento", ", às {}")
 
 
 @dataclass
@@ -116,7 +118,7 @@ def ativo(cond, dados: dict) -> bool:
 
 
 def validar_campo(c: Campo, valor: str) -> str | None:
-    valor = (valor or "").strip()
+    valor = v.normalizar(c.tipo, valor)
     if not valor:
         return f"{c.rotulo}: preenchimento obrigatório" if c.obrigatorio else None
     if c.tipo == "cpf" and not v.cpf_valido(valor):
@@ -133,8 +135,16 @@ def validar_campo(c: Campo, valor: str) -> str | None:
                 return f"{c.rotulo}: valor não pode ser negativo"
         except ValueError:
             return f"{c.rotulo}: valor inválido"
-    if c.tipo == "numero" and not valor.isdigit():
+    if c.tipo in ("numero", "matricula") and not valor.isdigit():
         return f"{c.rotulo}: informe apenas números"
+    if c.tipo == "hora" and not v.formatar_hora(valor):
+        return f"{c.rotulo}: hora inválida (use HH:MM)"
+    if c.tipo == "cep" and len(v.so_digitos(valor)) != 8:
+        return f"{c.rotulo}: CEP inválido (8 dígitos)"
+    if c.tipo == "telefone" and not v.telefone_valido(valor):
+        return f"{c.rotulo}: telefone inválido (DDD + número)"
+    if c.tipo == "uf" and not re.fullmatch(r"[A-Z]{2}", valor):
+        return f"{c.rotulo}: UF inválida"
     if c.tipo == "email" and ("@" not in valor or "." not in valor.split("@")[-1]):
         return f"{c.rotulo}: e-mail inválido"
     if c.tipo in ("opcoes", "sim_nao"):

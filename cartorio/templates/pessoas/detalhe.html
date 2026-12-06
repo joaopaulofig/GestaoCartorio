@@ -11,6 +11,7 @@
   <dt>CPF/CNPJ</dt><dd class="mono">{{ p.documento if revelado else mascarar(p.documento) }}</dd>
   <dt>Identidade</dt><dd>{{ p.rg if revelado else mascarar_texto(p.rg) }}</dd>
   <dt>Nascimento</dt><dd>{{ data_br(p.nascimento) if revelado else ("***" if p.nascimento else "") }}</dd>
+  <dt>Mãe</dt><dd>{{ p.filiacao_mae }}</dd><dt>Pai</dt><dd>{{ p.filiacao_pai }}</dd>
   <dt>Estado civil</dt><dd>{{ p.estado_civil }}</dd><dt>Profissão</dt><dd>{{ p.profissao }}</dd>
   <dt>Endereço</dt><dd>{{ p.endereco if revelado else mascarar_texto(p.endereco) }}</dd>
   <dt>E-mail</dt><dd>{{ p.email if revelado else mascarar_texto(p.email) }}</dd>

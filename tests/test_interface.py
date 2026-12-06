@@ -25,8 +25,9 @@ def test_ato_de_outra_competencia_nao_cria_protocolo_vazio(cliente):
 def test_lista_de_atos_marca_a_competencia_de_cada_ato(cliente):
     cliente.entrar("oficial")
     h = cliente.get("/protocolos/novo").text
-    assert re.search(r'<optgroup label="Registro de Imóveis" data-atr="ri">', h)
-    assert 'data-filtra-atos="tipo"' in h
+    # cartões de toque: um por competência e os atos de cada uma marcados com a competência (o JS mostra só os da escolhida)
+    assert re.search(r'name="atribuicao" value="ri"', h) and re.search(r'<label class="ficha-toque" data-atr="ri">', h)
+    assert 'data-filtra-atos-tiles="tipo"' in h
 
 
 def test_menu_recolhivel_e_largura_do_assistente(cliente):

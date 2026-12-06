@@ -486,7 +486,9 @@ COLUNAS_V2 = {
         "bairro": "TEXT NOT NULL DEFAULT ''",
         "municipio": "TEXT NOT NULL DEFAULT ''",
         "uf": "TEXT NOT NULL DEFAULT ''",
-        "filiacao": "TEXT NOT NULL DEFAULT ''",
+        "filiacao": "TEXT NOT NULL DEFAULT ''",  # legado: campo único, não é mais usado (ver filiacao_pai/filiacao_mae)
+        "filiacao_pai": "TEXT NOT NULL DEFAULT ''",
+        "filiacao_mae": "TEXT NOT NULL DEFAULT ''",
         "rg_orgao": "TEXT NOT NULL DEFAULT ''",
         "rg_emissao": "TEXT NOT NULL DEFAULT ''",
     },
@@ -1116,6 +1118,24 @@ def criar_esquema(con: sqlite3.Connection) -> None:
             if nome not in existentes:
                 con.execute(f"ALTER TABLE {tabela} ADD COLUMN {nome} {decl}")
     con.executescript(ESQUEMA_V3)
+    _migrar_filiacao(con)
+
+
+def _migrar_filiacao(con: sqlite3.Connection) -> None:
+    """Filiação sempre em pai e mãe separados: o campo único antigo é dividido uma vez (idempotente)."""
+    from . import validacao
+    for r in con.execute("SELECT id, filiacao FROM pessoas WHERE filiacao != '' AND filiacao_pai = '' AND filiacao_mae = ''").fetchall():
+        pai, mae = validacao.dividir_filiacao(r["filiacao"])
+        con.execute("UPDATE pessoas SET filiacao_pai = ?, filiacao_mae = ? WHERE id = ?", (pai, mae, r["id"]))
+    # fichas de firma ainda em elaboração (assistente de Notas) guardavam "dep_filiacao"
+    import json
+    for r in con.execute("SELECT id, dados FROM atos WHERE tipo = 'NOT-FICHA' AND dados LIKE '%dep_filiacao%'").fetchall():
+        d = json.loads(r["dados"] or "{}")
+        if "dep_filiacao" in d:
+            pai, mae = validacao.dividir_filiacao(d.pop("dep_filiacao"))
+            d.setdefault("dep_pai", pai)
+            d.setdefault("dep_mae", mae)
+            con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(d, ensure_ascii=False), r["id"]))
 
 
 @contextmanager

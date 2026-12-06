@@ -11,7 +11,8 @@
     <div class="campo terco"><label class="obrigatorio">CPF</label><input name="documento" value="{{ p.documento or '' }}" data-mascara="cpf" inputmode="numeric" required></div>
     <div class="campo terco"><label class="obrigatorio">Data de nascimento</label><input type="date" name="nascimento" value="{{ p.nascimento or '' }}" required></div>
     <div class="campo terco"><label class="obrigatorio">Estado civil</label><select name="estado_civil" required><option value="">— selecione —</option>{% for e in ["Solteiro(a)", "Casado(a)", "Divorciado(a)", "Viúvo(a)", "Separado(a)", "União estável"] %}<option {{ "selected" if p.estado_civil == e }}>{{ e }}</option>{% endfor %}</select></div>
-    <div class="campo inteira"><label class="obrigatorio">Filiação</label><input name="filiacao" value="{{ p.filiacao or '' }}" required placeholder="Nome da mãe e do pai"></div>
+    <div class="campo metade"><label class="obrigatorio">Nome da mãe</label><input name="filiacao_mae" value="{{ p.filiacao_mae or '' }}" required placeholder="Nome completo da mãe"></div>
+    <div class="campo metade"><label class="obrigatorio">Nome do pai</label><input name="filiacao_pai" value="{{ p.filiacao_pai or '' }}" required placeholder="Nome completo do pai"><button type="button" class="secundario pequeno" data-preencher="filiacao_pai" data-valor="Não consta" style="margin-top:6px">Pai não consta no registro</button></div>
     <div class="campo terco"><label class="obrigatorio">Nacionalidade</label><input name="nacionalidade" value="{{ p.nacionalidade or 'Brasileira' }}" required></div>
     <div class="campo terco"><label class="obrigatorio">Profissão</label><input name="profissao" value="{{ p.profissao or '' }}" required></div>
     <div class="campo terco"><label>Telefone</label><input name="telefone" value="{{ p.telefone or '' }}"></div>

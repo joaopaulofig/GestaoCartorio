@@ -39,7 +39,7 @@ RI_REG_CV = [
               Campo("rcv_itbi_doc", "Documento da Fazenda que a reconheceu", quando=("rcv_itbi_situacao", "Imunidade/isenção"))]),
     C("rural", "Dados do imóvel rural", "Imóvel rural: CCIR nº {rcv_ccir}; CIB/NIRF nº {rcv_cib}; CAR nº {rcv_car}.", fixa=True, quando=("zona", "Rural"),
       fundamento="Lei 4.947/1966, art. 22; Lei 9.393/1996, art. 21; Lei 12.651/2012",
-      campos=[Campo("rcv_ccir", "CCIR"), Campo("rcv_cib", "CIB/NIRF"), Campo("rcv_car", "CAR")]),
+      campos=[Campo("rcv_ccir", "CCIR", de=("@matricula.ccir", "{}")), Campo("rcv_cib", "CIB/NIRF"), Campo("rcv_car", "CAR", de=("@matricula.car", "{}"))]),
     C("cnib", "Consulta à CNIB", "Consultada a CNIB em {rcv_cnib_data}, código {rcv_cnib_codigo}, com resultado negativo para os transmitentes.", fixa=True,
       fundamento="CNN, art. 320-F (consignar o resultado da consulta)",
       campos=[Campo("rcv_cnib_data", "Data da consulta à CNIB", "data"), Campo("rcv_cnib_codigo", "Código (hash) da consulta")]),
@@ -95,7 +95,7 @@ RI_MAT = [
     C("imovel", "Imóvel", "IMÓVEL: {descricao_imovel}.", fixa=True, fundamento=f"{LRP}, art. 176, §1º, II, 3"),
     C("urbano", "Inscrição municipal", "Inscrição imobiliária municipal nº {inscricao}.", quando=("zona", "Urbano")),
     C("rural", "Dados rurais", "Imóvel rural: CCIR nº {ccir}{mat_car}{mat_geo}.", fixa=True, quando=("zona", "Rural"),
-      campos=[Campo("mat_car", "CAR (ex.: “; CAR nº RN-…”)", obrigatorio=False, largura="inteira"),
+      campos=[Campo("mat_car", "CAR (ex.: “; CAR nº RN-…”)", obrigatorio=False, largura="inteira", de=("car", "; CAR nº {}")),
               Campo("mat_geo", "Certificação SIGEF (ex.: “; georreferenciado, certificação INCRA nº …”)", obrigatorio=False, largura="inteira")]),
     C("proprietarios", "Proprietário(s)", "PROPRIETÁRIO(S): {proprietarios}.", fixa=True, fundamento=f"{LRP}, art. 176, §1º, II, 4"),
     C("origem", "Registro anterior e origem", {
@@ -113,7 +113,7 @@ RI_NOTA = [
       fundamento=f"{LRP}, art. 198"),
     C("itbi", "ITBI não comprovado", "Apresentar a guia de recolhimento do ITBI quitada, ou o reconhecimento de imunidade/isenção pela Fazenda Municipal (CTN, art. 134, VI; LRP, art. 289)."),
     C("continuidade", "Quebra da continuidade", "O(a) transmitente não figura como titular do imóvel na matrícula, onde consta {nd_titular}. Apresentar o título anterior para registro prévio (LRP, arts. 195 e 237).",
-      campos=[Campo("nd_titular", "Titular que consta na matrícula", largura="inteira")]),
+      campos=[Campo("nd_titular", "Titular que consta na matrícula", largura="inteira", de=("@matricula.proprietarios", "{}"))]),
     C("especialidade", "Divergência na descrição do imóvel", "A descrição do imóvel no título diverge da matrícula: {nd_divergencia}. Retificar o título ou promover a retificação do registro (LRP, arts. 176, 212, 213 e 225).",
       campos=[Campo("nd_divergencia", "Divergência encontrada", "area", largura="inteira")]),
     C("qualificacao", "Qualificação incompleta das partes", "Completar a qualificação de {nd_parte}: {nd_faltante} (LRP, art. 176, §1º, III, 2).",
@@ -140,12 +140,12 @@ RI_NOTA = [
 RCPN_NASC = [
     C("corpo", "Assento", ("Aos {data_hoje}, nesta serventia, lavro o registro de {reg_nome}, do sexo {sexo}, nascido(a) em {data_nascimento}{nas_hora}, "
                            "em {local_nascimento}."), fixa=True, fundamento=f"{LRP}, art. 54",
-      campos=[Campo("nas_hora", "Hora (ex.: “, às 10h15”)", obrigatorio=False)]),
+      campos=[Campo("nas_hora", "Hora (ex.: “, às 10h15”)", obrigatorio=False, de=("hora_nascimento", ", às {}"))]),
     C("naturalidade", "Naturalidade", "Naturalidade: {nas_naturalidade}, por opção do declarante.", fixa=True,
       fundamento=f"{LRP}, art. 54, §4º (Lei 13.484/2017: município do nascimento ou de residência da mãe)",
       campos=[Campo("nas_naturalidade", "Naturalidade (município do nascimento ou da residência da mãe)")]),
-    C("filiacao", "Filiação", "Filiação: {mae}; {pai}. Avós: {avos}.", fixa=True, quando=("pai_presente", "Sim")),
-    C("filiacao_mae", "Filiação materna", "Filiação: {mae}. Avós: {avos}.", fixa=True, quando=("pai_presente", "Não")),
+    C("filiacao", "Filiação", "Filiação: {mae}, {mae_qualificacao}; {pai}, {pai_qualificacao}. Avós maternos: {avo_materno} e {avo_materna}. Avós paternos: {avo_paterno} e {avo_paterna}.", fixa=True, quando=("pai_presente", "Sim")),
+    C("filiacao_mae", "Filiação materna", "Filiação: {mae}, {mae_qualificacao}. Avós maternos: {avo_materno} e {avo_materna}.", fixa=True, quando=("pai_presente", "Não")),
     C("dnv", "DNV", {"Sim": "Declaração de Nascido Vivo nº {dnv}.",
                      "Não": "Sem DNV, o nascimento foi atestado pelas testemunhas {nas_testemunhas}."},
       fixa=True, variante="tem_dnv", fundamento=f"{LRP}, arts. 54, 10º e 54, §3º",
@@ -165,10 +165,10 @@ RCPN_NASC = [
 ]
 
 RCPN_OBITO = [
-    C("corpo", "Assento", ("Aos {data_hoje}, nesta serventia, lavro o registro de óbito de {fal_nome}{obi_cpf_txt}, {obi_qualificacao}, falecido(a) em {data_obito}"
+    C("corpo", "Assento", ("Aos {data_hoje}, nesta serventia, lavro o registro de óbito de {fal_nome}{obi_cpf_txt}, {obi_qualificacao}, filho(a) de {fal_pai} e de {fal_mae}, falecido(a) em {data_obito}"
                            "{obi_hora}, em {local_obito}."), fixa=True, fundamento=f"{LRP}, art. 80",
-      campos=[Campo("obi_cpf_txt", "CPF (ex.: “, CPF 000.000.000-00”)", obrigatorio=False),
-              Campo("obi_qualificacao", "Qualificação (sexo, idade, estado civil, profissão, naturalidade, domicílio, filiação)", "area", largura="inteira", pessoal=True),
+      campos=[Campo("obi_cpf_txt", "CPF (ex.: “, CPF 000.000.000-00”)", obrigatorio=False, de=("fal_cpf", ", CPF {}")),
+              Campo("obi_qualificacao", "Qualificação (sexo, idade, estado civil, profissão, naturalidade e domicílio)", "area", largura="inteira", pessoal=True),
               Campo("obi_hora", "Hora (ex.: “, às 3h”)", obrigatorio=False)]),
     C("causa", "Causa e atestado", "Causa da morte: {causa}, conforme Declaração de Óbito nº {do_numero}, firmada por {medico}.", fixa=True,
       fundamento=f"{LRP}, arts. 77 e 80, 9º"),
@@ -196,7 +196,7 @@ RCPN_OBITO = [
 ]
 
 RCPN_CAS = [
-    C("corpo", "Assento", ("Aos {data_celebracao}, perante {celebrante}, contraíram casamento {n1_nome}, CPF {n1_cpf}, {n1}, e {n2_nome}, CPF {n2_cpf}, {n2}, "
+    C("corpo", "Assento", ("Aos {data_celebracao}, perante {celebrante}, contraíram casamento {n1_nome}, CPF {n1_cpf}, {n1}, filho(a) de {n1_pai} e de {n1_mae}, e {n2_nome}, CPF {n2_cpf}, {n2}, filho(a) de {n2_pai} e de {n2_mae}, "
                            "habilitados conforme certificado de {data_habilitacao}, precedido de edital publicado em {data_edital}."), fixa=True,
       fundamento=f"{LRP}, art. 70; Código Civil, arts. 1.525 a 1.535"),
     C("regime", "Regime de bens", {"Comunhão parcial": "Regime de bens: comunhão parcial (Código Civil, art. 1.640).",
@@ -224,7 +224,7 @@ RCPN_AV = [
     C("corpo", "Averbação", {
         "Divórcio": "Averba-se o DIVÓRCIO do casal, decretado/formalizado por {titulo}{rav_nome_volta}.",
         "Reconhecimento de paternidade/maternidade": ("Averba-se o RECONHECIMENTO de {rav_tipo_filiacao} feito por {rav_reconhecente}, por {titulo}; "
-                                                      "o(a) registrado(a) passa a chamar-se {rav_novo_nome}, acrescentando-se os avós {rav_avos}."),
+                                                      "o(a) registrado(a) passa a chamar-se {rav_novo_nome}."),
         "Alteração de prenome (LRP art. 56)": "Averba-se a ALTERAÇÃO DO PRENOME, a requerimento pessoal do(a) registrado(a), maior de 18 anos, de {rav_antes} para {rav_depois}, nos termos do art. 56 da LRP.",
         "Alteração de sobrenome (LRP art. 57)": "Averba-se a ALTERAÇÃO DE SOBRENOME, de {rav_antes} para {rav_depois}, com fundamento no art. 57 da LRP ({rav_hipotese}).",
         "Alteração de gênero": "Averba-se, a requerimento do(a) registrado(a), a alteração do prenome de {rav_antes} para {rav_depois} e do gênero para {rav_genero}, nos termos do CNN.",
@@ -237,13 +237,21 @@ RCPN_AV = [
                     quando=("especie", "Reconhecimento de paternidade/maternidade")),
               Campo("rav_reconhecente", "Quem reconhece (nome e qualificação)", largura="inteira", quando=("especie", "Reconhecimento de paternidade/maternidade")),
               Campo("rav_novo_nome", "Nome do registrado após a averbação", largura="inteira", quando=("especie", "Reconhecimento de paternidade/maternidade")),
-              Campo("rav_avos", "Avós acrescidos", largura="inteira", quando=("especie", "Reconhecimento de paternidade/maternidade")),
               Campo("rav_antes", "Como constava", largura="inteira", quando=("especie", ("Alteração de prenome (LRP art. 56)", "Alteração de sobrenome (LRP art. 57)",
                                                                                          "Alteração de gênero", "Retificação administrativa (LRP art. 110)"))),
               Campo("rav_depois", "Como passa a constar", largura="inteira", quando=("especie", ("Alteração de prenome (LRP art. 56)", "Alteração de sobrenome (LRP art. 57)",
                                                                                                  "Alteração de gênero", "Retificação administrativa (LRP art. 110)"))),
               Campo("rav_hipotese", "Hipótese do art. 57 (ex.: inclusão de sobrenome familiar)", quando=("especie", "Alteração de sobrenome (LRP art. 57)")),
               Campo("rav_genero", "Gênero", "opcoes", opcoes=["feminino", "masculino"], quando=("especie", "Alteração de gênero"))]),
+    C("avos", "Avós acrescidos (reconhecimento)", {
+        "paternidade": "Acrescentam-se os avós paternos: {rav_avo_paterno} e {rav_avo_paterna}.",
+        "paternidade socioafetiva": "Acrescentam-se os avós paternos: {rav_avo_paterno} e {rav_avo_paterna}.",
+        "*": "Acrescentam-se os avós maternos: {rav_avo_materno} e {rav_avo_materna}."},
+      variante="rav_tipo_filiacao", quando=("especie", "Reconhecimento de paternidade/maternidade"), fundamento=f"{LRP}, art. 54, 3º",
+      campos=[Campo("rav_avo_paterno", "Avô paterno", obrigatorio=False, quando=("rav_tipo_filiacao", ("paternidade", "paternidade socioafetiva"))),
+              Campo("rav_avo_paterna", "Avó paterna", obrigatorio=False, quando=("rav_tipo_filiacao", ("paternidade", "paternidade socioafetiva"))),
+              Campo("rav_avo_materno", "Avô materno", obrigatorio=False, quando=("rav_tipo_filiacao", ("maternidade", "maternidade socioafetiva"))),
+              Campo("rav_avo_materna", "Avó materna", obrigatorio=False, quando=("rav_tipo_filiacao", ("maternidade", "maternidade socioafetiva")))]),
     C("sigilo", "Sigilo", "Esta averbação não constará das certidões de breve relato, salvo requerimento do(a) registrado(a) ou ordem judicial.",
       fundamento="CNN (alteração de gênero e reconhecimento: sigilo das informações)"),
     C("comunicacao", "Comunicações", "Feitas as comunicações aos órgãos competentes e anotações nos assentos correlatos ({rav_anotacoes}).",
@@ -266,8 +274,8 @@ PROT_INT = [
     C("postergacao", "Emolumentos postergados", "Os emolumentos serão pagos pelo devedor no ato do pagamento ou do cancelamento, conforme a postergação prevista no CN TJRN.",
       quando=("postergar", "Sim"), fixa=True, fundamento="CN TJRN, arts. 615-A e 615-B"),
     C("aviso", "Aviso de efeitos", "O protesto será comunicado à CENPROT e às entidades de proteção ao crédito, nos termos da lei.", fundamento="Lei 9.492/1997, arts. 29 e 41-A"),
-    C("atendimento", "Local e horário", "Atendimento: {pi_endereco}, das {pi_horario}.", campos=[Campo("pi_endereco", "Endereço do tabelionato", largura="inteira"),
-                                                                                             Campo("pi_horario", "Horário de atendimento")]),
+    C("atendimento", "Local e horário", "Atendimento: {pi_endereco}, das {pi_horario}.", campos=[Campo("pi_endereco", "Endereço do tabelionato", largura="inteira", de=("@serventia.endereco", "{}")),
+                                                                                             Campo("pi_horario", "Horário de atendimento", de=("@serventia.horario_funcionamento", "{}"))]),
 ]
 
 PROT_LAV = [

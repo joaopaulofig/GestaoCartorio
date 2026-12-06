@@ -44,7 +44,7 @@ nascimento = TipoAto(
             Campo("reg_nome", "Nome do(a) registrado(a)", largura="inteira"),
             Campo("sexo", "Sexo", "opcoes", opcoes=["Feminino", "Masculino", "Ignorado"]),
             Campo("data_nascimento", "Data de nascimento", "data"),
-            Campo("hora_nascimento", "Hora", obrigatorio=False),
+            Campo("hora_nascimento", "Hora", "hora", obrigatorio=False),
             Campo("local_nascimento", "Local (hospital/domicílio) e município", largura="inteira"),
             Campo("tem_dnv", "Há DNV (Declaração de Nascido Vivo)?", "sim_nao"),
             Campo("dnv", "Nº da DNV", quando=("tem_dnv", "Sim")),
@@ -56,12 +56,17 @@ nascimento = TipoAto(
             Requisito("prenome", "Prenome não expõe ao ridículo", f"{LRP}, art. 55, §1º"),
         ], _regra_nascimento),
         Etapa("Filiação e declarante", "", [
-            Campo("mae", "Nome da mãe e qualificação", largura="inteira", pessoal=True),
-            Campo("pai", "Nome do pai e qualificação (se declarado)", largura="inteira", obrigatorio=False, pessoal=True),
-            Campo("avos", "Avós maternos e paternos", largura="inteira", pessoal=True),
+            Campo("pai_presente", "Paternidade declarada pelo pai presente ou por procuração?", "sim_nao"),
+            Campo("mae", "Nome da mãe", largura="metade", pessoal=True),
+            Campo("mae_qualificacao", "Mãe: naturalidade, profissão e residência", largura="metade", pessoal=True),
+            Campo("pai", "Nome do pai", largura="metade", pessoal=True, quando=("pai_presente", "Sim")),
+            Campo("pai_qualificacao", "Pai: naturalidade, profissão e residência", largura="metade", pessoal=True, quando=("pai_presente", "Sim")),
+            Campo("avo_materno", "Avô materno", largura="metade", pessoal=True, ajuda="Escreva “Ignorado” quando não for conhecido"),
+            Campo("avo_materna", "Avó materna", largura="metade", pessoal=True, ajuda="Escreva “Ignorada” quando não for conhecida"),
+            Campo("avo_paterno", "Avô paterno", largura="metade", pessoal=True, quando=("pai_presente", "Sim"), ajuda="Escreva “Ignorado” quando não for conhecido"),
+            Campo("avo_paterna", "Avó paterna", largura="metade", pessoal=True, quando=("pai_presente", "Sim"), ajuda="Escreva “Ignorada” quando não for conhecida"),
             Campo("declarante", "Declarante (nome e relação com o registrado)", largura="inteira", pessoal=True),
             Campo("declarante_doc", "CPF do declarante", "cpf", pessoal=True),
-            Campo("pai_presente", "Paternidade declarada pelo pai presente ou por procuração?", "sim_nao"),
         ], [
             Requisito("legitimidade_declarante", "Declarante legitimado na ordem legal", f"{LRP}, art. 52"),
             Requisito("identificacao", "Identificação documental do declarante e dos genitores presentes", CNN),
@@ -70,7 +75,7 @@ nascimento = TipoAto(
         ]),
     ],
     titulo_documento="Certidão de nascimento",
-    documento="Registro de nascimento nº {numero_ato}, Livro A, folha {folha}. {reg_nome}, sexo {sexo}, nascido(a) em {data_nascimento} em {local_nascimento}. Filiação: {mae}; {pai}. Avós: {avos}. DNV: {dnv}.",
+    documento="Registro de nascimento nº {numero_ato}, Livro A, folha {folha}. {reg_nome}, sexo {sexo}, nascido(a) em {data_nascimento} em {local_nascimento}. Filiação: {mae}; {pai}. Avós maternos: {avo_materno} e {avo_materna}. Avós paternos: {avo_paterno} e {avo_paterna}. DNV: {dnv}.",
 )
 
 
@@ -93,6 +98,8 @@ obito = TipoAto(
         Etapa("Falecido(a)", "", [
             Campo("fal_nome", "Nome do(a) falecido(a)", largura="inteira"),
             Campo("fal_cpf", "CPF", "cpf", obrigatorio=False, pessoal=True),
+            Campo("fal_mae", "Nome da mãe do(a) falecido(a)", pessoal=True, ajuda="Escreva “Ignorada” quando não for conhecida"),
+            Campo("fal_pai", "Nome do pai do(a) falecido(a)", pessoal=True, ajuda="Escreva “Ignorado” quando não for conhecido"),
             Campo("data_obito", "Data do óbito", "data"),
             Campo("local_obito", "Local do óbito", largura="inteira"),
             Campo("causa", "Causa da morte (conforme DO)", largura="inteira"),
@@ -152,10 +159,14 @@ casamento = TipoAto(
         Etapa("Nubentes", "", [
             Campo("n1_nome", "Nome do(a) nubente 1", largura="inteira"),
             Campo("n1_cpf", "CPF do(a) nubente 1", "cpf", pessoal=True),
-            Campo("n1", "Nubente 1: nascimento, estado civil, filiação e endereço", "area", largura="inteira", pessoal=True),
+            Campo("n1_mae", "Nome da mãe do(a) nubente 1", pessoal=True),
+            Campo("n1_pai", "Nome do pai do(a) nubente 1", pessoal=True, ajuda="Escreva “Ignorado” quando não for conhecido"),
+            Campo("n1", "Nubente 1: nascimento, estado civil e endereço", "area", largura="inteira", pessoal=True),
             Campo("n2_nome", "Nome do(a) nubente 2", largura="inteira"),
             Campo("n2_cpf", "CPF do(a) nubente 2", "cpf", pessoal=True),
-            Campo("n2", "Nubente 2: nascimento, estado civil, filiação e endereço", "area", largura="inteira", pessoal=True),
+            Campo("n2_mae", "Nome da mãe do(a) nubente 2", pessoal=True),
+            Campo("n2_pai", "Nome do pai do(a) nubente 2", pessoal=True, ajuda="Escreva “Ignorado” quando não for conhecido"),
+            Campo("n2", "Nubente 2: nascimento, estado civil e endereço", "area", largura="inteira", pessoal=True),
             Campo("pedido_dispensa", "Há pedido de dispensa de edital, de consentimento ou suplemento de idade?", "sim_nao"),
             Campo("menor_16_18", "Algum nubente entre 16 e 18 anos?", "sim_nao"),
             Campo("nome_apos", "Nomes adotados após o casamento", largura="inteira"),
@@ -188,7 +199,7 @@ casamento = TipoAto(
         ], _regra_casamento),
     ],
     titulo_documento="Certidão de casamento",
-    documento="Registro de casamento nº {numero_ato}, Livro B, folha {folha}. Contraíram casamento em {data_celebracao}: {n1_nome} ({n1}) e {n2_nome} ({n2}), sob o regime de {regime}. Celebrante: {celebrante}. Testemunhas: {testemunhas}. Nomes adotados: {nome_apos}.",
+    documento="Registro de casamento nº {numero_ato}, Livro B, folha {folha}. Contraíram casamento em {data_celebracao}: {n1_nome} ({n1}), filho(a) de {n1_pai} e de {n1_mae}, e {n2_nome} ({n2}), filho(a) de {n2_pai} e de {n2_mae}, sob o regime de {regime}. Celebrante: {celebrante}. Testemunhas: {testemunhas}. Nomes adotados: {nome_apos}.",
 )
 
 averbacao_rc = TipoAto(

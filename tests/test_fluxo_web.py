@@ -50,7 +50,8 @@ def _preencher_tudo(c, aid, tipo_codigo, extra=None):
     """Preenche cada etapa com valores válidos e marca os requisitos como atendidos."""
     t = catalogo.tipo(tipo_codigo)
     valores = {"cpf": "529.982.247-25", "cnpj": "11.222.333/0001-81", "doc": "529.982.247-25", "data": "2020-01-10",
-               "dinheiro": "150000,00", "numero": "1", "email": "a@b.com"}
+               "dinheiro": "150000,00", "numero": "1", "email": "a@b.com", "hora": "09:30", "cep": "59650-000",
+               "telefone": "(84) 99999-0000", "matricula": "1", "uf": "RN"}
     for i, e in enumerate(t.etapas):
         d = {}
         for campo in e.campos:

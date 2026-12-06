@@ -39,8 +39,8 @@ def aplica(tipo: str) -> bool:
 def pessoa_para_campos(p) -> dict:
     """Converte uma pessoa do cadastro nos sufixos dos campos do assistente (prefixo_nome, prefixo_cpf...)."""
     est = p["estado_civil"] or ""
-    mapa_ec = {"solteiro": "Solteiro(a)", "casado": "Casado(a)", "uni": "União estável", "divorciado": "Divorciado(a)",
-               "separado": "Separado(a) judicialmente", "vi": "Viúvo(a)"}
+    mapa_ec = {"solteir": "Solteiro(a)", "casad": "Casado(a)", "uni": "União estável", "divorciad": "Divorciado(a)",
+               "separad": "Separado(a) judicialmente", "vi": "Viúvo(a)"}
     ec = next((n for k, n in mapa_ec.items() if est.lower().startswith(k)), est)
     return {"nome": p["nome"], "cpf": p["documento"], "rg": p["rg"], "nacionalidade": p["nacionalidade"], "estado_civil": ec,
             "profissao": p["profissao"], "endereco": p["endereco"]}

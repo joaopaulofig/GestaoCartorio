@@ -7,7 +7,7 @@
     <h2 style="margin:14px 0 4px">TERMO DE COMPARECIMENTO</h2>
     <p style="margin:0">Livro de Registro de Firma Autêntica nº {{ t.livro }} · Folha {{ t.folha }} · Termo nº {{ t.numero }}</p></header>
   <p style="text-align:justify;margin-top:18px">Aos {{ data_br(t.lavrado_em) }}, nesta serventia, compareceu <b>{{ p.nome }}</b>, {{ p.nacionalidade }}, {{ p.estado_civil }}, {{ p.profissao }},
-    nascido(a) em {{ data_br(p.nascimento) }}, filho(a) de {{ p.filiacao }}, portador(a) do {{ c.doc_tipo }} nº {{ c.doc_numero }} ({{ c.doc_orgao }}),
+    nascido(a) em {{ data_br(p.nascimento) }}, filho(a) de {{ p.filiacao_pai }} e de {{ p.filiacao_mae }}, portador(a) do {{ c.doc_tipo }} nº {{ c.doc_numero }} ({{ c.doc_orgao }}),
     inscrito(a) no CPF sob o nº {{ p.documento }}, residente em {{ p.endereco }}, titular do cartão de autógrafo nº {{ c.numero }},
     identificado(a) pelo documento original apresentado, e na presença do(a) preposto(a) abaixo assinado(a) lançou a sua assinatura
     {% if t.natureza == "veiculo" %}na Autorização para Transferência de Propriedade de Veículo (ATPV-e){% if extra.placa %} do veículo de placa <b>{{ extra.placa }}</b>, RENAVAM {{ extra.renavam }}, CRLV {{ extra.crlv }}{% endif %}{% if extra.valor_venda %}, pelo valor de R$ {{ extra.valor_venda }}{% endif %}{% else %}no documento{% if t.documento %} “{{ t.documento }}”{% endif %}{% endif %},

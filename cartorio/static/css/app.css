@@ -218,3 +218,47 @@ table.memoria tr.total td{border-top:2px solid var(--borda-forte)}
 .cartao{max-width:100%;overflow-x:auto}
 .botoes select,.botoes input{max-width:100%}
 @media (max-width:640px){.topo{flex-wrap:wrap;gap:8px}.topo .busca{flex:1 1 100%;min-width:0}}
+
+/* campo preenchido automaticamente (conferir) */
+.importado{background:var(--primaria-clara)}
+
+/* ---------- uso por toque: alvos grandes, cartões de atalho e abas (mesmas cores e tipografia) ---------- */
+.lateral a{min-height:44px;padding:8px 12px;font-size:.95rem}
+.menu-botao{min-height:52px;font-size:1rem}
+button,.botao,select,input[type=text],input[type=search],input[type=email],input[type=tel],input[type=date],input[type=number],input:not([type]){min-height:44px}
+button.pequeno,.botao.pequeno{min-height:40px;padding:8px 14px}
+.requisito .opcoes label{min-height:42px;padding:8px 16px}
+.toques{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.toque{display:flex;align-items:center;gap:14px;min-height:84px;padding:14px 16px;background:var(--superficie);border:1px solid var(--borda);border-radius:var(--raio);box-shadow:var(--sombra);color:var(--texto);transition:border-color .15s,transform .15s}
+.toque:hover,.toque:focus-visible{border-color:var(--primaria);text-decoration:none;transform:translateY(-1px)}
+.toque:active{transform:scale(.98)}
+.toque .icone{width:48px;height:48px;border-radius:12px;background:var(--primaria-clara);color:var(--primaria);display:grid;place-items:center;flex:none}
+.toque .icone svg{width:26px;height:26px}
+.toque b{display:block;font-size:1.02rem;line-height:1.25}.toque small{display:block;color:var(--suave);line-height:1.35}
+.toque.destaque-principal{background:var(--primaria);border-color:var(--primaria);color:#fff}
+.toque.destaque-principal .icone{background:rgba(255,255,255,.2);color:#fff}.toque.destaque-principal small{color:#e6f0f7}
+a.kpi{display:block;color:var(--texto);padding:10px 14px}a.kpi:hover{border-color:var(--primaria);text-decoration:none}
+.cartao-competencia{flex-direction:column;align-items:stretch;gap:10px}
+.cartao-competencia .cabeca{display:flex;gap:14px;align-items:center;color:inherit;min-height:56px}
+.cartao-competencia .cabeca:hover{text-decoration:none}
+.cartao-competencia .cabeca .icone{width:48px;height:48px;border-radius:12px;background:var(--primaria-clara);color:var(--primaria);display:grid;place-items:center;flex:none}
+.cartao-competencia .acoes{display:flex;flex-wrap:wrap;gap:8px}
+.linha-toque{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;padding:10px 12px;border-bottom:1px solid var(--borda);color:var(--texto)}
+.linha-toque:last-child{border-bottom:0}.linha-toque:hover{background:var(--primaria-clara);text-decoration:none}
+.linha-toque small{color:var(--suave);text-align:right}
+.abas a{min-height:44px;display:inline-flex;align-items:center;padding:10px 18px;font-size:.98rem}
+@media (max-width:640px){.toques{grid-template-columns:1fr}.lateral.aberto{max-height:80vh}}
+fieldset.escolha-grupo{border:0;padding:0;margin:0 0 14px;min-width:0}
+fieldset.escolha-grupo legend{font-weight:500;font-size:.88rem;margin-bottom:6px;padding:0}
+.escolha{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.ficha-toque{display:flex;align-items:center;gap:12px;min-height:64px;margin:0;padding:10px 14px;border:2px solid var(--borda);border-radius:var(--raio);background:var(--superficie);cursor:pointer;font-weight:400;position:relative}
+.ficha-toque[hidden]{display:none}
+.ficha-toque input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;margin:0;min-height:0}
+.ficha-toque:hover{border-color:var(--primaria)}
+.ficha-toque:has(input:checked){border-color:var(--primaria);background:var(--primaria-clara)}
+.ficha-toque:has(input:focus-visible){outline:3px solid #cfe2f1}
+.ficha-toque .icone{width:40px;height:40px;border-radius:10px;background:var(--primaria-clara);color:var(--primaria);display:grid;place-items:center;flex:none}
+.ficha-toque .icone svg{width:22px;height:22px}
+.ficha-toque b{display:block;font-weight:600;line-height:1.25}.ficha-toque small{display:block;color:var(--suave);margin:0}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpis .kpi b{font-size:1.35rem}

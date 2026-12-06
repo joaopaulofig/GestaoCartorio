@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Novo atendimento{% endblock %}
+{% from "_icones.html" import icone %}
 {% block conteudo %}
 <div class="cabecalho"><div><h1>Novo atendimento</h1><p>Abra o protocolo e comece o passo a passo do ato.</p></div></div>
 {% if "notas" in competencias_ativas and pode("protocolo.criar") %}<div class="aviso info"><span>Reconhecimento de firma, autenticação de cópias e cartão de autógrafo são feitos no <a href="/balcao">Balcão de firmas e autenticações</a>. Para os demais atos, continue aqui.</span></div>{% endif %}
@@ -7,12 +8,17 @@
 <form method="post" action="/protocolos/novo" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="campos">
-    <div class="campo metade"><label class="obrigatorio">Competência</label>
-      <select name="atribuicao" required data-filtra-atos="tipo">{% for k, i in ATRIBUICOES_ATIVAS.items() %}<option value="{{ k }}" {{ "selected" if atribuicao == k }}>{{ i[0] }}</option>{% endfor %}</select></div>
-    <div class="campo metade"><label>Ato (opcional – pode adicionar depois)</label>
-      <select name="tipo"><option value="">— escolher depois —</option>
-      {% for k, i in ATRIBUICOES_ATIVAS.items() %}<optgroup label="{{ i[0] }}" data-atr="{{ k }}">{% for t in catalogo.por_atribuicao(k) %}<option value="{{ t.codigo }}" data-atr="{{ k }}" {{ "selected" if tipo == t.codigo }}>{{ t.nome }}</option>{% endfor %}</optgroup>{% endfor %}
-      </select><small>A lista mostra só os atos da competência escolhida.</small></div>
+    <fieldset class="campo inteira escolha-grupo"><legend class="obrigatorio">Competência</legend>
+      <div class="escolha">{% for k, i in ATRIBUICOES_ATIVAS.items() %}
+        <label class="ficha-toque"><input type="radio" name="atribuicao" value="{{ k }}" required {{ "checked" if atribuicao == k or (not atribuicao and loop.first) }} data-filtra-atos-tiles="tipo"><span class="icone">{{ icone(i[2]) }}</span><span><b>{{ i[0] }}</b></span></label>
+      {% endfor %}</div></fieldset>
+    <fieldset class="campo inteira escolha-grupo"><legend>Ato (opcional: pode adicionar depois)</legend>
+      <div class="escolha" id="atos-tiles">
+        <label class="ficha-toque"><input type="radio" name="tipo" value="" {{ "checked" if not tipo }}><span><b>Escolher depois</b><small>Abre só o protocolo</small></span></label>
+        {% for k, i in ATRIBUICOES_ATIVAS.items() %}{% for t in catalogo.por_atribuicao(k) %}
+        <label class="ficha-toque" data-atr="{{ k }}"><input type="radio" name="tipo" value="{{ t.codigo }}" {{ "checked" if tipo == t.codigo }}><span><b>{{ t.nome }}</b><small>{{ t.etapas|length }} etapa(s){% if t.gratuito_por_lei %} · gratuito{% endif %}</small></span></label>
+        {% endfor %}{% endfor %}
+      </div><small>Os atos mostrados são os da competência escolhida.</small></fieldset>
     <div class="campo inteira" data-busca-pessoa>
       <label class="obrigatorio">Apresentante / requerente</label>
       <input type="search" placeholder="Digite o CPF/CNPJ ou ao menos 3 letras do nome" autocomplete="off">

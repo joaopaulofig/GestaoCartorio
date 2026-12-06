@@ -8,11 +8,13 @@
     {% if c.tipo == "area" %}<textarea id="f_{{ c.nome }}" name="{{ c.nome }}" {{ "disabled" if not editavel }}>{{ valor }}</textarea>
     {% elif c.tipo in ("opcoes", "sim_nao") %}<select id="f_{{ c.nome }}" name="{{ c.nome }}" {{ "disabled" if not editavel }}><option value="">— selecione —</option>{% for o in (c.opcoes or ["Sim","Não"]) %}<option {{ "selected" if valor == o }}>{{ o }}</option>{% endfor %}</select>
     {% elif c.tipo == "data" %}<input type="date" id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" {{ "disabled" if not editavel }}>
-    {% elif c.tipo in ("cpf","cnpj","doc") %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="{{ c.tipo }}" inputmode="numeric" {{ "disabled" if not editavel }} autocomplete="off">
-    {% elif c.tipo == "dinheiro" %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" inputmode="decimal" placeholder="0,00" {{ "disabled" if not editavel }}>
-    {% elif c.tipo == "numero" %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" inputmode="numeric" {{ "disabled" if not editavel }}>
+    {% elif c.tipo in ("cpf","cnpj","doc","cep","hora") %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="{{ c.tipo }}" inputmode="numeric" placeholder="{{ {'cpf':'000.000.000-00','cnpj':'00.000.000/0000-00','doc':'CPF ou CNPJ','cep':'00000-000','hora':'HH:MM'}[c.tipo] }}" {{ "disabled" if not editavel }} autocomplete="off">
+    {% elif c.tipo == "telefone" %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="telefone" type="tel" inputmode="tel" placeholder="(84) 90000-0000" {{ "disabled" if not editavel }} autocomplete="off">
+    {% elif c.tipo == "dinheiro" %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" {{ "disabled" if not editavel }} autocomplete="off">
+    {% elif c.tipo in ("numero", "matricula") %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="{{ c.tipo }}" inputmode="numeric" {{ "disabled" if not editavel }} autocomplete="off">
     {% else %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" type="{{ 'email' if c.tipo == 'email' else 'text' }}" {{ "disabled" if not editavel }} autocomplete="off">{% endif %}
     {% if c.ajuda %}<small>{{ c.ajuda }}</small>{% endif %}
+    {% if c.nome in dados.get("_auto", []) and valor %}<small class="auto fraco">Preenchido automaticamente com dados já informados ou cadastrados: confira.</small>{% endif %}
     {% if c.pessoal %}<small class="fraco">Dado pessoal necessário ao ato (LGPD art. 7º, II).</small>{% endif %}
   </div>
 {% endmacro %}

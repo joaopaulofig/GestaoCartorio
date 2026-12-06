@@ -58,3 +58,7 @@ Dados já gravados permanecem no banco; reabilitar a competência traz tudo de v
 - `tests/test_competencias.py` (14 testes): menu só com as ativas, menu completo, 403 nas rotas de cada uma das seis competências quando ausentes, formulários e listas sem a ausente, recusa na abertura de protocolo, painel e certidões, ao menos uma competência, reabilitação.
 - Suíte completa verde.
 - Capturas em `docs/auditoria-navegacao/`: `antes-*` (PR 9) e `depois-*`, nas configurações **só Notas+RI** (`notas-ri`) e **todas** (`todas`), para o painel e para "Novo atendimento".
+
+## Atualização de 2026-12-06 (uso por toque)
+
+O menu agrupado descrito acima foi enxugado: as telas transversais (tarefas, prazos, certidões, consultas, livros, índices, relatório, caixa, conciliação, notas fiscais, livro diário, selos, centrais, LGPD e auditoria) passaram a ser abertas pelas áreas **Acompanhar**, **Financeiro e fiscal** e **Gestão e conformidade** (`/area/{chave}`), em abas com cartões grandes. As competências continuam com uma entrada cada, e seus atalhos moram no painel e na página da competência. Detalhes em `docs/formatos-minutas-filiacao-toque.md`.

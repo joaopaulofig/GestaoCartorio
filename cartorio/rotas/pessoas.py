@@ -14,7 +14,8 @@ from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
 
 router = APIRouter()
 
-CAMPOS = ["tipo", "nome", "documento", "rg", "nascimento", "estado_civil", "profissao", "nacionalidade", "endereco", "email", "telefone"]
+CAMPOS = ["tipo", "nome", "documento", "rg", "nascimento", "estado_civil", "profissao", "nacionalidade", "endereco", "email", "telefone",
+          "filiacao_pai", "filiacao_mae"]
 
 
 def _validar(f: dict) -> list[str]:
@@ -31,6 +32,10 @@ def _validar(f: dict) -> list[str]:
             erros.append("CNPJ inválido")
     if f.get("email") and "@" not in f["email"]:
         erros.append("E-mail inválido")
+    if f.get("telefone") and not v.telefone_valido(f["telefone"]):
+        erros.append("Telefone inválido (DDD + número)")
+    if f.get("filiacao_pai") or f.get("filiacao_mae"):  # quando informada, sempre pai e mãe, cada um no seu campo
+        erros += v.validar_filiacao(f.get("filiacao_pai", ""), f.get("filiacao_mae", ""))
     return erros
 
 
