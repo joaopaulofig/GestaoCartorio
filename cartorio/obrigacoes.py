@@ -24,6 +24,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import auditoria, catalogo
+from . import validacao as v
 from .config import config
 from .db import agora, todos, transacao, um
 
@@ -286,6 +287,8 @@ def anexar(con, usuario, ato_id: int, ob_id: str, nome: str, tipo: str, conteudo
         raise ErroObrigacao("Arquivo maior que 15 MB.")
     if tipo not in TIPOS_ARQUIVO:
         raise ErroObrigacao("Envie PDF, JPG, PNG ou TIFF.")
+    if not v.conteudo_confere(tipo, conteudo):
+        raise ErroObrigacao("O conteúdo do arquivo não corresponde ao formato informado (PDF, JPG, PNG ou TIFF).")
     sha = hashlib.sha256(conteudo).hexdigest()
     pasta = config.banco.parent / "anexos" / str(ato_id)
     pasta.mkdir(parents=True, exist_ok=True)

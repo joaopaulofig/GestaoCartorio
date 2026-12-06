@@ -120,3 +120,24 @@ def test_abertura_de_matricula_exige_descricao_e_proprietario_com_documento(ambi
     ok = {"descricao_imovel": "Lote 5 da quadra 2, Assú/RN, medindo 10 m de frente por 30 m de fundo, área de 300 m².",
           "proprietarios": "Maria Souza, CPF 529.982.247-25"}
     assert not vinc(con, "RI-MAT", ok)
+
+
+def test_upload_com_extensao_falsa_e_recusado(cliente):
+    from tests.test_fluxo_web import _abrir
+    cliente.entrar("oficial")
+    aid = _abrir(cliente, "notas", "NOT-AUT")
+    r = cliente.c.post(f"/atos/{aid}/anexos", data={"csrf": cliente.csrf, "item": "x"},
+                       files={"arquivo": ("falso.pdf", b"isto e texto puro", "application/pdf")})
+    assert "não corresponde ao formato" in r.text
+    r = cliente.c.post(f"/atos/{aid}/anexos", data={"csrf": cliente.csrf, "item": "x"},
+                       files={"arquivo": ("ok.pdf", b"%PDF-1.4 conteudo", "application/pdf")})
+    assert "Documento anexado" in r.text
+
+
+def test_caixa_recusa_valores_negativos(ambiente, con):
+    from cartorio import caixa
+    with pytest.raises(ValueError):
+        caixa.abrir(con, 1, -1000)
+    sid = caixa.abrir(con, 1, 10000)
+    with pytest.raises(ValueError):
+        caixa.fechar(con, sid, -1000, "")

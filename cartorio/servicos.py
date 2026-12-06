@@ -558,11 +558,14 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
     return usados
 
 
-def cancelar(con, usuario, ato_id: int, motivo: str, ip: str = "", motivo_siex: int = 2) -> None:
+def cancelar(con, usuario, ato_id: int, motivo: str, ip: str = "", motivo_siex: int = 2, retirada_balcao: bool = False) -> None:
     """Cancela o ato. Selos já utilizados são cancelados no SIEX (CN TJRN, art. 121-E): 2 – nulidade do ato, 3 – falha técnica."""
     ato = ler_ato(con, ato_id)
     if ato["situacao"] == "cancelado":
         raise ErroFluxo("Ato já cancelado")
+    if ato["situacao"] == "selado" and not retirada_balcao:
+        raise ErroFluxo("Ato selado não se cancela: livro, folha e número ficam no acervo. Corrija por averbação, retificação ou ato próprio de "
+                        "revogação/cancelamento; se o selo foi emitido por falha técnica, o oficial decide a baixa na tela do selo.")
     if len(motivo.strip()) < 10:
         raise ErroFluxo("Informe o motivo do cancelamento (mínimo de 10 caracteres)")
     if motivo_siex not in selos.MOTIVOS_CANCELAMENTO:

@@ -122,10 +122,11 @@
       {% for ev in eventos %}<li><b>{{ ev.evento.replace("_"," ") }}</b> · {{ data_br(ev.quando) }} · {{ ev.nome or "sistema" }}{% if ev.detalhes %}<br><small class="suave">{{ ev.detalhes }}</small>{% endif %}</li>{% endfor %}
     </ul>{% if conferente %}<p class="suave">Conferido por {{ conferente.nome }} em {{ data_br(a.conferido_em) }}.</p>{% endif %}</div>
 
-    {% if pode("ato.cancelar") and a.situacao != "cancelado" %}
+    {% if a.situacao == "selado" %}<p class="suave">Ato selado não se cancela: livro, folha e número permanecem no acervo. Corrija por averbação, retificação ou ato próprio de revogação.</p>
+    {% elif pode("ato.cancelar") and a.situacao != "cancelado" %}
     <details><summary>Cancelar este ato</summary>
       <form method="post" action="/atos/{{ a.id }}/cancelar"><input type="hidden" name="csrf" value="{{ csrf }}">
-        <p class="suave">Cancelar um ato selado cancela os selos e comunica o SIEX. Valores pagos não são estornados automaticamente.</p>
+        <p class="suave">Valores pagos não são estornados automaticamente.</p>
         <div class="campo"><label>Motivo (registrado na auditoria)</label><input name="motivo" required minlength="10"></div>
         <button class="perigo" data-confirmar="Cancelar o ato? Esta ação fica registrada e não pode ser desfeita.">Cancelar ato</button></form>
     </details>{% endif %}

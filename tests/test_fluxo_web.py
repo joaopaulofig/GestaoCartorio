@@ -313,7 +313,7 @@ def test_csrf_obrigatorio(cliente):
     assert r.status_code == 403 and "CSRF" in r.text
 
 
-def test_cancelamento_cancela_selo(cliente):
+def test_ato_selado_nao_se_cancela(cliente):
     cliente.entrar("oficial")
     aid = _abrir(cliente, "rcpn", "RCPN-OBITO")
     from datetime import date
@@ -323,10 +323,11 @@ def test_cancelamento_cancela_selo(cliente):
     cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
     r = cliente.post(f"/atos/{aid}/selar")
     selo = re.search(SELO, r.text).group(0)
+    # ato selado não se cancela (relatório de chefia, C-1): livro, folha e número ficam no acervo
     r = cliente.post(f"/atos/{aid}/cancelar", {"motivo": "erro material no registro"})
-    assert "Ato cancelado" in r.text
+    assert "Ato selado não se cancela" in r.text
     r = cliente.get(f"/validar?selo={selo}")
-    assert "cancelado" in r.text.lower()
+    assert "cancelado" not in r.text.lower()
 
 
 def test_lgpd_mascaramento_e_registro_de_acesso(cliente):

@@ -277,6 +277,8 @@ def guardar_arquivo(con, usuario, conteudo: bytes, nome: str, tipo: str, finalid
         raise ErroFluxo("Arquivo maior que 15 MB")
     if tipo not in TIPOS_DIGITALIZACAO:
         raise ErroFluxo("Digitalize em PDF, JPG, PNG ou TIFF")
+    if not v.conteudo_confere(tipo, conteudo):
+        raise ErroFluxo("O conteúdo do arquivo não corresponde ao formato informado")
     sha = hashlib.sha256(conteudo).hexdigest()
     pasta = config.banco.parent / "digitalizacoes" / (str(atendimento_id) if atendimento_id else "cartoes")
     pasta.mkdir(parents=True, exist_ok=True)
@@ -529,7 +531,7 @@ def remover_item(con, usuario, aid: int, ato_id: int, ip: str = "", motivo: str 
         con.execute("UPDATE cartoes_autografo SET situacao = 'inativo' WHERE ato_id = ?", (ato_id,))
         auditoria.registrar(con, "balcao.item_removido", usuario, "ato", ato_id, {"atendimento": aid, "motivo": motivo}, ip)
     # selo já utilizado: cancelado no SIEX como selo inutilizado (motivo 1, CN TJRN art. 121-E)
-    servicos.cancelar(con, usuario, ato_id, motivo if len(motivo) >= 10 else motivo + " (balcão)", ip, motivo_siex=1)
+    servicos.cancelar(con, usuario, ato_id, motivo if len(motivo) >= 10 else motivo + " (balcão)", ip, motivo_siex=1, retirada_balcao=True)
 
 
 # ------------------------------------------------------------------ encerramento, pagamento e selos

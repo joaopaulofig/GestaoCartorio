@@ -207,6 +207,8 @@ async def anexar(request: Request, aid: int, arquivo: UploadFile):
     tipo = arquivo.content_type or ""
     if tipo not in TIPOS_ANEXO:
         return voltar(volta, erro="Envie PDF, JPG, PNG ou TIFF.")
+    if not v.conteudo_confere(tipo, conteudo):
+        return voltar(volta, erro="O conteúdo do arquivo não corresponde ao formato informado (PDF, JPG, PNG ou TIFF).")
     sha = hashlib.sha256(conteudo).hexdigest()
     pasta = config.banco.parent / "anexos" / str(aid)
     pasta.mkdir(parents=True, exist_ok=True)
