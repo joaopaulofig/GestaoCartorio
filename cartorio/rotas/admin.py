@@ -302,6 +302,16 @@ async def feriados_salvar(request: Request):
     return voltar("/admin/feriados", ok="Dia sem expediente salvo. Os prazos do RI passam a considerá-lo.")
 
 
+@router.get("/admin/numeracao")
+def numeracao_painel(request: Request):
+    from .. import numeracao
+    con = con_de(request)
+    exigir(request, "admin.config")
+    series = todos(con, "SELECT chave, valor FROM numeracao WHERE chave NOT LIKE '%:folhas' ORDER BY chave")
+    return pagina(request, "admin/numeracao.html", series=[{"chave": s["chave"], "contador": s["valor"], "maior_usado": numeracao.piso(con, s["chave"])} for s in series],
+                  achados=numeracao.auditar(con))
+
+
 @router.get("/admin/parametros")
 def parametros(request: Request):
     from .. import qualificacao as ql

@@ -166,3 +166,9 @@ def test_busca_de_pessoa_por_cpf_com_e_sem_mascara_e_parcial(ambiente, con):
     from cartorio import balcao
     for q in ("529.982.247-25", "52998224725", "529982", "529.982"):
         assert [p["nome"] for p in balcao.buscar_pessoas(con, q)], q
+
+
+def test_pessoa_com_nascimento_futuro_e_recusada(ambiente, con):
+    from cartorio import balcao
+    erros = balcao._validar_pessoa({"tipo": "PF", "nome": "Fulano de Tal", "documento": "529.982.247-25", "nascimento": "2031-01-01"}, {})
+    assert any("futura" in e for e in erros)

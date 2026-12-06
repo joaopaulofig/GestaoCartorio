@@ -137,3 +137,30 @@ def test_matricula_nova_segue_a_maior_importada(con):
     con.execute("INSERT INTO matriculas(numero, descricao_imovel, criado_em) VALUES (5000, 'importada', '2026-01-01')")
     with transacao(con):
         assert proximo_numero(con, "RI-MATRICULA") == 5001
+
+
+def test_tela_de_numeracao_para_o_administrador(cliente):
+    cliente.entrar("admin")
+    r = cliente.get("/admin/numeracao")
+    assert r.status_code == 200 and "Numeração dos atos" in r.text
+
+
+def test_atos_selados_recebem_numeros_consecutivos_e_distintos(cliente):
+    from datetime import date
+    from tests.test_fluxo_web import _abrir, _preencher_tudo, _qualificar
+    cliente.entrar("oficial")
+    numeros = []
+    for _ in range(3):
+        aid = _abrir(cliente, "rcpn", "RCPN-OBITO")
+        _preencher_tudo(cliente, aid, "RCPN-OBITO", {0: {"data_obito": date.today().isoformat(), "cremacao": "Não", "fora_prazo": "Não"}})
+        _qualificar(cliente, aid)
+        cliente.post(f"/atos/{aid}/enviar")
+        cliente.post(f"/atos/{aid}/conferir", {"confirmo": "1"})
+        cliente.post(f"/atos/{aid}/selar")
+        c = conectar(cfg.config.banco)
+        a = um(c, "SELECT numero_ato, livro, folha, situacao FROM atos WHERE id = ?", aid)
+        c.close()
+        assert a["situacao"] == "selado"
+        numeros.append((a["livro"], a["folha"], a["numero_ato"]))
+    assert [n[2] for n in numeros] == ["1", "2", "3"]
+    assert len(set(numeros)) == 3

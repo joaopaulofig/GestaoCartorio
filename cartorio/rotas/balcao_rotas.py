@@ -220,8 +220,9 @@ async def remover_item(request: Request, aid: int, ato_id: int):
     con = con_de(request)
     u = exigir(request, "ato.cancelar", "notas")
     f = await form_de(request)
+    com_selo = bool(um(con, "SELECT 1 FROM selos WHERE ato_id = ? AND situacao IN ('utilizado','cancelado')", ato_id))
     balcao.remover_item(con, u, aid, ato_id, ip_de(request), f.get("motivo", ""))
-    return voltar(f"/balcao/{aid}", ok="Serviço retirado do atendimento e selo cancelado.")
+    return voltar(f"/balcao/{aid}", ok="Serviço retirado do atendimento" + (" e selo cancelado." if com_selo else "."))
 
 
 @router.post("/balcao/{aid}/encerrar")

@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from datetime import date
 
 from . import auditoria, caixa, catalogo, emolumentos, servicos
 from . import validacao as v
@@ -94,6 +95,15 @@ def _validar_pessoa(f: dict, exigir: dict[str, str]) -> list[str]:
             erros.append("CPF inválido")
         if tipo == "PJ" and not v.cnpj_valido(doc):
             erros.append("CNPJ inválido")
+    nasc = (f.get("nascimento") or "").strip()
+    if nasc:
+        dn = v.ler_data(nasc)
+        if dn is None:
+            erros.append("Data de nascimento inválida")
+        elif dn > date.today():
+            erros.append("Data de nascimento não pode ser futura")
+        elif dn.year < 1880:
+            erros.append("Data de nascimento anterior a 1880: confira o ano")
     if f.get("cep") and len(v.so_digitos(f["cep"])) != 8:
         erros.append("CEP deve ter 8 dígitos")
     if f.get("uf") and f["uf"].upper() not in UFS:
