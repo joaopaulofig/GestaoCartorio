@@ -8,7 +8,7 @@ import re
 from fastapi import APIRouter, Request, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import competencias, qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos
+from .. import competencias, qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos, vinculos
 from .. import validacao as v
 from ..catalogo.base import ESTADOS_REQUISITO, MOTIVOS_GERAIS, ativo, preencher_modelo, validar_etapa
 from ..config import config
@@ -163,7 +163,8 @@ def _ctx_etapa(con, a, t, idx: int, erros=None):
             status.append("atual" if i == idx else "futura")
     anexos = todos(con, "SELECT * FROM anexos WHERE ato_id = ? ORDER BY id", a["id"])
     return dict(a=a, t=t, idx=idx, etapa=t.etapas[idx], dados=dados, check=check, erros=erros or [], status=status,
-                ESTADOS=ESTADOS_REQUISITO, ativo=ativo, anexos=anexos, importar=notas.aplica(t.codigo))
+                ESTADOS=ESTADOS_REQUISITO, ativo=ativo, anexos=anexos, importar=notas.aplica(t.codigo),
+                automaticos=vinculos.automaticos(t.codigo))
 
 
 @router.get("/atos/{aid}/etapa/{idx}")

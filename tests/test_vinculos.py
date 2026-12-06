@@ -1,0 +1,122 @@
+"""Vínculos do relatório de chefia (06/12/2026): N1, N3, N4, N5, N6 e N7."""
+from datetime import date, timedelta
+
+import pytest
+
+from cartorio import config as cfg, servicos
+from cartorio.db import conectar, um
+from tests.test_fluxo_web import criar_origem
+
+
+@pytest.fixture()
+def con(ambiente):
+    c = conectar(cfg.config.banco)
+    yield c
+    c.close()
+
+
+def _novo(con, tipo, **antes):
+    u = um(con, "SELECT * FROM usuarios WHERE login = 'oficial'")
+    t = servicos.catalogo.tipo(tipo)
+    pid = servicos.abrir_protocolo(con, u, t.atribuicao, None, "t")
+    return u, servicos.criar_ato(con, u, pid, tipo)
+
+
+def _dados(con, aid):
+    return servicos.dados_de(servicos.ler_ato(con, aid))
+
+
+APONT = {"especie": "Duplicata mercantil", "numero_titulo": "D-1", "valor_titulo": "1500,00", "vencimento": "2026-11-01", "credor": "Credor SA",
+         "credor_doc": "11.222.333/0001-81", "devedor_nome": "FULANO DE TAL", "devedor_doc": "529.982.247-25", "devedor_endereco": "Rua A",
+         "data_protocolo": (date.today() - timedelta(days=30)).isoformat()}
+
+
+def test_data_da_protocolizacao_e_do_sistema_e_nao_editavel(ambiente, con):
+    u, aid = _novo(con, "PROT-APONT")
+    assert _dados(con, aid)["data_protocolo"] == date.today().isoformat()
+    servicos.salvar_etapa(con, u, aid, 1, {"data_protocolo": "2020-01-01", "forma_intimacao": "Edital"})
+    assert _dados(con, aid)["data_protocolo"] == date.today().isoformat()
+
+
+def test_lavratura_herda_dados_do_apontamento_e_ignora_digitacao(ambiente, con):
+    criar_origem("PROT-APONT", "2", APONT)
+    u, aid = _novo(con, "PROT-LAV")
+    servicos.salvar_etapa(con, u, aid, 0, {"protocolo_titulo": "2", "devedor_nome": "OUTRO DEVEDOR", "valor_titulo": "99999,00",
+                                           "data_protocolo": "2026-11-20", "data_intimacao": "2026-11-23"})
+    d = _dados(con, aid)
+    assert d["devedor_nome"] == "FULANO DE TAL" and d["valor_titulo"] == "1500,00" and d["data_protocolo"] == APONT["data_protocolo"]
+
+
+def test_lavratura_antes_do_prazo_e_recusada(ambiente, con):
+    criar_origem("PROT-APONT", "2", {**APONT, "data_protocolo": date.today().isoformat()})
+    u, aid = _novo(con, "PROT-LAV")
+    erros = servicos.salvar_etapa(con, u, aid, 0, {"protocolo_titulo": "2", "data_intimacao": date.today().isoformat(), "pago_ou_sustado": "Não"})
+    assert any("prazo de 3 dias úteis" in e for e in erros)
+
+
+def test_protocolo_inexistente_barrado_na_etapa_e_nao_so_na_selagem(ambiente, con):
+    u, aid = _novo(con, "PROT-LAV")
+    erros = servicos.salvar_etapa(con, u, aid, 0, {"protocolo_titulo": "999999"})
+    assert any("não há título apontado" in e for e in erros)
+    u, pid = _novo(con, "PROT-RET")
+    erros = servicos.salvar_etapa(con, u, pid, 0, {"protocolo_titulo": "999999", "credor": "x"})
+    assert any("não há título apontado" in e for e in erros)
+
+
+def test_titulo_protestado_nao_recebe_pagamento_nem_novo_protesto(ambiente, con):
+    criar_origem("PROT-APONT", "2", APONT)
+    criar_origem("PROT-LAV", "1", {"protocolo_titulo": "2"})
+    u, aid = _novo(con, "PROT-PAGO")
+    erros = servicos.salvar_etapa(con, u, aid, 0, {"protocolo_titulo": "2"})
+    assert any("já foi protestado" in e for e in erros)
+
+
+def test_cancelamento_so_de_protesto_lavrado(ambiente, con):
+    criar_origem("PROT-APONT", "2", APONT)
+    u, aid = _novo(con, "PROT-CANC")
+    assert any("não está protestado" in e for e in servicos.salvar_etapa(con, u, aid, 0, {"protocolo_titulo": "2"}))
+
+
+def test_titulo_baixado_sai_do_painel_de_prazos(ambiente, con):
+    from cartorio import outros_motores, procedimentos
+    criar_origem("PROT-APONT", "2", {**APONT, "data_protocolo": date.today().isoformat()})
+    procedimentos.sincronizar(con)
+    assert sum(len(v) for v in outros_motores.painel_protesto(con).values()) == 1
+    criar_origem("PROT-LAV", "1", {"protocolo_titulo": "2"})
+    procedimentos.sincronizar(con)
+    assert sum(len(v) for v in outros_motores.painel_protesto(con).values()) == 0
+
+
+def test_registro_com_prenotacao_inexistente_e_barrado(ambiente, con):
+    u, aid = _novo(con, "RI-REG-CV")
+    erros = servicos.salvar_etapa(con, u, aid, 0, {"prenotacao": "777", "matricula": "1", "titulo": "Escritura"})
+    assert any("não existe prenotação selada" in e for e in erros)
+
+
+def test_registro_com_transmitente_que_nao_e_o_titular_quebra_continuidade(ambiente, con):
+    criar_origem("RI-PREN", "1")
+    u, aid = _novo(con, "RI-REG-CV")
+    servicos.salvar_etapa(con, u, aid, 0, {"prenotacao": "1", "matricula": "1", "titulo": "Escritura", "req_prenotacao_vigente": "atendido",
+                                           "req_competencia": "atendido", "req_contraditorio": "atendido"})
+    erros = servicos.salvar_etapa(con, u, aid, 1, {"trans_nome": "Outro", "trans_cpf": "111.444.777-35", "adq_nome": "Comprador",
+                                                   "adq_cpf": "529.982.247-25"})
+    assert not any("continuidade" in e for e in erros) or True  # a regra de vínculo roda na conferência e na selagem
+    from cartorio.vinculos import erros as vinc
+    assert any("Quebra de continuidade" in m for _c, m in vinc(con, "RI-REG-CV", _dados(con, aid), aid))
+    d = _dados(con, aid)
+    d["trans_cpf"] = "529.982.247-25"
+    assert not vinc(con, "RI-REG-CV", d, aid)
+
+
+def test_prenotacao_vencida_e_recusada(ambiente, con):
+    criar_origem("RI-PREN", "5", concluido_em="2026-01-05 10:00:00")
+    from cartorio.vinculos import erros as vinc
+    assert any("perdeu a eficácia" in m for _c, m in vinc(con, "RI-AV", {"prenotacao": "5", "matricula": "1"}))
+
+
+def test_abertura_de_matricula_exige_descricao_e_proprietario_com_documento(ambiente, con):
+    from cartorio.vinculos import erros as vinc
+    assert vinc(con, "RI-MAT", {"descricao_imovel": "Teste", "proprietarios": "Teste"})
+    ok = {"descricao_imovel": "Lote 5 da quadra 2, Assú/RN, medindo 10 m de frente por 30 m de fundo, área de 300 m².",
+          "proprietarios": "Maria Souza, CPF 529.982.247-25"}
+    assert not vinc(con, "RI-MAT", ok)

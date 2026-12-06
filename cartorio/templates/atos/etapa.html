@@ -5,7 +5,9 @@
   {% set invalido = erros and (c.rotulo ~ ":") in erros|join("||") %}
   <div class="campo {{ c.largura }} {{ 'invalido' if invalido }}" {% if c.quando %}data-quando="{{ c.quando[0] }}" data-valor="{{ c.quando[1]|join('|') if c.quando[1] is not string else c.quando[1] }}"{% endif %}>
     <label for="f_{{ c.nome }}" class="{{ 'obrigatorio' if c.obrigatorio }}">{{ c.rotulo }}</label>
-    {% if c.tipo == "area" %}<textarea id="f_{{ c.nome }}" name="{{ c.nome }}" {{ "disabled" if not editavel }}>{{ valor }}</textarea>
+    {% if c.nome in automaticos %}<input id="f_{{ c.nome }}" value="{{ data_br(valor) if c.tipo == 'data' and valor else valor }}" readonly aria-readonly="true" class="gerado" placeholder="Gerado pelo sistema">
+    <small class="auto fraco">Gerado pelo sistema{% if c.tipo == "data" %} na data do registro{% else %} a partir do ato de origem{% endif %}; não é digitado.</small>
+    {% elif c.tipo == "area" %}<textarea id="f_{{ c.nome }}" name="{{ c.nome }}" {{ "disabled" if not editavel }}>{{ valor }}</textarea>
     {% elif c.tipo in ("opcoes", "sim_nao") %}<select id="f_{{ c.nome }}" name="{{ c.nome }}" {{ "disabled" if not editavel }}><option value="">— selecione —</option>{% for o in (c.opcoes or ["Sim","Não"]) %}<option {{ "selected" if valor == o }}>{{ o }}</option>{% endfor %}</select>
     {% elif c.tipo == "data" %}<input type="date" id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" {{ "disabled" if not editavel }}>
     {% elif c.tipo in ("cpf","cnpj","doc","cep","hora") %}<input id="f_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="{{ c.tipo }}" inputmode="numeric" placeholder="{{ {'cpf':'000.000.000-00','cnpj':'00.000.000/0000-00','doc':'CPF ou CNPJ','cep':'00000-000','hora':'HH:MM'}[c.tipo] }}" {{ "disabled" if not editavel }} autocomplete="off">

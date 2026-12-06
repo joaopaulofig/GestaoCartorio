@@ -5,7 +5,7 @@ import json
 import re
 from datetime import date
 
-from . import auditoria, caixa, catalogo, competencias, emolumentos, integracoes, preenchimento, selos
+from . import auditoria, caixa, catalogo, competencias, emolumentos, integracoes, numeracao, preenchimento, selos, vinculos
 from .integracoes import siex
 from . import validacao as v
 from .catalogo.base import ativo, validar_etapa, validar_tudo
@@ -100,7 +100,9 @@ def criar_ato(con, usuario, protocolo_id: int, codigo: str, ip: str = "") -> int
         aid = cur.lastrowid
         evento(con, aid, usuario, "criado", t.nome)
         dados_iniciais = {}
-        if preenchimento.completar(con, protocolo_id, t, dados_iniciais, aid):  # o que já consta do protocolo, do cadastro e dos outros atos
+        preenchimento.completar(con, protocolo_id, t, dados_iniciais, aid)  # o que já consta do protocolo, do cadastro e dos outros atos
+        vinculos.herdar(con, codigo, dados_iniciais)  # datas e números gerados pelo sistema
+        if dados_iniciais:
             con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(dados_iniciais, ensure_ascii=False), aid))
         auditoria.registrar(con, "ato.criar", usuario, "ato", aid, {"tipo": codigo, "protocolo": p["numero"]}, ip)
         atualizar_protocolo(con, protocolo_id)
@@ -117,7 +119,10 @@ def salvar_etapa(con, usuario, ato_id: int, idx: int, form: dict, ip: str = "") 
     etapa = t.etapas[idx]
     dados = dados_de(ato)
     check = checklist_de(ato)
+    sistema = vinculos.automaticos(t.codigo)  # preenchidos pelo sistema: a digitação é ignorada
     for c in etapa.campos:
+        if c.nome in sistema:
+            continue
         val = v.normalizar(c.tipo, form.get(c.nome))
         dados[c.nome] = val[:5000]
     for r in etapa.requisitos:
@@ -126,7 +131,10 @@ def salvar_etapa(con, usuario, ato_id: int, idx: int, form: dict, ip: str = "") 
         if est or obs or r.id in check:
             check[r.id] = {"estado": est, "obs": obs, "por": usuario["login"], "em": agora()}
     preenchimento.completar(con, ato["protocolo_id"], t, dados, ato_id)  # dados informados agora alimentam os campos seguintes
+    vinculos.herdar(con, t.codigo, dados)
     erros = validar_etapa(t, idx, dados, check)
+    nomes_etapa = {c.nome for c in etapa.campos}
+    erros += [m for campo, m in vinculos.erros(con, t.codigo, dados, ato_id) if campo in nomes_etapa]
     with transacao(con):
         nova_etapa = idx + 1 if not erros and idx + 1 > ato["etapa"] else ato["etapa"]
         con.execute("UPDATE atos SET dados = ?, checklist = ?, etapa = ? WHERE id = ?",
@@ -148,6 +156,9 @@ def enviar_conferencia(con, usuario, ato_id: int, ip: str = "") -> None:
     p = pendencias(ato)
     if p:
         raise ErroFluxo("Há etapas com pendências: " + "; ".join(sum(p.values(), [])[:5]))
+    vinc = [m for _c, m in vinculos.erros(con, ato["tipo"], dados_de(ato), ato_id)]
+    if vinc:
+        raise ErroFluxo(" ".join(vinc))
     from . import qualificacao
     q = qualificacao.pendencias(con, ato)
     if q:
@@ -323,7 +334,7 @@ def _numerar(con, t, ato, d: dict) -> tuple[str, str, str]:
         mat = um(con, "SELECT * FROM matriculas WHERE numero = ?", int(d.get("matricula") or 0))
         if not mat:
             raise ErroFluxo(f"Matrícula {d.get('matricula')} não cadastrada. Abra a matrícula ou importe-a do acervo antes de registrar.")
-        seq = (um(con, "SELECT COALESCE(MAX(sequencia),0) s FROM matricula_lancamentos WHERE matricula_id = ?", mat["id"])["s"]) + 1
+        seq = numeracao.proxima_sequencia_matricula(con, mat["id"])
         return "2", str(mat["numero"]), str(seq)
     n = proximo_numero(con, t.livro)
     volume = (n - 1) // FOLHAS_POR_LIVRO + 1
@@ -451,6 +462,11 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
         raise ErroFluxo(" ".join(bloq))
     if pendencias(ato):
         raise ErroFluxo("Há pendências no passo a passo")
+    d_prev = dados_de(ato)
+    vinculos.herdar(con, ato["tipo"], d_prev)
+    vinc = [m for _c, m in vinculos.erros(con, ato["tipo"], d_prev, ato_id)]
+    if vinc:
+        raise ErroFluxo(" ".join(vinc))
     if not ato["gratuito"] and ato["valor_total"] > 0 and not antes_do_pagamento:
         cob = um(con, "SELECT * FROM cobrancas WHERE ato_id = ? AND situacao IN ('pendente','paga')", ato_id)
         if not cob or cob["situacao"] != "paga" or caixa.pago_da_cobranca(con, cob["id"]) < cob["valor"]:
@@ -465,6 +481,7 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
     usados: list[str] = []
     para_transmitir: list[int] = []
     with transacao(con):
+        vinculos.herdar(con, t.codigo, d)  # protocolização = data do sistema; dados do título vêm do apontamento
         from . import notas
         if notas.aplica(t.codigo):
             livro, folha, numero = notas.lavrar(con, usuario, ato, d, FOLHAS_POR_LIVRO)
@@ -501,6 +518,11 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
                 usados.append(codigo)
                 para_transmitir.append(um(con, "SELECT id FROM selos WHERE codigo = ?", codigo)["id"])
         para_transmitir += _atualizar_selo_de_origem(con, usuario, t, ato, d)
+        if t.codigo in vinculos.FINAIS:  # título protestado, pago ou retirado: sai do painel de prazos
+            ap = vinculos.apontamento(con, d.get("protocolo_titulo"))
+            if ap:
+                con.execute("UPDATE prazos SET cumprido_em = ?, cumprido_por = ? WHERE chave = 'protesto_3d' AND cumprido_em IS NULL AND procedimento_id IN "
+                            "(SELECT id FROM procedimentos WHERE ato_id = ?)", (agora(), usuario["id"], ap["id"]))
         if t.livro == "RI-LIVRO2":
             mat = um(con, "SELECT * FROM matriculas WHERE numero = ?", int(d["matricula"]))
             tipo_l = "AV" if t.codigo == "RI-AV" else "R"
