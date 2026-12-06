@@ -1,6 +1,7 @@
 """Tabelionato de Notas."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 
 from .. import validacao as v
@@ -242,14 +243,213 @@ escritura_cv = TipoAto(
         ]),
     ],
     titulo_documento="Escritura pública de compra e venda",
-    documento=("Saibam quantos esta pública escritura virem que, nesta serventia, compareceram como {vendedor_rotulo} {vend_nome}, "
-               "{vend_nacionalidade}, {vend_estado_civil}, {vend_profissao}, CPF {vend_cpf}, residente em {vend_endereco}; e como "
-               "{comprador_rotulo} {comp_nome}, {comp_nacionalidade}, {comp_estado_civil}, {comp_profissao}, CPF {comp_cpf}, residente em "
-               "{comp_endereco}. O(A) vendedor(a) declara ser senhor(a) e legítimo(a) possuidor(a) do imóvel: {descricao_imovel}, "
-               "matrícula nº {matricula} do {cartorio_ri}, que vende ao(à) comprador(a) pelo preço de R$ {valor_negocio}, pago da "
-               "seguinte forma: {forma_pagamento}. ITBI recolhido pela guia {itbi_guia}, no valor de R$ {itbi_valor}. {clausulas} "
-               "Lida e achada conforme, as partes aceitam e assinam. Livro {livro}, folha {folha}."),
+    documento=("ESCRITURA PÚBLICA DE COMPRA E VENDA. Saibam quantos esta pública escritura virem que, nesta serventia, perante mim, "
+               "compareceram as partes entre si justas e contratadas, a saber: como {vendedor_rotulo} {vend_nome}, {vend_nacionalidade}, "
+               "{vend_estado_civil}, {vend_profissao}, CPF {vend_cpf}, residente em {vend_endereco}; e como {comprador_rotulo} {comp_nome}, "
+               "{comp_nacionalidade}, {comp_estado_civil}, {comp_profissao}, CPF {comp_cpf}, residente em {comp_endereco}; os presentes "
+               "reconhecidos como os próprios à vista dos documentos apresentados, do que dou fé. I – DO IMÓVEL: o(a) vendedor(a) declara ser "
+               "senhor(a) e legítimo(a) possuidor(a) do imóvel: {descricao_imovel}, objeto da matrícula nº {matricula} do {cartorio_ri}, "
+               "com a situação de ônus constante da certidão apresentada. II – DA VENDA E DO PREÇO: pela presente escritura e na melhor forma de direito, "
+               "vende o imóvel ao(à) comprador(a) pelo preço certo e ajustado de R$ {valor_negocio}, pago da seguinte forma: {forma_pagamento}, "
+               "do qual dá plena e geral quitação, transmitindo-lhe desde já toda a posse, domínio, direito e ação sobre o imóvel e "
+               "obrigando-se a fazer esta venda sempre boa, firme e valiosa e a responder pela evicção. III – DOS TRIBUTOS E CERTIDÕES: "
+               "ITBI recolhido pela guia {itbi_guia}, no valor de R$ {itbi_valor}; foram apresentadas as certidões exigidas pela Lei "
+               "7.433/1985 e pelo Decreto 93.240/1986, e consultada a Central Nacional de Indisponibilidade de Bens. IV – DAS DECLARAÇÕES: "
+               "o(a) vendedor(a) declara, sob as penas da lei, que não há ações reais ou pessoais reipersecutórias relativas ao imóvel nem "
+               "outros ônus reais além dos constantes da certidão da matrícula. Emitida a DOI. {clausulas} "
+               "Assim o disseram, do que dou fé, e me pediram que lavrasse esta escritura, que, lida e achada conforme, aceitam e assinam. "
+               "Livro {livro}, folha {folha}."),
 )
+
+
+# ---------------------------------------------------------------- escritura de doação
+CLAUSULAS_DOACAO = [
+    ("doacao_adiantamento", "Sim", "A doação é feita como adiantamento da legítima do(a) donatário(a), devendo o bem vir à colação no "
+     "inventário do(a) doador(a) (CC, arts. 544 e 2.002)."),
+    ("doacao_adiantamento", "Não", "A doação sai da parte disponível do(a) doador(a), com dispensa de colação (CC, arts. 2.005 e 2.006)."),
+    ("doacao_reserva_usufruto", "Sim", "O(A) doador(a) reserva para si o usufruto vitalício do imóvel, que se extinguirá com o seu "
+     "falecimento, consolidando-se então a propriedade plena no(a) donatário(a) (CC, arts. 1.390 e 1.410)."),
+    ("doacao_inalienabilidade", "Sim", "O imóvel fica gravado com a cláusula de inalienabilidade vitalícia, que implica "
+     "impenhorabilidade e incomunicabilidade (CC, art. 1.911)."),
+    ("doacao_impenhorabilidade", "Sim", "O imóvel fica gravado com a cláusula de impenhorabilidade."),
+    ("doacao_incomunicabilidade", "Sim", "O imóvel fica gravado com a cláusula de incomunicabilidade, não se comunicando ao cônjuge "
+     "ou companheiro(a) do(a) donatário(a)."),
+    ("doacao_reversao", "Sim", "Estipula-se a cláusula de reversão: se o(a) doador(a) sobreviver ao(à) donatário(a), o imóvel voltará "
+     "ao seu patrimônio (CC, art. 547)."),
+]
+
+
+def clausulas_doacao(d: dict) -> str:
+    out = [txt for campo, val, txt in CLAUSULAS_DOACAO if d.get(campo) == val]
+    justa = str(d.get("doacao_justa_causa") or "").strip().rstrip(".")
+    if justa and any(d.get(c) == "Sim" for c in ("doacao_inalienabilidade", "doacao_impenhorabilidade", "doacao_incomunicabilidade")):
+        out.append(f"Justa causa das cláusulas restritivas sobre a legítima: {justa} (CC, art. 1.848).")
+    return " ".join(out)
+
+
+escritura_doacao = TipoAto(
+    codigo="NOT-ESC-DOA", atribuicao="notas", nome="Escritura pública de doação de imóvel",
+    descricao="Doação com ou sem reserva de usufruto, adiantamento de legítima e cláusulas restritivas geradas a partir das opções.",
+    fundamento=(f"Código Civil, arts. 108, 215, 538 a 564, 1.848 e 2.002 a 2.006; Lei 7.433/1985; Lei Estadual RN 5.887/1989 (ITCD); "
+                f"{CN_RN}, arts. 508 a 531; {CNN}, art. 320-F; Tabela TJRN 2200101 a 2200241"),
+    emolumento="2200101-2200241", base_calculo="valor_negocio", livro="NOT-LIVRO-NOTAS", partes=("vend_cpf", "comp_cpf"),
+    servicos=lambda d: [S("2200101-2200241", maior(centavos(d, "valor_negocio"), centavos(d, "valor_venal")), rotulo="Escritura de doação")],
+    objeto="ESCRITURA de doação – Partes: {vend_nome}; {comp_nome}",
+    centrais=[
+        Central("CNIB", "Consulta de indisponibilidade de bens do(a) doador(a)", "antes da lavratura"),
+        Central("DOI", "Declaração sobre Operações Imobiliárias (Receita Federal)", "até o último dia útil do mês seguinte"),
+        Central("CENSEC", "Comunicação à CEP – Central de Escrituras e Procurações", "prazo do CNN"),
+    ],
+    etapas=[
+        Etapa("Doador(es)", "Qualificação completa de quem doa.", pf_com_genero("vend", "doador"), requisitos_identificacao("vend", "doador") + [
+            Requisito("vend_outorga", "Anuência do cônjuge/companheiro(a) quando exigida pelo regime de bens", "Código Civil, arts. 1.647, IV",
+                      quando=("vend_estado_civil", ("Casado(a)", "União estável")), dispensavel=True),
+        ]),
+        Etapa("Donatário(s)", "", pf_com_genero("comp", "donatário"), requisitos_identificacao("comp", "donatário")),
+        Etapa("Imóvel", escritura_cv.etapas[2].descricao, escritura_cv.etapas[2].campos, escritura_cv.etapas[2].requisitos),
+        Etapa("Doação e ITCD", "Cada opção marcada gera a sua cláusula na minuta.", [
+            Campo("valor_negocio", "Valor atribuído ao imóvel (R$)", "dinheiro"),
+            Campo("valor_venal", "Valor venal / de avaliação do ITCD (R$)", "dinheiro", obrigatorio=False),
+            Campo("justif_valor", "Justificativa (se o valor for menor que o venal)", "area", obrigatorio=False, largura="inteira"),
+            Campo("itbi_guia", "Nº da guia/recolhimento do ITCD (SET/RN)"),
+            Campo("itbi_valor", "Valor do ITCD recolhido (R$)", "dinheiro"),
+            Campo("doacao_adiantamento", "É adiantamento da legítima (donatário herdeiro necessário)?", "sim_nao",
+                  ajuda="“Não” = sai da parte disponível, com dispensa de colação"),
+            Campo("doacao_reserva_usufruto", "Doador reserva o usufruto vitalício?", "sim_nao"),
+            Campo("doacao_inalienabilidade", "Cláusula de inalienabilidade?", "sim_nao"),
+            Campo("doacao_impenhorabilidade", "Cláusula de impenhorabilidade?", "sim_nao"),
+            Campo("doacao_incomunicabilidade", "Cláusula de incomunicabilidade?", "sim_nao"),
+            Campo("doacao_justa_causa", "Justa causa das cláusulas restritivas (exigida sobre a legítima)", "area", largura="inteira",
+                  quando=("doacao_adiantamento", "Sim"), obrigatorio=False),
+            Campo("doacao_reversao", "Cláusula de reversão (CC, art. 547)?", "sim_nao"),
+            Campo("modalidade", "Modalidade do ato", "opcoes", opcoes=["Presencial", "Eletrônica (e-Notariado)"]),
+            Campo("pld_suspeita", "Há indício de operação suspeita (PLD/FTP)?", "sim_nao"),
+        ], [
+            Requisito("itcd", "ITCD recolhido ou reconhecida a isenção pela SET/RN", "Lei Estadual RN 5.887/1989; CTN, art. 134, VI",
+                      titulo=False, dispensavel=True),
+            Requisito("doacao_universal", "Doador(a) declara reservar bens ou renda suficientes para a sua subsistência", "Código Civil, art. 548"),
+            Requisito("doacao_inoficiosa", "Doação não excede a parte disponível, salvo adiantamento da legítima", "Código Civil, art. 549"),
+        ] + PLD),
+        Etapa("Minuta e declarações", "Revise a minuta gerada. A leitura às partes e as assinaturas são confirmadas na lavratura.", [
+            Campo("clausulas", "Cláusulas especiais (opcional)", "area", obrigatorio=False, largura="inteira"),
+        ], ASSINATURA[1:] + [
+            Requisito("declaracoes", "Declarações de praxe (inexistência de ações reais/pessoais reipersecutórias, débitos) colhidas", "Decreto 93.240/1986, art. 1º, §3º"),
+        ]),
+    ],
+    titulo_documento="Escritura pública de doação",
+    documento=("ESCRITURA PÚBLICA DE DOAÇÃO. Saibam quantos esta pública escritura virem que, nesta serventia, perante mim, compareceram "
+               "as partes: como {doador_rotulo} {vend_nome}, {vend_nacionalidade}, {vend_estado_civil}, {vend_profissao}, CPF {vend_cpf}, "
+               "residente em {vend_endereco}; e como {donatario_rotulo} {comp_nome}, {comp_nacionalidade}, {comp_estado_civil}, "
+               "{comp_profissao}, CPF {comp_cpf}, residente em {comp_endereco}; os presentes reconhecidos como os próprios à vista dos "
+               "documentos apresentados, do que dou fé. I – DO IMÓVEL: o(a) doador(a) declara ser senhor(a) e legítimo(a) possuidor(a) do "
+               "imóvel: {descricao_imovel}, objeto da matrícula nº {matricula} do {cartorio_ri}, ao qual atribui o valor de R$ {valor_negocio}. "
+               "II – DA DOAÇÃO: por esta escritura e por mera liberalidade, doa o imóvel ao(à) donatário(a), transmitindo-lhe a posse, o "
+               "domínio, direito e ação, e declara reservar bens ou renda suficientes para a própria subsistência (CC, art. 548). "
+               "{doacao_clausulas} III – DA ACEITAÇÃO: o(a) donatário(a) aceita a doação nos termos em que é feita. IV – DO ITCD: "
+               "recolhido pela guia {itbi_guia}, no valor de R$ {itbi_valor}, conforme a Lei Estadual RN 5.887/1989. Consultada a Central "
+               "Nacional de Indisponibilidade de Bens e emitida a DOI. {clausulas} Assim o disseram, do que dou fé, e me pediram que "
+               "lavrasse esta escritura, que, lida e achada conforme, aceitam e assinam. Livro {livro}, folha {folha}."),
+)
+
+# ---------------------------------------------------------------- procuração: minuta padrão com cláusulas por poder
+# Cada poder marcado no assistente gera a sua cláusula, preenchida com os dados do próprio poder. Alienar, onerar, doar,
+# transigir e casar saem como poderes especiais e expressos (CC, arts. 661, §1º, e 1.542).
+# (chave, rótulo, campos de detalhe, texto da cláusula com {campos})
+PODERES = [
+    ("judicial", "Foro em geral (ad judicia et extra)", [], (
+        "representá-lo(a) em juízo ou fora dele, com a cláusula ad judicia et extra, perante qualquer juízo, instância ou tribunal, "
+        "podendo propor as ações competentes e defendê-lo(a) nas contrárias, seguindo umas e outras até final decisão, usando os recursos "
+        "legais e acompanhando-os (CPC, art. 105)")),
+    ("judicial_especiais", "Poderes especiais do foro (receber citação, transigir, desistir...)", [], (
+        "com poderes especiais e expressos para receber citação, confessar, reconhecer a procedência do pedido, transigir, desistir, "
+        "renunciar ao direito sobre o qual se funda a ação, receber, dar quitação, firmar compromisso e assinar declaração de "
+        "hipossuficiência econômica (CPC, art. 105, parte final)")),
+    ("previdenciario", "Benefício previdenciário (INSS)", [
+        Campo("pod_previdenciario_beneficio", "Benefício (espécie e, se houver, nº do benefício)", largura="inteira")], (
+        "representá-lo(a) perante o Instituto Nacional do Seguro Social – INSS, em qualquer de suas agências, inclusive pelos canais "
+        "eletrônicos, relativamente ao benefício {pod_previdenciario_beneficio}, podendo requerer, acompanhar processos, cumprir "
+        "exigências, apresentar e retirar documentos, receber valores e dar quitação (Lei 8.213/1991, art. 109)")),
+    ("publico", "Repartições públicas em geral", [], (
+        "representá-lo(a) perante quaisquer repartições públicas federais, estaduais e municipais, autarquias, Receita Federal, "
+        "Secretaria de Estado da Tributação do RN, Prefeituras, serventias extrajudiciais, concessionárias de serviço público e empresas "
+        "privadas, podendo requerer, protocolar, assinar requerimentos e declarações, pagar tributos e taxas, obter certidões e cumprir exigências")),
+    ("administrar", "Administrar bens", [], (
+        "administrar os seus bens, podendo locá-los e arrendá-los pelo preço e condições que ajustar, receber aluguéis e rendas, dar "
+        "recibos e quitações, rescindir contratos, pagar tributos, taxas e despesas de condomínio e contratar reparos e conservação "
+        "(CC, art. 661, caput)")),
+    ("bancario", "Movimentar conta bancária", [
+        Campo("pod_bancario_banco", "Banco", largura="terco"),
+        Campo("pod_bancario_agencia", "Agência", largura="terco"),
+        Campo("pod_bancario_conta", "Conta", largura="terco")], (
+        "movimentar a conta nº {pod_bancario_conta}, agência {pod_bancario_agencia}, do banco {pod_bancario_banco}, podendo depositar, "
+        "sacar, emitir e endossar cheques, transferir valores, inclusive por PIX e TED, requerer saldos e extratos, cadastrar e alterar "
+        "senhas e receber cartões")),
+    ("vender", "Vender imóvel (poderes especiais)", [
+        Campo("pod_vender_imovel", "Imóvel a vender (descrição)", "area", largura="inteira"),
+        Campo("pod_vender_matricula", "Matrícula", largura="terco"),
+        Campo("pod_vender_ri", "Cartório de Registro de Imóveis", largura="inteira"),
+        Campo("pod_vender_preco", "Preço e condições (em branco: “pelo preço que ajustar”)", obrigatorio=False, largura="inteira")], (
+        "com poderes especiais e expressos (CC, art. 661, §1º), vender o imóvel {pod_vender_imovel}, matrícula nº {pod_vender_matricula} "
+        "do {pod_vender_ri}, a quem convier, {pod_vender_preco}, podendo assinar a escritura pública e os contratos necessários, receber o "
+        "preço e dar quitação, transmitir posse, domínio, direito e ação, responder pela evicção, prestar declarações, recolher o ITBI, "
+        "requerer o registro e assinar escrituras de retificação e ratificação")),
+    ("comprar", "Comprar imóvel", [
+        Campo("pod_comprar_imovel", "Imóvel a comprar (descrição, ou “qualquer imóvel”)", "area", largura="inteira")], (
+        "adquirir, por compra, o imóvel {pod_comprar_imovel}, pelo preço e condições que ajustar, podendo pagar o preço, aceitar a "
+        "transmissão da posse e do domínio, assinar a escritura pública, recolher tributos e requerer o registro")),
+    ("onerar", "Hipotecar / alienar fiduciariamente imóvel (poderes especiais)", [
+        Campo("pod_onerar_imovel", "Imóvel dado em garantia (descrição e matrícula)", "area", largura="inteira"),
+        Campo("pod_onerar_credor", "Credor (opcional)", obrigatorio=False, largura="inteira")], (
+        "com poderes especiais e expressos (CC, art. 661, §1º), dar em garantia, por hipoteca ou alienação fiduciária, o imóvel "
+        "{pod_onerar_imovel}, {pod_onerar_credor}, podendo contrair a dívida, aceitar prazos, juros e encargos, assinar contratos e "
+        "escrituras e requerer os registros")),
+    ("doar", "Doar imóvel (poderes especiais)", [
+        Campo("pod_doar_imovel", "Imóvel doado (descrição e matrícula)", "area", largura="inteira"),
+        Campo("pod_doar_donatario", "Donatário (nome e CPF)", largura="inteira", pessoal=True)], (
+        "com poderes especiais e expressos (CC, art. 661, §1º), doar a {pod_doar_donatario} o imóvel {pod_doar_imovel}, podendo assinar a "
+        "escritura de doação com as cláusulas indicadas pelo(a) outorgante, recolher o ITCD e requerer o registro")),
+    ("veiculo", "Vender / transferir veículo", [
+        Campo("pod_veiculo_descricao", "Veículo (marca/modelo e ano)", largura="inteira"),
+        Campo("pod_veiculo_placa", "Placa", largura="terco"),
+        Campo("pod_veiculo_renavam", "RENAVAM", largura="terco")], (
+        "vender, ceder ou transferir o veículo {pod_veiculo_descricao}, placa {pod_veiculo_placa}, RENAVAM {pod_veiculo_renavam}, a quem "
+        "convier e pelo preço que ajustar, podendo assinar a autorização para transferência (ATPV-e), receber o preço e dar quitação, "
+        "representá-lo(a) perante o DETRAN/RN e demais órgãos de trânsito, pagar débitos, licenciar, requerer segunda via de documentos "
+        "e indicar condutor infrator")),
+    ("inventario", "Inventário e partilha", [
+        Campo("pod_inventario_falecido", "Falecido(a) (autor da herança)", largura="inteira")], (
+        "representá-lo(a) no inventário e partilha, judicial ou extrajudicial, dos bens deixados por {pod_inventario_falecido}, podendo "
+        "concordar com as declarações, avaliações e partilha, recolher o ITCD, assinar a escritura pública de inventário e partilha e, "
+        "com poderes especiais e expressos, aceitar ou renunciar à herança e ceder direitos hereditários")),
+    ("casamento", "Casamento (CC, art. 1.542)", [
+        Campo("pod_casamento_nubente", "Nome do(a) outro(a) nubente", largura="inteira"),
+        Campo("pod_casamento_regime", "Regime de bens", largura="inteira")], (
+        "com poderes especiais, receber em seu nome, em casamento, {pod_casamento_nubente}, sob o regime de {pod_casamento_regime}, "
+        "podendo assinar a habilitação, o termo e o assento de casamento (CC, art. 1.542; eficácia de 90 dias)")),
+]
+
+
+def campos_poderes() -> list[Campo]:
+    out = []
+    for chave, rotulo, detalhes, _ in PODERES:
+        out.append(Campo(f"pod_{chave}", rotulo, "sim_nao"))
+        out += [replace(c, quando=(f"pod_{chave}", "Sim")) for c in detalhes]
+    return out
+
+
+def clausulas_poderes(d: dict) -> str:
+    """Uma cláusula numerada por poder marcado, preenchida com os dados do poder, e por fim os poderes complementares (texto livre)."""
+    class Vazio(dict):
+        def __missing__(self, k):
+            return "________"
+    dados = Vazio({k: str(val or "").strip().rstrip(".;,") for k, val in d.items()})
+    dados["pod_vender_preco"] = f"pelo preço de {dados['pod_vender_preco']}" if dados.get("pod_vender_preco") else "pelo preço e condições que ajustar"
+    dados["pod_onerar_credor"] = f"em favor de {dados['pod_onerar_credor']}" if dados.get("pod_onerar_credor") else "em favor de quem convier"
+    itens = [texto.format_map(dados) for chave, _, _, texto in PODERES if d.get(f"pod_{chave}") == "Sim"]
+    if dados.get("poderes"):
+        itens.append(dados["poderes"])
+    return "; ".join(f"{i}) {t}" for i, t in enumerate(itens, 1)) + "." if itens else ""
+
 
 def _servicos_procuracao(d: dict) -> list[dict]:
     if d.get("finalidade") == "Previdenciária":
@@ -276,7 +476,9 @@ procuracao = TipoAto(
         Etapa("Outorgado(s)", "Para o outorgado bastam nome e CPF (dados mínimos).", campos_pf("oud", "outorgado", completo=False)),
         Etapa("Poderes", "", [
             Campo("finalidade", "Finalidade", "opcoes", opcoes=["Ad judicia", "Ad negotia – geral", "Ad negotia – imóvel específico", "Previdenciária", "Veículo", "Outra"]),
-            Campo("poderes", "Poderes outorgados", "area", largura="inteira"),
+            *campos_poderes(),
+            Campo("poderes", "Poderes complementares (texto livre)", "area", largura="inteira", obrigatorio=False,
+                  ajuda="Marque acima os poderes: cada um gera a sua cláusula na minuta. Use este campo só para o que não estiver na lista."),
             Campo("prazo_validade", "Prazo de validade (opcional)", obrigatorio=False),
             Campo("substabelecimento", "Permite substabelecer?", "sim_nao"),
             Campo("em_causa_propria", "É procuração em causa própria?", "sim_nao"),
@@ -293,8 +495,12 @@ procuracao = TipoAto(
         Etapa("Assinatura", "A leitura às partes e as assinaturas são confirmadas na lavratura.", [], ASSINATURA[1:]),
     ],
     titulo_documento="Procuração pública",
-    documento=("{outorgante_rotulo}: {out_nome}, {out_nacionalidade}, {out_estado_civil}, {out_profissao}, CPF {out_cpf}, residente em {out_endereco}. "
-               "OUTORGADO(A): {oud_nome}, CPF {oud_cpf}. PODERES ({finalidade}): {poderes}. Substabelecimento: {substabelecimento}. "
+    documento=("PROCURAÇÃO BASTANTE QUE FAZ {out_nome}. Saibam quantos este público instrumento de procuração virem que, nesta serventia, "
+               "compareceu como {outorgante_rotulo} {out_nome}, {out_nacionalidade}, {out_estado_civil}, {out_profissao}, CPF {out_cpf}, "
+               "residente em {out_endereco}, reconhecido(a) como o(a) próprio(a) à vista dos documentos apresentados, do que dou fé. "
+               "E, por ele(a), me foi dito que, por este instrumento, nomeia e constitui seu(sua) bastante procurador(a) {oud_nome}, "
+               "CPF {oud_cpf}, a quem confere poderes para: {poderes_clausulas} {substabelecimento_clausula} {prazo_clausula} "
+               "Assim o disse, do que dou fé, e me pediu que lavrasse este instrumento, que, lido e achado conforme, aceita e assina. "
                "Livro {livro}, folha {folha}."),
 )
 
@@ -515,5 +721,5 @@ certidao_notas = TipoAto(
     documento="CERTIFICO, a pedido da parte interessada, {tipo_certidao} do ato “{natureza}” lavrado no Livro {livro_ref}, folha {folha_ref}.",
 )
 
-TIPOS = [firma_semelhanca, firma_autenticidade, autenticacao, ficha_firma, escritura_cv, procuracao, inventario, divorcio,
+TIPOS = [firma_semelhanca, firma_autenticidade, autenticacao, ficha_firma, escritura_cv, escritura_doacao, procuracao, inventario, divorcio,
          uniao_estavel, ata_notarial, testamento, certidao_notas]

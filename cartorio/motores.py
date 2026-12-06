@@ -38,8 +38,8 @@ def sincronizar_procedimento(con, proc, ato, e: dict) -> None:
             pr._tarefa(con, pid, f"central:{i['id']}", f"Enviar {i['central']}: {i['operacao'][:70]}", "escrevente", ativa=aberta and ativo)
 
     # Notas: DOI e CENSEC viram tarefas com prazo (docs/05 §2)
-    if ato["atribuicao"] == "notas" and ato["tipo"] in ("NOT-ESC-CV", "NOT-INV", "NOT-DIV", "NOT-UE", "NOT-PROC", "NOT-TEST") and concl:
-        if ato["tipo"] == "NOT-ESC-CV":
+    if ato["atribuicao"] == "notas" and ato["tipo"] in ("NOT-ESC-CV", "NOT-ESC-DOA", "NOT-INV", "NOT-DIV", "NOT-UE", "NOT-PROC", "NOT-TEST") and concl:
+        if ato["tipo"] in ("NOT-ESC-CV", "NOT-ESC-DOA"):
             fim = ultimo_dia_util_mes_seguinte(concl, extras)
             pr._prazo(con, pid, "doi", "DOI à Receita Federal", "IN RFB 1.112/2010 (último dia útil do mês seguinte)", concl, fim, "último dia útil do mês seguinte")
         n = serv["censec_dias_uteis"]
