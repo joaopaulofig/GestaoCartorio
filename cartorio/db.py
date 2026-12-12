@@ -1050,7 +1050,8 @@ CREATE TABLE IF NOT EXISTS livro_termos (
 """
 
 
-COLUNAS_V3 = {"procedimentos": {"qualificacao_ok_rodada": "INTEGER NOT NULL DEFAULT 0"}}
+COLUNAS_V3 = {"procedimentos": {"qualificacao_ok_rodada": "INTEGER NOT NULL DEFAULT 0"},
+              "atendimentos": {"signatarios": "TEXT NOT NULL DEFAULT '[]'"}}
 ESQUEMA_V3 = r"""
 CREATE TABLE IF NOT EXISTS qualificacao_itens (
     id INTEGER PRIMARY KEY,

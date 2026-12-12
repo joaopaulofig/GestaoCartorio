@@ -107,9 +107,14 @@ def _tela(request: Request, aid: int, **extra):
                         " WHERE s.protocolo_id = ? ORDER BY s.ato_id, s.ordem", a["protocolo_id"]):
         selos_por_ato.setdefault(s["ato_id"], []).append(s)
     pedido = json.loads(a["pedido"] or "{}")
+    sq = (request.query_params.get("sq") or "").strip()
+    sigs = balcao.signatarios(con, a)
+    ja = {x["pessoa"]["id"] for x in sigs}
+    achados = [p for p in balcao.buscar_pessoas(con, sq) if p["id"] not in ja] if sq else []
     saldo = caixa.saldo_protocolo(con, a["protocolo_id"])
     sessao = caixa.sessao_aberta(con, u["id"]) if pode(u, "caixa.operar") else None
     return pagina(request, "balcao/atendimento.html", a=a, cliente=cliente, r=r, cq=cq, cartoes=cartoes, termos=termos, itens=itens,
+                  sigs=sigs, sq=sq, pend_dig=balcao.pendentes_digitalizacao(con, aid), achados=achados, restante=balcao.restante(con, a), doc_sq=v.so_digitos(sq) if len(v.so_digitos(sq)) == 11 else "",
                   selos_por_ato=selos_por_ato, pedido=pedido, realizados=balcao.realizados(con, aid), total=balcao.total(con, aid),
                   saldo=saldo, sessao=sessao, MEIOS=caixa.MEIOS, catalogo=catalogo, dados=servicos.dados_de,
                   digitalizacoes=todos(con, "SELECT * FROM digitalizacoes WHERE atendimento_id = ? ORDER BY id", aid),
@@ -126,9 +131,61 @@ async def previa(request: Request, aid: int):
     con = con_de(request)
     exigir(request, "protocolo.criar", "notas")
     f = await form_de(request)
-    pedido = balcao.ler_pedido(f)
-    pv = balcao.previa(con, pedido)
+    a = balcao.ler(con, aid)
+    pedido = balcao.pedido_com_ficha(con, a, balcao.ler_pedido(f))
+    try:
+        balcao.exigir_pessoas(a, pedido)
+        pv = balcao.previa(con, pedido)
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}#pessoas", erro=str(e))
     return _tela(request, aid, previa=pv, pedido_novo=pedido)
+
+
+@router.get("/balcao/{aid}/previa")
+def previa_get(request: Request, aid: int):
+    return voltar(f"/balcao/{aid}")
+
+
+@router.post("/balcao/{aid}/signatario")
+async def incluir_signatario(request: Request, aid: int):
+    con = con_de(request)
+    u = exigir(request, "protocolo.criar", "notas")
+    f = await form_de(request)
+    pid = int(f["pessoa_id"]) if str(f.get("pessoa_id") or "").isdigit() else None
+    try:
+        balcao.incluir_signatario(con, u, aid, pid, f.get("nome", ""), f.get("documento", ""), ip_de(request))
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}", erro=str(e))
+    return voltar(f"/balcao/{aid}#pessoas", ok="Pessoa incluída. Veja se ela já tem cartão de autógrafo e escolha os serviços.")
+
+
+@router.post("/balcao/{aid}/signatario/{pid}/remover")
+async def retirar_signatario(request: Request, aid: int, pid: int):
+    con = con_de(request)
+    u = exigir(request, "protocolo.criar", "notas")
+    await form_de(request)
+    try:
+        balcao.retirar_signatario(con, u, aid, pid, ip_de(request))
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}", erro=str(e))
+    return voltar(f"/balcao/{aid}#pessoas", ok="Pessoa retirada da lista.")
+
+
+@router.post("/balcao/{aid}/reconhecer")
+async def reconhecer(request: Request, aid: int):
+    con = con_de(request)
+    u = exigir(request, "ato.editar", "notas")
+    f = await form_de(request)
+    pid = int(f["pessoa_id"]) if str(f.get("pessoa_id") or "").isdigit() else 0
+    especie = f.get("especie", "")
+    try:
+        balcao.reconhecer(con, u, aid, pid, especie, f, ip_de(request))
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}#reconhecimento", erro=str(e))
+    msg = "Firma vinculada ao selo."
+    if especie in cb.ESPECIES_COM_TERMO:
+        msg += " Imprima o termo de comparecimento e colha a assinatura da parte."
+    return voltar(f"/balcao/{aid}#reconhecimento", ok=msg)
 
 
 @router.post("/balcao/{aid}/confirmar")
@@ -138,7 +195,10 @@ async def confirmar(request: Request, aid: int):
     f = await form_de(request)
     if f.get("cliente_confirmou") != "1":
         return voltar(f"/balcao/{aid}", erro="Marque que o cliente conferiu e aceitou a prévia dos valores")
-    balcao.confirmar_previa(con, u, aid, balcao.ler_pedido(f), ip_de(request))
+    try:
+        balcao.confirmar_previa(con, u, aid, balcao.ler_pedido(f), ip_de(request))
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}#pessoas", erro=str(e))
     return voltar(f"/balcao/{aid}", ok="Prévia confirmada pelo cliente. Realize os serviços.")
 
 
@@ -200,6 +260,18 @@ async def concluir(request: Request, aid: int):
     arquivos = await _arquivos(request, "digitalizacao")
     ato_id = balcao.concluir_reconhecimento(con, u, aid, f, arquivos, ip_de(request))
     return voltar(f"/balcao/{aid}?etiqueta={ato_id}", ok="Reconhecimento selado e incluído na lista de serviços. Imprima a etiqueta.")
+
+
+@router.post("/balcao/{aid}/item/{ato_id}/digitalizar")
+async def digitalizar_documento(request: Request, aid: int, ato_id: int):
+    con = con_de(request)
+    u = exigir(request, "ato.editar", "notas")
+    await form_de(request)
+    try:
+        balcao.digitalizar_documento(con, u, aid, ato_id, await _arquivos(request, "digitalizacao"), ip_de(request))
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}#digitalizacao", erro=str(e))
+    return voltar(f"/balcao/{aid}#digitalizacao", ok="Documento digitalizado e vinculado ao serviço.")
 
 
 @router.post("/balcao/{aid}/autenticar")
@@ -301,13 +373,31 @@ async def cartao_salvar(request: Request, aid: int):
     u = exigir(request, "ato.selar", "notas")
     f = await form_de(request)
     try:
-        cid = balcao.abrir_cartao(con, u, aid, f, ip_de(request))
+        fotos = await _arquivos(request, "foto")
+        cid = balcao.abrir_cartao(con, u, aid, f, fotos[0] if fotos else None, ip_de(request))
     except servicos.ErroFluxo as e:
         r = pagina(request, "balcao/cartao.html", a=balcao.ler(con, aid), p=f, REQ=balcao.REQUISITOS_CARTAO, erro=str(e), marcados=f, **_ctx())
         r.status_code = 422
         return r
     c = balcao.cartao(con, cid)
     return voltar(f"/balcao/cartoes/{cid}", ok=f"Cartão nº {c['numero']} cadastrado. Gere o cartão, imprima para o signatário assinar e anexe o digitalizado: o selo do registro de firma sai ao anexar.")
+
+
+@router.post("/balcao/cartoes/{cid}/foto")
+async def foto(request: Request, cid: int):
+    con = con_de(request)
+    u = exigir(request, "ato.editar", "notas")
+    await form_de(request)
+    c = balcao.cartao(con, cid)
+    destino = f"/balcao/{c['atendimento_id']}#pessoas" if c["atendimento_id"] and request.query_params.get("volta") else f"/balcao/cartoes/{cid}"
+    try:
+        arquivos = await _arquivos(request, "foto")
+        if not arquivos:
+            raise servicos.ErroFluxo("Escolha ou tire a foto")
+        balcao.guardar_foto(con, u, cid, *arquivos[0], ip=ip_de(request))
+    except servicos.ErroFluxo as e:
+        return voltar(destino, erro=str(e))
+    return voltar(destino, ok="Foto da pessoa registrada.")
 
 
 @router.get("/balcao/cartoes/{cid}/modelo")
@@ -330,8 +420,8 @@ async def digitalizar(request: Request, cid: int):
     except servicos.ErroFluxo as e:
         return voltar(f"/balcao/cartoes/{cid}", erro=str(e))
     c = balcao.cartao(con, cid)
-    return voltar(f"/balcao/{c['atendimento_id']}?cq={c['numero']}&outra=1&etiqueta={c['ato_id']}#reconhecimento",
-                  ok=f"Cartão nº {c['numero']} ativo e selo do registro de firma emitido. Vincule a firma ao selo.")
+    return voltar(f"/balcao/{c['atendimento_id']}?etiqueta={c['ato_id']}#pessoas",
+                  ok=f"Cartão nº {c['numero']} ativo e selo do registro de firma emitido. Escolha o serviço a realizar para esta pessoa.")
 
 
 @router.get("/balcao/cartoes/{cid}")
