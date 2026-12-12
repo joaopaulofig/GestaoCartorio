@@ -114,7 +114,7 @@ def _tela(request: Request, aid: int, **extra):
     saldo = caixa.saldo_protocolo(con, a["protocolo_id"])
     sessao = caixa.sessao_aberta(con, u["id"]) if pode(u, "caixa.operar") else None
     return pagina(request, "balcao/atendimento.html", a=a, cliente=cliente, r=r, cq=cq, cartoes=cartoes, termos=termos, itens=itens,
-                  sigs=sigs, sq=sq, achados=achados, restante=balcao.restante(con, a), doc_sq=v.so_digitos(sq) if len(v.so_digitos(sq)) == 11 else "",
+                  sigs=sigs, sq=sq, pend_dig=balcao.pendentes_digitalizacao(con, aid), achados=achados, restante=balcao.restante(con, a), doc_sq=v.so_digitos(sq) if len(v.so_digitos(sq)) == 11 else "",
                   selos_por_ato=selos_por_ato, pedido=pedido, realizados=balcao.realizados(con, aid), total=balcao.total(con, aid),
                   saldo=saldo, sessao=sessao, MEIOS=caixa.MEIOS, catalogo=catalogo, dados=servicos.dados_de,
                   digitalizacoes=todos(con, "SELECT * FROM digitalizacoes WHERE atendimento_id = ? ORDER BY id", aid),
@@ -260,6 +260,18 @@ async def concluir(request: Request, aid: int):
     arquivos = await _arquivos(request, "digitalizacao")
     ato_id = balcao.concluir_reconhecimento(con, u, aid, f, arquivos, ip_de(request))
     return voltar(f"/balcao/{aid}?etiqueta={ato_id}", ok="Reconhecimento selado e incluído na lista de serviços. Imprima a etiqueta.")
+
+
+@router.post("/balcao/{aid}/item/{ato_id}/digitalizar")
+async def digitalizar_documento(request: Request, aid: int, ato_id: int):
+    con = con_de(request)
+    u = exigir(request, "ato.editar", "notas")
+    await form_de(request)
+    try:
+        balcao.digitalizar_documento(con, u, aid, ato_id, await _arquivos(request, "digitalizacao"), ip_de(request))
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}#digitalizacao", erro=str(e))
+    return voltar(f"/balcao/{aid}#digitalizacao", ok="Documento digitalizado e vinculado ao serviço.")
 
 
 @router.post("/balcao/{aid}/autenticar")

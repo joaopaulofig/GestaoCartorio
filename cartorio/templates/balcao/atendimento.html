@@ -135,6 +135,7 @@
   <form method="post" action="/balcao/{{ a.id }}/reconhecimento/concluir" enctype="multipart/form-data" id="concluir" style="margin-top:14px">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <h3>Concluir o reconhecimento</h3>
+    <p class="suave">A digitalização do documento é feita no final, antes de encerrar o atendimento.</p>
     <div class="campos">
       <div class="campo inteira"><label class="obrigatorio">Documento em que a firma é reconhecida</label>
         <input name="documento" required placeholder="{{ 'Ex.: ATPV-e do veículo' if r.especie == 'veiculo' else 'Ex.: contrato particular de locação, declaração de residência' }}" value="{{ 'Autorização para Transferência de Propriedade de Veículo (ATPV-e)' if r.especie == 'veiculo' else '' }}"></div>
@@ -148,9 +149,6 @@
       <div class="campo terco"><label class="obrigatorio">Nº do CRLV / ATPV-e</label><input name="crlv" required><small>Tag &lt;crlv&gt; obrigatória no SIEX (2200577)</small></div>
       <div class="campo terco"><label>Valor da venda (R$)</label><input name="valor_venda" inputmode="decimal"></div>
       {% endif %}
-      <div class="campo inteira"><label class="{{ 'obrigatorio' if r.especie in COM_TERMO }}">Digitalização do documento reconhecido</label>
-        <input type="file" name="digitalizacao" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,image/*" capture="environment" multiple {{ "required" if r.especie in COM_TERMO }}>
-        <small>{% if r.especie in COM_TERMO %}Obrigatória na autenticidade e no ATPV-e. {% endif %}PDF ou imagem, até 15 MB; fica vinculada ao atendimento com registro SHA-256.</small></div>
     </div>
     <div class="botoes"><button class="sucesso">Concluir e incluir na lista de serviços</button></div>
   </form>
@@ -176,6 +174,22 @@
 {% endif %}
 {% endif %}
 
+
+{# ------------------------------------------------------------ digitalização final #}
+{% set com_doc = itens|selectattr("tipo", "in", ["BAL-RF-AUT", "BAL-RF-VEI"])|rejectattr("situacao", "equalto", "cancelado")|list %}
+{% if a.situacao == "aberto" and com_doc %}
+<div class="cartao {{ 'destaque' if pend_dig }}" id="digitalizacao">
+  <h2>Digitalização dos documentos (etapa final)</h2>
+  <p class="suave">Antes de encerrar, digitalize o documento de cada reconhecimento por autenticidade e ATPV-e (PDF ou imagem, até 15 MB). Sem isso o atendimento não encerra.</p>
+  {% for i in com_doc %}{% set d = dados(i) %}{% set pend = pend_dig|selectattr("id", "equalto", i.id)|list %}
+  <form method="post" action="/balcao/{{ a.id }}/item/{{ i.id }}/digitalizar" enctype="multipart/form-data" class="requisito {{ 'obrig' if pend }}"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="texto"><b>{{ catalogo.tipo(i.tipo).nome }}</b> · {{ d.nomes }}{% if d.documento %}<br><small class="suave">{{ d.documento }}</small>{% endif %}
+      {% if not pend %}<br><span class="etiqueta verde">digitalizado</span>{% endif %}</div>
+    {% if pend %}<input type="file" name="digitalizacao" accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,image/*" capture="environment" multiple required aria-label="Documento digitalizado">
+    <div class="botoes"><button class="pequeno">Anexar digitalização</button></div>{% endif %}
+  </form>{% endfor %}
+</div>
+{% endif %}
 
 {# ------------------------------------------------------------ lista de serviços #}
 <div class="cartao">

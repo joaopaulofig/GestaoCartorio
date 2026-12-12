@@ -146,10 +146,7 @@ def test_balcao_completo(cliente):
     assert "TERMO DE COMPARECIMENTO" in r.text and "AUTENTICIDADE" in r.text and "Ana Signatária" in r.text
     cliente.post(f"/balcao/{aid}/termo/{termo['id']}/assinado")
     r = cliente.post(f"/balcao/{aid}/reconhecimento/concluir", {"documento": "Procuração particular"})
-    assert "Digitalize o documento reconhecido" in r.text
-    r = cliente.post(f"/balcao/{aid}/reconhecimento/concluir", {"documento": "Procuração particular"},
-                     files={"digitalizacao": ("procuracao.pdf", b"%PDF-1.4 teste", "application/pdf")})
-    assert "incluído na lista de serviços" in r.text
+    assert "incluído na lista de serviços" in r.text and "Digitalização dos documentos (etapa final)" in r.text
 
     # ATPV-e com duas partes: cada uma assina o seu termo
     c3 = _cartao(cliente, aid, "Carla Vendedora", a3, "veiculo")
@@ -160,12 +157,10 @@ def test_balcao_completo(cliente):
     r = cliente.post(f"/balcao/{aid}/reconhecer", {"pessoa_id": p4, "especie": "veiculo", "confronto": "1"})
     for t in todos(con, "SELECT * FROM termos_comparecimento WHERE atendimento_id = ? AND situacao = 'aguardando_assinatura'", aid):
         cliente.post(f"/balcao/{aid}/termo/{t['id']}/assinado")
-    r = cliente.post(f"/balcao/{aid}/reconhecimento/concluir", {"documento": "ATPV-e", "placa": "ABC1D23", "renavam": "12345678901"},
-                     files={"digitalizacao": ("atpv.jpg", b"\xff\xd8\xff jpg", "image/jpeg")})
+    r = cliente.post(f"/balcao/{aid}/reconhecimento/concluir", {"documento": "ATPV-e", "placa": "ABC1D23", "renavam": "12345678901"})
     assert "Informe o nº do CRLV/ATPV-e" in r.text
     r = cliente.post(f"/balcao/{aid}/reconhecimento/concluir", {"documento": "ATPV-e", "placa": "ABC1D23", "renavam": "12345678901",
-                                                                 "crlv": "998877"},
-                     files={"digitalizacao": ("atpv.jpg", b"\xff\xd8\xff jpg", "image/jpeg")})
+                                                                 "crlv": "998877"})
     assert "incluído na lista de serviços" in r.text
 
     # autenticações sem nome do requerente
@@ -174,6 +169,14 @@ def test_balcao_completo(cliente):
     r = cliente.post(f"/balcao/{aid}/autenticar", {"quantidade": "3", "faces": "1", "especie_aut": "Cópia de documento físico"})
     assert "3 autenticação(ões)" in r.text and "Todas as autenticações da prévia foram realizadas" in r.text
 
+    # digitalização só no final: sem ela o atendimento não encerra
+    r = cliente.post(f"/balcao/{aid}/encerrar")
+    assert "Digitalize os documentos reconhecidos antes de encerrar" in r.text
+    for ato in todos(con, "SELECT id FROM atos WHERE tipo IN ('BAL-RF-AUT','BAL-RF-VEI') AND protocolo_id = (SELECT protocolo_id FROM atendimentos WHERE id = ?)", aid):
+        r = cliente.post(f"/balcao/{aid}/item/{ato['id']}/digitalizar", {})
+        assert "Anexe o PDF ou a imagem" in r.text
+        r = cliente.post(f"/balcao/{aid}/item/{ato['id']}/digitalizar", {}, files={"digitalizacao": ("doc.pdf", b"%PDF-1.4 teste", "application/pdf")})
+        assert "Documento digitalizado" in r.text
     # 4. encerramento: uma cobrança por serviço, no protocolo do atendimento
     r = cliente.post(f"/balcao/{aid}/encerrar")
     assert "Atendimento encerrado" in r.text

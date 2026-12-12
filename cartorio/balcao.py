@@ -626,8 +626,6 @@ def concluir_reconhecimento(con, usuario, aid: int, f: dict, arquivos: list[tupl
         pend = [p["nome"] for p, t in zip(partes, termos) if not t or t["situacao"] != "assinado"]
         if pend:
             raise ErroFluxo("Termo de comparecimento ainda não assinado por: " + ", ".join(pend))
-        if not arquivos:
-            raise ErroFluxo("Digitalize o documento reconhecido (obrigatório na autenticidade e no ATPV-e)")
     if especie == "veiculo":
         for campo, rot in (("placa", "a placa"), ("renavam", "o RENAVAM"), ("crlv", "o nº do CRLV/ATPV-e")):
             if not (f.get(campo) or "").strip():
@@ -647,6 +645,28 @@ def concluir_reconhecimento(con, usuario, aid: int, f: dict, arquivos: list[tupl
         _gravar_rascunho(con, aid, {})
     selar_item(con, usuario, ato_id, ip)
     return ato_id
+
+
+# ------------------------------------------------------------------ digitalização final (antes do encerramento)
+
+def pendentes_digitalizacao(con, aid: int) -> list:
+    """Reconhecimentos por autenticidade e ATPV-e cujo documento ainda não foi digitalizado (etapa final, antes de encerrar)."""
+    return [i for i in itens(con, aid)
+            if i["situacao"] != "cancelado" and i["tipo"] in ("BAL-RF-AUT", "BAL-RF-VEI")
+            and not um(con, "SELECT 1 FROM digitalizacoes WHERE ato_id = ? AND finalidade = 'documento_reconhecido'", i["id"])]
+
+
+def digitalizar_documento(con, usuario, aid: int, ato_id: int, arquivos: list[tuple[bytes, str, str]], ip: str = "") -> None:
+    a = _aberto(con, aid)
+    ato = um(con, "SELECT * FROM atos WHERE id = ? AND protocolo_id = ? AND situacao != 'cancelado'", ato_id, a["protocolo_id"])
+    if not ato or ato["tipo"] not in ("BAL-RF-AUT", "BAL-RF-VEI", "BAL-RF-SEM"):
+        raise ErroFluxo("Serviço não encontrado neste atendimento")
+    if not arquivos:
+        raise ErroFluxo("Anexe o PDF ou a imagem do documento reconhecido")
+    with transacao(con):
+        for conteudo, nome, tipo in arquivos:
+            guardar_arquivo(con, usuario, conteudo, nome, tipo, "documento_reconhecido", aid, ato_id)
+        auditoria.registrar(con, "balcao.documento_digitalizado", usuario, "ato", ato_id, {"arquivos": len(arquivos)}, ip)
 
 
 # ------------------------------------------------------------------ autenticações
@@ -698,6 +718,10 @@ def encerrar(con, usuario, aid: int, ip: str = "") -> None:
         raise ErroFluxo(f"O cartão de autógrafo nº {pend['numero']} aguarda a assinatura e a digitalização: conclua ou retire o serviço antes de encerrar")
     if rascunho(a).get("partes"):
         raise ErroFluxo("Há um reconhecimento em andamento: conclua ou descarte antes de encerrar")
+    pend = pendentes_digitalizacao(con, aid)
+    if pend:
+        raise ErroFluxo("Digitalize os documentos reconhecidos antes de encerrar (etapa final): " + ", ".join(
+            f"{catalogo.tipo(i['tipo']).nome} – {servicos.dados_de(i).get('nomes', '')}" for i in pend))
     lista = [i for i in itens(con, aid) if i["situacao"] != "cancelado"]
     with transacao(con):
         if not lista:
