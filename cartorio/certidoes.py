@@ -7,6 +7,7 @@ Capítulo 17 da documentação (docs/certidoes.md). Cada tipo de ato *-CERT do c
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -35,8 +36,7 @@ class Especie:
 
 
 RODAPE = ("\n\nO referido é verdade e dou fé. {cidade_data}"
-          "\nCertidão eletrônica assinada com certificado ICP-Brasil e QR Code de verificação; impressa pelo usuário vale como original "
-          "(LRP art. 19, §§ 5º e 7º).")
+          )  # só afirmar assinatura ICP-Brasil/QR Code quando o sistema de fato os aplicar
 
 # ------------------------------------------------------------------ Registro de Imóveis (LRP art. 19, §§ 9º a 12)
 
@@ -218,12 +218,106 @@ def preparar_dados(dados: dict, serv=None) -> dict:
     """Completa campos do modelo que não vêm do formulário."""
     d = dict(dados)
     d.setdefault("especie_maiusc", (d.get("especie") or "").upper())
-    for k in ("conteudo", "anotacoes", "prenotacoes"):
-        if not str(d.get(k) or "").strip():
-            d[k] = "nenhuma" if k != "conteudo" else "(transcrever/anexar o conteúdo conferido)"
+    # "prenotacoes" não tem padrão: afirmar "nenhuma" sem pesquisar é certificar falso (ver completar)
+    if not str(d.get("anotacoes") or "").strip():
+        d["anotacoes"] = "nenhuma"
+    if not str(d.get("conteudo") or "").strip():
+        d["conteudo"] = "(transcrever/anexar o conteúdo conferido)"
     d.setdefault("data_hoje", date.today().strftime("%d/%m/%Y"))
     d.setdefault("objeto_busca", d.get("requerente", ""))
     if serv is not None:
         cidade = serv["municipio"] if "municipio" in serv.keys() else ""
         d.setdefault("cidade_data", f"{cidade}/RN, {date.today().strftime('%d/%m/%Y')}.")
     return d
+
+
+# ------------------------------------------------------------------ o que o sistema sabe e não pode depender de digitação
+
+def _vazio(d: dict, k: str) -> bool:
+    return not str(d.get(k) or "").strip()
+
+
+def protestos_vigentes(con, documento: str) -> list[str]:
+    """Protestos lavrados neste sistema, dos últimos 5 anos e não cancelados, contra o CPF/CNPJ.
+    shortcut: não alcança o acervo anterior ao sistema; incluir quando os protestos antigos forem importados."""
+    alvo = v.so_digitos(documento or "")
+    if not alvo:
+        return []
+    hoje = date.today()
+    corte = f"{hoje.year - 5}{hoje.isoformat()[4:]}"
+
+    def dados(tipo_ato):
+        for a in con.execute("SELECT * FROM atos WHERE tipo = ? AND situacao = 'selado' ORDER BY id", (tipo_ato,)).fetchall():
+            yield a, json.loads(a["dados"] or "{}")
+
+    cancelados = {str(d.get("protocolo_titulo") or "").strip() for _a, d in dados("PROT-CANC")}
+    return [f"Devedor {d.get('devedor_nome', '')}; instrumento Livro {a['livro']}, folha {a['folha']}, nº {a['numero_ato']}; "
+            f"espécie {d.get('especie', '')}; valor R$ {d.get('valor_titulo', '')}; apresentante {d.get('credor', '')}; "
+            f"protestado em {v.data_br(a['concluido_em'][:10])}"
+            for a, d in dados("PROT-LAV")
+            if v.so_digitos(d.get("devedor_doc") or "") == alvo and (a["concluido_em"] or "")[:10] >= corte
+            and str(d.get("protocolo_titulo") or "").strip() not in cancelados]
+
+
+def titulos_pendentes(con, matricula: int, ato_id: int) -> list[str]:
+    """Títulos prenotados e ainda não registrados sobre a matrícula."""
+    from . import acervo, catalogo, fluxo, servicos
+    pend = {r["numero_juridico"]: f"{r['tipo']} {r['numero_juridico']}" for r in con.execute(
+        "SELECT p.numero_juridico, p.tipo FROM contraditorios c JOIN procedimentos p ON p.id = c.procedimento_id JOIN atos a ON a.id = p.ato_id "
+        "WHERE c.matricula = ? AND a.id != ? AND p.encerramento = '' AND a.situacao NOT IN ('selado','cancelado') ORDER BY c.id", (matricula, ato_id))
+        if fluxo.tem_prenotacao(r["tipo"])}
+    atendidas = {str(json.loads(r["dados"] or "{}").get("prenotacao") or "") for r in con.execute(
+        "SELECT tipo, dados FROM atos WHERE situacao = 'selado'")
+        if getattr(catalogo.tipo(r["tipo"]), "livro", "") == "RI-LIVRO2"}
+    for a in con.execute("SELECT * FROM atos WHERE tipo = 'RI-PREN' AND situacao = 'selado' ORDER BY id").fetchall():
+        d = json.loads(a["dados"] or "{}")
+        if d.get("_embutida") or a["numero_ato"] in atendidas or matricula not in acervo.matriculas_citadas(d):
+            continue  # a prenotação embutida já entra pelo contraditório do serviço
+        if servicos.prazos_ri(a, con)["eficacia"] >= date.today():
+            pend[f"P{a['id']}"] = f"Prenotação nº {a['numero_ato']}"
+    return list(pend.values())
+
+
+def completar(con, ato, d: dict) -> tuple[dict, list[str]]:
+    """Dados da certidão calculados pelo acervo do sistema e os motivos que impedem a emissão."""
+    tipo_ato = ato["tipo"]
+    if tipo_ato not in TIPOS_CERTIDAO:
+        return d, []
+    d = dict(d)
+    if tipo_ato == "PROT-CERT":
+        if not v.so_digitos(d.get("pesquisado_doc") or ""):
+            return d, ["Informe o CPF/CNPJ pesquisado."]
+        achados = protestos_vigentes(con, d["pesquisado_doc"])
+        if achados:
+            positiva = d.get("resultado") == "Positiva"
+            d.setdefault("detalhes_complementar", (d.get("detalhes") or "") if positiva else "")
+            d.setdefault("titulos_informados", (d.get("titulos") or "") if positiva else "")
+            total = max(len(achados), int(v.so_digitos(str(d["titulos_informados"])) or 0))
+            manual = [d["detalhes_complementar"]] if d["detalhes_complementar"].strip() else []
+            d.update({"resultado": "Positiva", "titulos": str(total), "detalhes": "\n".join(achados + manual)})
+        elif d.get("resultado") == "Positiva" and _vazio(d, "detalhes"):
+            return d, ["O sistema não encontrou protestos: relacione os do acervo anterior ou marque Negativa."]
+        return d, []
+    modelo_ = especie(tipo_ato, d).modelo
+    if tipo_ato == "RI-CERT" and ("{prenotacoes}" in modelo_ or "{conteudo}" in modelo_):
+        numero = int(v.so_digitos(str(d.get("matricula") or "")) or 0)
+        m = con.execute("SELECT * FROM matriculas WHERE numero = ?", (numero,)).fetchone()
+        inteiro = modelo_ == RI_INTEIRO_TEOR.modelo
+        if m and inteiro:
+            lancs = con.execute("SELECT * FROM matricula_lancamentos WHERE matricula_id = ? ORDER BY sequencia", (m["id"],)).fetchall()
+            corpo = [f"MATRÍCULA Nº {m['numero']}. IMÓVEL: {m['descricao_imovel']}. PROPRIETÁRIO(S): {m['proprietarios']}."]
+            corpo += [f"{l['tipo']}-{l['sequencia']} – {l['texto']}" for l in lancs] or ["Sem registros ou averbações."]
+            # o complemento digitado vai à parte para que o recálculo na selagem não duplique a transcrição
+            d["conteudo_complementar"] = d.get("conteudo_complementar", d.get("conteudo") or "")
+            d["conteudo"] = "\n".join(corpo + ([d["conteudo_complementar"]] if d["conteudo_complementar"].strip() else []))
+        if "{prenotacoes}" in modelo_:
+            d["prenotacoes_complementar"] = d.get("prenotacoes_complementar", d.get("prenotacoes") or "")
+            digitado = d["prenotacoes_complementar"].strip()
+            if m:
+                lista = titulos_pendentes(con, numero, ato["id"]) + ([digitado] if digitado and digitado.lower() != "nenhuma" else [])
+                d["prenotacoes"] = "; ".join(lista) or "nenhuma"
+            elif not digitado:
+                return d, [f"Matrícula {d.get('matricula')} não está no sistema: informe os títulos prenotados pendentes."]
+    if "{conteudo}" in modelo_ and _vazio(d, "conteudo"):
+        return d, ["Informe o conteúdo conferido: a certidão não pode sair sem o texto certificado."]
+    return d, []

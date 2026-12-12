@@ -127,7 +127,7 @@ def conciliacao_dia(con, dia: date) -> dict:
     valor_atos = sum(a["valor_total"] for a in atos if not a["gratuito"])
     divergencias = []
     for a in atos:
-        if a["gratuito"]:
+        if a["gratuito"] or not a["valor_total"]:  # sem valor cobrado não há pagamento a conferir
             continue
         cob = um(con, "SELECT * FROM cobrancas WHERE ato_id = ? AND situacao IN ('pendente','paga')", a["id"])
         if not cob or cob["situacao"] != "paga":

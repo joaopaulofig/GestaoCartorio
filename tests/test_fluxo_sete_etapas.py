@@ -166,6 +166,10 @@ def test_ri_contraditorio_trecho_e_espaco(cliente):
         cliente.post("/caixa/receber", {"protocolo_id": pc, "valor": v, "meio": "dinheiro", "recebido": v})
     r = cliente.post(f"{base}/5/registrar")
     assert "Ato registrado" in r.text, _msg(r)
+    con = _banco()
+    lanc = con.execute("SELECT sequencia, texto FROM matricula_lancamentos WHERE ato_id = ?", (a1,)).fetchone()
+    con.close()
+    assert lanc["texto"].startswith(f"AV-{lanc['sequencia']}/") and "________/" not in lanc["texto"]  # B5
     r = cliente.get(f"{base}/trecho")
     assert "linha(s)" in r.text and "AV-" in r.text
     con = _banco()

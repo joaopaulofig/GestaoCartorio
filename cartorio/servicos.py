@@ -179,10 +179,27 @@ def enviar_conferencia(con, usuario, ato_id: int, ip: str = "", via_fluxo: bool 
     erros_minuta = notas.erros(con, ato)
     if erros_minuta:
         raise ErroFluxo("Verificação da minuta encontrou erros: " + " ".join(erros_minuta[:6]))
+    from . import certidoes
+    d_cert, erros_cert = certidoes.completar(con, ato, dados_de(ato))
+    if erros_cert:
+        raise ErroFluxo(" ".join(erros_cert))
+    _exigir_partes(ato, d_cert)
     with transacao(con):
+        con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(d_cert, ensure_ascii=False), ato_id))
         con.execute("UPDATE atos SET situacao = 'aguardando_conferencia' WHERE id = ?", (ato_id,))
         evento(con, ato_id, usuario, "enviado_conferencia")
         auditoria.registrar(con, "ato.enviar_conferencia", usuario, "ato", ato_id, None, ip)
+
+
+def _exigir_partes(ato, d: dict) -> None:
+    """Aponta antes do pagamento a falta da tag <partes>, que faria o SIEX recusar o selo."""
+    t = catalogo.tipo(ato["tipo"])
+    if not (t.exige_selo and t.partes and t.servicos) or ato["tipo"] in catalogo.TIPOS_BALCAO:
+        return
+    exige = any(siex._em(l["servico"], siex.EXIGE["partes"]) for l in t.servicos(d))
+    if exige and not any(siex._docs(str(d.get(c) or "")) for c in t.partes):
+        rotulos = [c.rotulo for e in t.etapas for c in e.campos if c.nome in t.partes]
+        raise ErroFluxo("Informe o CPF/CNPJ das partes (exigido no selo): " + "; ".join(rotulos))
 
 
 def devolver(con, usuario, ato_id: int, motivo: str, ip: str = "") -> None:
@@ -496,7 +513,12 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
         raise ErroFluxo("Confirme que o ato foi lido às partes, que o acharam conforme e assinaram (Código Civil, art. 215, §1º, VI e VII)")
     _checar_segregacao(con, usuario, ato, "selar")
     serv = serventia(con)
-    d = dados_de(ato)
+    from . import certidoes
+    d, erros_cert = certidoes.completar(con, ato, dados_de(ato))
+    if erros_cert:
+        raise ErroFluxo(" ".join(erros_cert))
+    if t.codigo == "PROT-CERT" and any(d.get(k) != dados_de(ato).get(k) for k in ("resultado", "titulos")):
+        raise ErroFluxo("Os protestos deste CPF/CNPJ mudaram depois da conferência: devolva o ato e envie à conferência de novo.")
     memoria = json.loads(ato["memoria"]) if ato["memoria"] else calcular(con, ato)
     usados: list[str] = []
     para_transmitir: list[int] = []
@@ -541,6 +563,9 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
                     raise ErroFluxo(str(e)) from e
                 carga = _carga_selo(con, serv, usuario, t, ato, d, l, codigo, isento, motivo, referencia,
                                     memoria.get("adicionais") if ordem == 0 else [])
+                faltas = siex.validar(carga)
+                if faltas:
+                    raise ErroFluxo("O selo seria recusado pelo SIEX. " + "; ".join(faltas))
                 con.execute("UPDATE selos SET lancamentos = ?, objeto = ?, status_siex = ?, motivo_isencao = ? WHERE codigo = ?",
                             (json.dumps(carga, ensure_ascii=False), carga["objeto"], carga.get("status"), carga.get("motivoDaIsencao"), codigo))
                 usados.append(codigo)
@@ -557,6 +582,8 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
             mat = um(con, "SELECT * FROM matriculas WHERE numero = ?", int(d["matricula"]))
             tipo_l = "AV" if t.codigo == "RI-AV" else "R"
             texto = d.get("texto_averbacao") or d.get("texto_registro") or ""
+            # espaços do número e a abertura (sequência prevista na minuta) recebem o número definitivo; citações no corpo ficam
+            texto = re.sub(r"\b(R|AV)-(?:_{8}|\{sequencia\})(?=/)|\A(R|AV)-\d+(?=/)", f"{tipo_l}-{numero}", texto)
             con.execute("INSERT INTO matricula_lancamentos(matricula_id, sequencia, tipo, ato_id, texto, data) VALUES (?,?,?,?,?,?)",
                         (mat["id"], int(numero), tipo_l, ato_id, texto, agora()))
             if t.codigo == "RI-REG-CV":

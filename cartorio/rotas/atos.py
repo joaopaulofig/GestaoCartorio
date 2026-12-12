@@ -337,8 +337,9 @@ async def selar(request: Request, aid: int):
 async def cancelar(request: Request, aid: int):
     con, u, a, t = _ato_e_tipo(request, aid, "ato.cancelar")
     f = await form_de(request)
+    tinha_selo = con.execute("SELECT 1 FROM selos WHERE ato_id = ? AND situacao = 'utilizado'", (aid,)).fetchone()
     servicos.cancelar(con, u, aid, f.get("motivo", ""), ip_de(request), int(f.get("motivo_siex") or 2))
-    return voltar(f"/atos/{aid}/revisao", ok="Ato cancelado. Os selos foram cancelados e comunicados ao SIEX.")
+    return voltar(f"/atos/{aid}/revisao", ok="Ato cancelado." + (" Os selos foram cancelados e comunicados ao SIEX." if tinha_selo else ""))
 
 
 @router.get("/atos/{aid}/documento")

@@ -154,7 +154,7 @@ def situacao(con, proc) -> dict:
     atual = next((n for n in range(1, 8) if not ok[n]), 8)
     f = _ler(con, proc["id"])
     rot = ROTULOS.get(proc["atribuicao"], {})
-    etapas = [{"n": n, "nome": rot.get(n, NOMES[n]), "curto": CURTOS[n], "feita": ok[n], "atual": n == atual,
+    etapas = [{"n": n, "nome": rot.get(n, NOMES[n]), "curto": "Protocolo" if n == 1 and proc["atribuicao"] != "ri" else CURTOS[n], "feita": ok[n], "atual": n == atual,
                "estado": "feita" if ok[n] else ("atual" if n == atual else "futura")} for n in range(1, 8)]
     return {"etapas": etapas, "atual": atual, "concluido": atual == 8, "f": f, "ato": ato, "ok": ok,
             "encerrado": bool(proc["encerramento"]) or ato["situacao"] == "cancelado",
@@ -168,7 +168,8 @@ def exigir_ate(con, proc, n: int) -> None:
     ok = feitas(con, proc)
     falta = next((i for i in range(1, n) if not ok[i]), None)
     if falta:
-        raise ErroEtapa(f"Fluxo em 7 etapas: conclua antes a etapa {falta} ({NOMES[falta]}).")
+        nome = ROTULOS.get(proc["atribuicao"], {}).get(falta, NOMES[falta] if falta != 1 else "Protocolo e orçamento")
+        raise ErroEtapa(f"Fluxo em 7 etapas: conclua antes a etapa {falta} ({nome}).")
 
 
 def _registrar(con, u, proc_id: int, evento: str, detalhe: str, ip: str = "") -> None:
@@ -448,7 +449,9 @@ def texto_inicial(con, proc, ato) -> str:
     from . import certidoes, notas
     from .catalogo.base import preencher_modelo
     t = catalogo.tipo(ato["tipo"])
-    d = servicos.dados_de(ato)
+    d = certidoes.completar(con, ato, servicos.dados_de(ato))[0]  # os motivos de bloqueio valem na conferência
+    if t.livro == "RI-LIVRO2":
+        d.setdefault("sequencia", "{sequencia}")  # _resolver_sequencia troca pelo número previsto
     try:
         if notas.aplica(t.codigo):
             texto = notas.texto_minuta(con, ato, d)

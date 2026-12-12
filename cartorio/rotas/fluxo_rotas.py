@@ -68,6 +68,7 @@ def entrada_competencia(request: Request, atribuicao: str):
     tit, sub = AMBIENTES_ENTRADA.get(atribuicao, ("Novo atendimento", ""))
     return pagina(
         request, "procedimentos/entrada.html",
+        usa=lambda nome: "|".join(t.codigo for t in catalogo.por_atribuicao(atribuicao) if any(c.nome == nome for e in t.etapas for c in e.campos)),
         atribuicao=atribuicao,
         info=catalogo.ATRIBUICOES[atribuicao],
         titulo_ambiente=tit,

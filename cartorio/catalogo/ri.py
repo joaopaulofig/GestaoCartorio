@@ -142,7 +142,7 @@ abertura_matricula = TipoAto(
     codigo="RI-MAT", atribuicao="ri", nome="Abertura de matrícula",
     descricao="Abertura de matrícula no Livro 2 (por transporte, desmembramento, unificação ou primeiro registro).",
     fundamento=f"{LRP}, arts. 176, 227 a 235; {CN_RN}, arts. 298 a 300; Prov. CNJ 195/2025 (matrícula estruturada); Tabela TJRN 2600101",
-    emolumento="2600101", livro="RI-MATRICULA", exige_selo=True, gratuidades=[5],
+    emolumento="2600101", livro="RI-MATRICULA", exige_selo=True, partes=("proprietarios",), gratuidades=[5],
     servicos=lambda d: [S("2600101", status=10, rotulo="Abertura de matrícula")],
     objeto="Proprietário: {proprietarios}; abertura da matrícula nº {numero_ato}",
     etapas=[
