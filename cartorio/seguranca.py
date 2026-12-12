@@ -169,15 +169,20 @@ PERFIS = {
     "encarregado": ("Encarregado de dados (DPO)", {"pessoa.ver", "pessoa.revelar", "lgpd.gerir", "auditoria.ver"}),
 }
 
-# Perfis com acesso privilegiado: MFA obrigatório (Prov. CNJ 213/2026, art. 5º).
-PERFIS_MFA_OBRIGATORIO = {"admin", "oficial"}
+# MFA obrigatório para todos os perfis em instalação real (Prov. CNJ 213/2026, art. 5º); a demonstração o desliga.
+PERFIS_MFA_OBRIGATORIO = set(PERFIS)  # decisão do oficial (12/12/2026): MFA para todos os usuários
 
 
 def pode(usuario, permissao: str) -> bool:
     if not usuario:
         return False
     perfil = PERFIS.get(usuario["perfil"])
-    return bool(perfil) and permissao in perfil[1]
+    if not perfil:
+        return False
+    chaves = usuario.keys() if hasattr(usuario, "keys") else []
+    mais = set(filter(None, (usuario["permissoes_mais"] if "permissoes_mais" in chaves else "").split(",")))
+    menos = set(filter(None, (usuario["permissoes_menos"] if "permissoes_menos" in chaves else "").split(",")))
+    return permissao in ((perfil[1] | mais) - menos)
 
 
 def atua_em(usuario, atribuicao: str) -> bool:

@@ -15,6 +15,9 @@
 <td><form method="post" action="/admin/usuarios/{{ x.id }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="acao" value="perfil">
 <select name="perfil" style="width:auto">{% for k, p in PERFIS.items() %}<option value="{{ k }}" {{ "selected" if x.perfil == k }}>{{ p[0] }}</option>{% endfor %}</select><br>
 {% for k, i in ATRIBUICOES.items() %}<label style="font-weight:400;display:inline-flex;gap:4px;margin-right:8px"><input type="checkbox" name="atr_{{ k }}" value="1" {{ "checked" if k in x.atribuicoes.split(",") }}><small>{{ k }}</small></label>{% endfor %}
+<details><summary><small>Permissões deste usuário</small></summary><input type="hidden" name="perm_enviado" value="1">
+{% set efetivas = (PERFIS[x.perfil][1] | list) %}{% set mais = x.permissoes_mais.split(",") %}{% set menos = x.permissoes_menos.split(",") %}
+{% for k, nome in PERMISSOES.items() %}<label style="font-weight:400;display:flex;gap:6px"><input type="checkbox" name="perm_{{ k }}" value="1" {{ "checked" if (k in efetivas or k in mais) and k not in menos }}><small>{{ nome }}{% if k in mais %} <b>(adicional)</b>{% elif k in menos %} <b>(retirada)</b>{% endif %}</small></label>{% endfor %}</details>
 <button class="secundario pequeno">Salvar</button></form></td>
 <td>{{ "ativo" if x.mfa_ativo else "—" }}</td><td>{{ data_br(x.ultimo_login) or "nunca" }}</td>
 <td class="botoes">{% for acao, nome in [("redefinir","Redefinir senha"),("mfa_reset","Reiniciar MFA"),("ativar","Desativar" if x.ativo else "Reativar")] %}

@@ -326,7 +326,8 @@ def publicar_edital(con, usuario, proc_id: int) -> None:
     serv = servicos.serventia(con)
     fim = date.today() + timedelta(days=serv["edital_oposicao_dias"])
     con.execute("UPDATE habilitacoes SET edital_em = ?, oposicao_ate = ? WHERE procedimento_id = ?", (agora(), fim.isoformat(), proc_id))
-    pr.evento(con, proc_id, usuario, "edital", f"Edital eletrônico publicado; oposição até {fim.strftime('%d/%m/%Y')}")
+    site = f" em {serv['edital_site']}" if serv["edital_site"] else ""
+    pr.evento(con, proc_id, usuario, "edital", f"Edital eletrônico publicado{site}; oposição até {fim.strftime('%d/%m/%Y')}")
     pr.sincronizar(con)
 
 

@@ -73,6 +73,21 @@ class ErroConfiguracao(Exception):
     pass
 
 
+def armazenada(sigla: str, campo: str) -> str:
+    """Credencial cadastrada na tela Administração > Centrais (cifrada com a chave local). As variáveis de ambiente têm prioridade."""
+    try:
+        from ..db import conectar
+        from .siex import decifrar_senha
+        con = conectar()
+        try:
+            r = con.execute("SELECT valor FROM credenciais_centrais WHERE sigla = ? AND campo = ?", (sigla, campo)).fetchone()
+        finally:
+            con.close()
+        return decifrar_senha(r["valor"]) if r and r["valor"] else ""
+    except Exception:
+        return ""
+
+
 # =============================================================================== base
 
 class Adaptador:
@@ -88,7 +103,9 @@ class Adaptador:
             v = os.environ.get(f"CARTORIO_{p}_HML_{campo}")
             if v:
                 return v
-        return os.environ.get(f"CARTORIO_{p}_{campo}", "")
+        v = os.environ.get(f"CARTORIO_{p}_{campo}", "")
+        return v or armazenada(self.ficha.sigla, ("HML_" if ambiente == "homologacao" else "") + campo) or (
+            armazenada(self.ficha.sigla, campo) if ambiente == "homologacao" else "")
 
     def credenciais(self, ambiente: str) -> dict:
         return {c: self._var(c, ambiente) for c in self.ficha.campos}
@@ -195,6 +212,9 @@ class AdaptadorRestJson(Adaptador):
         token = self._var("TOKEN", ambiente)
         if token:
             cab["Authorization"] = f"Bearer {token}"
+        elif "USUARIO" in self.ficha.campos:  # CONECTA+RN: login com usuário e senha
+            import base64
+            cab["Authorization"] = "Basic " + base64.b64encode(f"{self._var('USUARIO', ambiente)}:{self._var('SENHA', ambiente)}".encode()).decode()
         if metodo == "POST":
             cab["Idempotency-Key"] = hashlib.sha256(corpo).hexdigest()
         return Requisicao(metodo, self.url_base(ambiente).rstrip("/") + caminho.format(**payload), cab, corpo if metodo != "GET" else b"")
@@ -337,7 +357,7 @@ FICHAS: dict[str, Ficha] = {f.sigla: f for f in [
           "Já implementado em integracoes/siex.py; só falta a credencial."),
     Ficha("CONECTA+RN", "CONECTA+RN", "Pedidos eletrônicos dos cartórios do RN (CN TJRN, arts. 60-L a 60-Q)",
           "Corregedoria-Geral de Justiça do TJRN", "Não publicado (REST/JSON presumido)", "Não publicada",
-          "restrita", "CONECTA", ("TOKEN",), {}, ("receber_pedidos", "responder_pedido"), "",
+          "restrita", "CONECTA", ("USUARIO", "SENHA"), {}, ("receber_pedidos", "responder_pedido"), "",
           "Ofício à CGJ/TJRN pedindo a especificação técnica da CONECTA+RN e credencial de homologação.",
           "CGJ/TJRN: manual da API, URLs de homologação e produção, forma de autenticação e quais pedidos chegam por ela (PEN-15)."),
     Ficha("ONR", "ONR – SAEC (WS Ofício / certidões e títulos)", "Pedidos de certidão, títulos eletrônicos e respostas do RI",

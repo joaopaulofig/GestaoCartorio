@@ -60,9 +60,9 @@ OBRIGACOES: list[Ob] = [
        item="Matrícula digitalizada", pen="PEN-33"),
     Ob("OB-RI-01b", ("RI-MAT",), "Matrícula ou transcrição de origem digitalizada, guardada com o protocolo", "documento", "selar", "bloqueia",
        item="Matrícula/transcrição de origem digitalizada", pen="PEN-33"),
-    Ob("OB-RI-02", ("RI-REG-CV", "RI-AV"), "Indicador real pesquisado para cada matrícula citada, com o resultado registrado", "indicador_real", "conferencia", "bloqueia",
+    Ob("OB-RI-02", ("RI-REG-CV", "RI-AV"), "Indicador real pesquisado para cada matrícula citada, com o resultado registrado", "indicador_real", "conferencia", "alerta",
        fundamento=FUND_IND, pen="PEN-34", indice="ri"),
-    Ob("OB-RI-03", RI3, "Indicador pessoal pesquisado para cada parte (CPF/CNPJ), com o resultado registrado", "indicador_pessoal", "conferencia", "bloqueia",
+    Ob("OB-RI-03", RI3, "Indicador pessoal pesquisado para cada parte (CPF/CNPJ), com o resultado registrado", "indicador_pessoal", "conferencia", "alerta",
        fundamento=FUND_IND, pen="PEN-34", indice="ri"),
     Ob("OB-RI-04", ("RI-REG-CV", "RI-AV"), "Título (escritura, contrato ou mandado) digitalizado e guardado com o protocolo", "documento", "selar", "alerta",
        item="Título digitalizado", pen="PEN-33"),
@@ -79,11 +79,11 @@ OBRIGACOES: list[Ob] = [
     Ob("OB-RC-01c", ("RCPN-CAS",), "Documentos dos nubentes digitalizados, guardados com o protocolo", "documento", "selar", "bloqueia",
        fundamento="CC art. 1.525; " + FUND_ORG, item="Documentos dos nubentes digitalizados", pen="PEN-33"),
     Ob("OB-RC-02", ("RCPN-NASC", "RCPN-OBITO", "RCPN-CAS"), "Índice do Registro Civil pesquisado (registrando e declarante) para evitar assento em duplicidade", "indicador_pessoal",
-       "conferencia", "bloqueia", fundamento="LRP arts. 33 e 34 (índices); " + FUND_ORG, pen="PEN-35", indice="rcpn"),
+       "conferencia", "alerta", fundamento="LRP arts. 33 e 34 (índices); " + FUND_ORG, pen="PEN-35", indice="rcpn"),
     # Protesto
     Ob("OB-PT-01", ("PROT-APONT",), "Título ou documento de dívida digitalizado, guardado com o protocolo", "documento", "conferencia", "bloqueia",
        fundamento="Lei 9.492/1997 art. 9º; " + FUND_ORG, item="Título digitalizado", pen="PEN-33"),
-    Ob("OB-PT-02", ("PROT-APONT",), "Índice de protestos pesquisado para o devedor (apontamentos e protestos anteriores)", "indicador_pessoal", "conferencia", "bloqueia",
+    Ob("OB-PT-02", ("PROT-APONT",), "Índice de protestos pesquisado para o devedor (apontamentos e protestos anteriores)", "indicador_pessoal", "conferencia", "alerta",
        fundamento="Lei 9.492/1997 arts. 27 e 29; " + FUND_ORG, pen="PEN-35", indice="protesto"),
     # RTD e RCPJ
     Ob("OB-TD-01a", ("RTD-REG",), "Documento a registrar digitalizado, guardado com o protocolo", "documento", "selar", "bloqueia",
@@ -92,7 +92,7 @@ OBRIGACOES: list[Ob] = [
        fundamento="LRP arts. 120 e 121; " + FUND_ORG, item="Ato constitutivo digitalizado", pen="PEN-33"),
     Ob("OB-TD-02", ("RTD-REG",), "Índice pessoal de Títulos e Documentos pesquisado para cada parte", "indicador_pessoal", "conferencia", "alerta",
        fundamento="LRP arts. 132 e 161; " + FUND_ORG, pen="PEN-35", indice="rtd"),
-    Ob("OB-PJ-02", ("RCPJ-CONST",), "Pesquisa de denominação idêntica já registrada (entidades e índice do RCPJ)", "indicador_pessoal", "conferencia", "bloqueia",
+    Ob("OB-PJ-02", ("RCPJ-CONST",), "Pesquisa de denominação idêntica já registrada (entidades e índice do RCPJ)", "indicador_pessoal", "conferencia", "alerta",
        fundamento="CN RN art. 207; LRP art. 115; " + FUND_ORG, pen="PEN-35", indice="rcpj"),
 ]
 POR_ID = {o.id: o for o in OBRIGACOES}

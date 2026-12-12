@@ -22,7 +22,7 @@ def _ri_pronto(cliente):
     return aid
 
 
-def test_indicadores_bloqueiam_o_envio_e_depois_liberam(cliente):
+def test_indicadores_so_alertam_e_a_pesquisa_registra_o_resultado(cliente):
     cliente.entrar("oficial")
     aid = _ri_pronto(cliente)
     # qualifica sem cumprir as obrigações
@@ -31,8 +31,15 @@ def test_indicadores_bloqueiam_o_envio_e_depois_liberam(cliente):
     pid = re.search(r'action="/procedimentos/(\d+)/qualificacao"', r.text).group(1)
     cliente.post(f"/procedimentos/{pid}/qualificacao", {**{f"q_{i}": "conforme" for i in itens}, "acao": "concluir"})
     assert "Obrigações do serviço" in r.text and "OB-RI-02" in r.text
-    r = cliente.post(f"/atos/{aid}/enviar")
-    assert "OB-RI-02 não cumprida" in r.text and "OB-RI-03 não cumprida" in r.text
+    # decisão do oficial (12/12/2026, PEN-34): a pesquisa nos indicadores só alerta, não bloqueia o envio
+    assert not _status(aid)["OB-RI-02"]["ok"] and not _status(aid)["OB-RI-03"]["ok"]
+    from cartorio import obrigacoes as ob_
+    from cartorio.config import config as cfg_
+    from cartorio.db import conectar as con_
+    c_ = con_(cfg_.banco)
+    ato_ = c_.execute("SELECT * FROM atos WHERE id = ?", (aid,)).fetchone()
+    assert not [m for m in ob_.bloqueios(c_, ato_, "conferencia") if "OB-RI-02" in m or "OB-RI-03" in m]
+    c_.close()
     # pesquisa registrada: a pesquisa executa de verdade e grava o resultado
     cliente.post(f"/obrigacoes/{aid}/pesquisar", {"ob": "OB-RI-02"})
     cliente.post(f"/obrigacoes/{aid}/pesquisar", {"ob": "OB-RI-03"})
