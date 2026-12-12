@@ -349,16 +349,12 @@ async def cartao_salvar(request: Request, aid: int):
     u = exigir(request, "ato.selar", "notas")
     f = await form_de(request)
     try:
-        cid = balcao.abrir_cartao(con, u, aid, f, ip_de(request))
+        fotos = await _arquivos(request, "foto")
+        cid = balcao.abrir_cartao(con, u, aid, f, fotos[0] if fotos else None, ip_de(request))
     except servicos.ErroFluxo as e:
         r = pagina(request, "balcao/cartao.html", a=balcao.ler(con, aid), p=f, REQ=balcao.REQUISITOS_CARTAO, erro=str(e), marcados=f, **_ctx())
         r.status_code = 422
         return r
-    try:
-        for conteudo, nome, tipo in await _arquivos(request, "foto"):
-            balcao.guardar_foto(con, u, cid, conteudo, nome, tipo, ip_de(request))
-    except servicos.ErroFluxo:
-        pass  # a foto é facultativa: pode ser anexada depois, na tela da pessoa
     c = balcao.cartao(con, cid)
     return voltar(f"/balcao/cartoes/{cid}", ok=f"Cartão nº {c['numero']} cadastrado. Gere o cartão, imprima para o signatário assinar e anexe o digitalizado: o selo do registro de firma sai ao anexar.")
 

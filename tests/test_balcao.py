@@ -53,9 +53,13 @@ def _cartao(cliente, aid, nome, cpf, especie="semelhanca"):
              "nacionalidade": "Brasileira", "profissao": "Comerciante", "doc_tipo": "RG", "rg": "123456", "rg_orgao": "SSP/RN",
              "rg_emissao": "2010-01-01", "logradouro": "Rua B, 20", "municipio": "Natal", "uf": "RN"}
     dados["pessoa_id"] = str(pid)
-    r = cliente.post(f"/balcao/{aid}/cartao/novo", dados)
+    foto = {"foto": ("foto.jpg", b"\xff\xd8\xff foto", "image/jpeg")}
+    r = cliente.post(f"/balcao/{aid}/cartao/novo", dados, files=foto)
     assert r.status_code == 422 and "Requisitos do cartão pendentes" in r.text
-    r = cliente.post(f"/balcao/{aid}/cartao/novo", {**dados, "req_doc_original": "1", "req_duas_assinaturas": "1", "req_dados_conferidos": "1"})
+    ok = {**dados, "req_doc_original": "1", "req_duas_assinaturas": "1", "req_dados_conferidos": "1"}
+    r = cliente.post(f"/balcao/{aid}/cartao/novo", ok)
+    assert r.status_code == 422 and "foto da pessoa é obrigatória" in r.text
+    r = cliente.post(f"/balcao/{aid}/cartao/novo", ok, files=foto)
     assert "Gerar cartão para imprimir" in r.text, r.text[-800:]
     con = conectar(config.banco)
     c = um(con, "SELECT c.id, c.situacao FROM cartoes_autografo c JOIN pessoas p ON p.id = c.pessoa_id WHERE p.documento = ?", cpf)
@@ -104,14 +108,13 @@ def test_balcao_completo(cliente):
     c1 = _cartao(cliente, aid, "Ana Signatária", a1)
     p1 = um(conectar(config.banco), "SELECT pessoa_id FROM cartoes_autografo WHERE id = ?", c1)["pessoa_id"]
     r = cliente.get(f"/balcao/{aid}")
-    assert "cartão nº" in r.text and "sem foto" in r.text and "Reconhecimento de firma por semelhança" in r.text
+    assert "cartão nº" in r.text and "Foto de Ana" in r.text and "Reconhecimento de firma por semelhança" in r.text
     r = cliente.post(f"/balcao/{aid}/reconhecer", {"pessoa_id": p1, "especie": "semelhanca"})
     assert "Confirme a conferência da assinatura" in r.text
     r = cliente.post(f"/balcao/{aid}/reconhecer", {"pessoa_id": p1, "especie": "semelhanca", "confronto": "1"})
     assert "Selo em montagem" in r.text
-    # a foto é registrada e aparece na prévia do cadastro
-    r = cliente.post(f"/balcao/cartoes/{c1}/foto?volta=1", {}, files={"foto": ("foto.jpg", b"\xff\xd8\xff foto", "image/jpeg")})
-    assert "Foto da pessoa registrada" in r.text and "Foto de Ana" in r.text
+    r = cliente.post(f"/balcao/cartoes/{c1}/foto?volta=1", {}, files={"foto": ("foto2.jpg", b"\xff\xd8\xff outra", "image/jpeg")})
+    assert "Foto da pessoa registrada" in r.text
     c2 = _cartao(cliente, aid, "Bruno Signatário", a2)
     p2 = um(conectar(config.banco), "SELECT pessoa_id FROM cartoes_autografo WHERE id = ?", c2)["pessoa_id"]
     r = cliente.post(f"/balcao/{aid}/reconhecer", {"pessoa_id": p2, "especie": "autenticidade", "confronto": "1"})

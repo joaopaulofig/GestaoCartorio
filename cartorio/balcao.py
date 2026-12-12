@@ -418,10 +418,14 @@ def cartao(con, cartao_id: int):
     return c
 
 
-def abrir_cartao(con, usuario, aid: int, f: dict, ip: str = "") -> int:
+def abrir_cartao(con, usuario, aid: int, f: dict, foto: tuple[bytes, str, str] | None = None, ip: str = "") -> int:
     """Cadastra o cartão (CN TJRN, art. 566) e lança o registro de firma (2200568) no atendimento. O cartão só vale (e o selo só sai)
     depois que o cartão assinado é digitalizado: ver digitalizar_cartao."""
     a = _aberto(con, aid)
+    if not foto:
+        raise ErroFluxo("A foto da pessoa é obrigatória no cadastro do cartão de autógrafo")
+    if foto[2] not in ("image/jpeg", "image/png"):
+        raise ErroFluxo("A foto deve ser JPG ou PNG")
     faltam = [rot for k, rot, _ in REQUISITOS_CARTAO if f.get(f"req_{k}") != "1"]
     if faltam:
         raise ErroFluxo("Requisitos do cartão pendentes: " + "; ".join(faltam))
@@ -451,6 +455,7 @@ def abrir_cartao(con, usuario, aid: int, f: dict, ip: str = "") -> int:
         ato_id = _criar_item(con, usuario, a, "BAL-FICHA", {"cartao_id": cid, "cartao_numero": numero, "nomes": p["nome"],
                                                              "partes_docs": p["documento"], "quantidade": 1}, ip)
         con.execute("UPDATE cartoes_autografo SET ato_id = ? WHERE id = ?", (ato_id, cid))
+        guardar_arquivo(con, usuario, foto[0], foto[1] or "foto", foto[2], "foto_pessoa", aid, None, cid)
         auditoria.registrar(con, "balcao.cartao_aberto", usuario, "cartao", cid, {"numero": numero, "pessoa": pessoa_id}, ip)
     return cid
 
