@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% from "_icones.html" import icone %}
+{% block titulo %}{{ titulo_ambiente }} · {{ info[0] }}{% endblock %}
+{% block conteudo %}
+<div class="migalha"><a href="/modulo/{{ atribuicao }}">{{ info[0] }}</a> › {{ titulo_ambiente }}</div>
+<div class="cabecalho">
+  <div>
+    <h1>{{ titulo_ambiente }}</h1>
+    <p>{{ subtitulo_ambiente }}</p>
+  </div>
+</div>
+
+<ol class="fluxo7" aria-label="Etapas do serviço">
+  <li class="atual aberta"><span class="num">1</span><b>Porta de entrada</b><small>{{ titulo_ambiente }}</small></li>
+  <li class="futura"><span class="num">2</span><b>Qualificação</b><small>Partes e objeto</small></li>
+  <li class="futura"><span class="num">3</span><b>Exame</b><small>Check-list e exigências</small></li>
+  <li class="futura"><span class="num">4</span><b>Minuta</b><small>Texto e selos</small></li>
+  <li class="futura"><span class="num">5</span><b>Registro</b><small>Pagamento e livro</small></li>
+  <li class="futura"><span class="num">6</span><b>Digitalização</b><small>Conferência</small></li>
+  <li class="futura"><span class="num">7</span><b>Entrega</b><small>Aviso e retirada</small></li>
+</ol>
+
+<form method="post" action="/entrada/{{ atribuicao }}" class="cartao">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+
+  <h2>1. Tipo de serviço</h2>
+  <div class="escolha" style="margin-bottom:16px">
+    {% for t in tipos %}
+    <label class="ficha-toque">
+      <input type="radio" name="tipo" value="{{ t.codigo }}" required {{ "checked" if tipo_sel == t.codigo or (not tipo_sel and loop.first) }}>
+      <span><b>{{ t.nome }}</b><small>{{ t.descricao[:85] }}{% if t.gratuito_por_lei %} · gratuito por lei{% endif %}</small></span>
+    </label>
+    {% endfor %}
+  </div>
+
+  <h2>2. Apresentante / Requerente</h2>
+  <p class="suave">Busque pelo cadastro existente ou preencha os dados abaixo para cadastrar na hora.</p>
+  <div class="campos" style="margin-bottom:16px">
+    <div class="campo inteira" data-busca-pessoa>
+      <label for="busca_apresentante">Buscar pessoa já cadastrada (opcional)</label>
+      <input id="busca_apresentante" type="search" placeholder="Digite o CPF/CNPJ ou ao menos 3 letras do nome" autocomplete="off">
+      <input type="hidden" name="apresentante_id" value="{{ request.query_params.get('apresentante_id', '') }}">
+      <div class="resultados botoes"></div>
+      <small class="escolhido">{% if request.query_params.get('apresentante_id') %}Pessoa selecionada.{% endif %}</small>
+    </div>
+    <div class="campo metade">
+      <label for="ent_nome">Nome completo / Razão social (se novo)</label>
+      <input id="ent_nome" name="apresentante_nome" placeholder="Nome do apresentante" autocomplete="off">
+    </div>
+    <div class="campo metade">
+      <label for="ent_doc">CPF ou CNPJ</label>
+      <input id="ent_doc" name="apresentante_doc" data-mascara="doc" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off">
+    </div>
+    <div class="campo metade">
+      <label for="ent_email">E-mail (para avisos e andamento)</label>
+      <input id="ent_email" name="apresentante_email" type="email" placeholder="cliente@exemplo.com" autocomplete="off">
+    </div>
+    <div class="campo metade">
+      <label for="ent_tel">Telefone / WhatsApp</label>
+      <input id="ent_tel" name="apresentante_telefone" data-mascara="telefone" type="tel" placeholder="(84) 99999-0000" autocomplete="off">
+    </div>
+  </div>
+
+  <h2>3. Dados do título / pedido</h2>
+  <div class="campos" style="margin-bottom:16px">
+    {% if atribuicao == "ri" %}
+      <div class="campo metade">
+        <label for="ri_nat" class="obrigatorio">Natureza do título</label>
+        <select id="ri_nat" name="natureza_titulo">
+          {% for op in TITULOS_RI %}<option value="{{ op }}">{{ op }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="campo metade">
+        <label for="ri_canal">Canal de entrada</label>
+        <select id="ri_canal" name="canal">
+          <option value="Balcão">Balcão</option>
+          <option value="Eletrônico (SAEC/ONR)">Eletrônico (SAEC/ONR)</option>
+          <option value="Correio">Correio</option>
+        </select>
+      </div>
+
+      {# Se for Escritura Pública: Livro, Folha, Serventia e Data #}
+      <div class="campo quarto" data-quando="natureza_titulo" data-valor="Escritura pública">
+        <label for="ri_livro" class="obrigatorio">Livro da escritura</label>
+        <input id="ri_livro" name="titulo_livro" placeholder="Ex.: 120" autocomplete="off">
+      </div>
+      <div class="campo quarto" data-quando="natureza_titulo" data-valor="Escritura pública">
+        <label for="ri_folha" class="obrigatorio">Folha(s)</label>
+        <input id="ri_folha" name="titulo_folha" placeholder="Ex.: 45/47" autocomplete="off">
+      </div>
+      <div class="campo metade" data-quando="natureza_titulo" data-valor="Escritura pública">
+        <label for="ri_serv" class="obrigatorio">Serventia onde foi lavrada</label>
+        <input id="ri_serv" name="titulo_serventia" placeholder="Ex.: 1º Tabelionato de Notas de Natal/RN" autocomplete="off">
+      </div>
+
+      {# Se for Título Judicial: Tipo do título e Vara/Processo #}
+      <div class="campo metade" data-quando="natureza_titulo" data-valor="Título judicial">
+        <label for="ri_jud_tipo" class="obrigatorio">Tipo do título judicial</label>
+        <select id="ri_jud_tipo" name="titulo_judicial_tipo">
+          <option value="">— selecione —</option>
+          <option>Formal de Partilha</option>
+          <option>Carta de Sentença</option>
+          <option>Carta de Adjudicação</option>
+          <option>Carta de Arrematação</option>
+          <option>Mandado Judicial</option>
+          <option>Ofício Judicial</option>
+          <option>Outro título judicial</option>
+        </select>
+      </div>
+      <div class="campo metade" data-quando="natureza_titulo" data-valor="Título judicial">
+        <label for="ri_proc">Vara / Comarca / Nº do processo</label>
+        <input id="ri_proc" name="titulo_processo" placeholder="Ex.: 2ª Vara Cível · Processo 0800..." autocomplete="off">
+      </div>
+
+      {# Outras naturezas #}
+      <div class="campo metade" data-quando="natureza_titulo" data-valor="Instrumento particular com força de escritura (SFH/SFI)|Título administrativo|Extrato eletrônico (Prov. CNJ 228/2026)|Outro">
+        <label for="ri_orig">Instituição / Órgão / Origem do título</label>
+        <input id="ri_orig" name="titulo_origem" placeholder="Ex.: Banco / Prefeitura / ONR" autocomplete="off">
+      </div>
+      <div class="campo metade">
+        <label for="ri_data">Data do título</label>
+        <input id="ri_data" name="titulo_data" type="date">
+      </div>
+
+      <div class="campo metade">
+        <label for="ri_fin">Finalidade (SIEX)</label>
+        <select id="ri_fin" name="finalidade_pren">
+          {% for op in STATUS_PRENOTACAO %}<option value="{{ op }}">{{ op }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="campo metade">
+        <label for="ri_pag">Opção de pagamento (LRP art. 206-A)</label>
+        <select id="ri_pag" name="pagamento_opcao">
+          <option value="Prenotação + saldo após cálculo (LRP art. 206-A)">Prenotação + saldo após cálculo (LRP art. 206-A)</option>
+          <option value="Depósito integral antecipado">Depósito integral antecipado</option>
+        </select>
+      </div>
+      <div class="campo inteira">
+        <label for="ri_mats">Matrícula(s) envolvida(s) — Contraditório (LRP art. 190)</label>
+        <input id="ri_mats" name="matriculas" placeholder="Ex.: 1001, 1002 (o sistema verifica prioridade automaticamente)" autocomplete="off">
+      </div>
+      <div class="campo inteira">
+        <label for="ent_desc">Observação / descrição complementar</label>
+        <input id="ent_desc" name="descricao" maxlength="300" placeholder="Se deixar em branco, é montada automaticamente com os dados do título acima">
+      </div>
+
+    {% elif atribuicao == "protesto" %}
+      <div class="campo quarto">
+        <label for="pr_esp" class="obrigatorio">Espécie do título</label>
+        <select id="pr_esp" name="especie">
+          <option>Duplicata mercantil</option><option>Duplicata de serviço</option><option>Cheque</option>
+          <option>Nota promissória</option><option>CDA (Certidão de Dívida Ativa)</option><option>Contrato</option><option>Outro</option>
+        </select>
+      </div>
+      <div class="campo quarto"><label for="pr_num">Nº do título</label><input id="pr_num" name="numero_titulo" autocomplete="off"></div>
+      <div class="campo quarto"><label for="pr_val">Valor do título (R$)</label><input id="pr_val" name="valor_titulo" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+      <div class="campo quarto"><label for="pr_venc">Vencimento</label><input id="pr_venc" name="vencimento" type="date"></div>
+      <div class="campo metade"><label for="pr_dev">Devedor (nome)</label><input id="pr_dev" name="devedor_nome" autocomplete="off"></div>
+      <div class="campo metade"><label for="pr_dev_doc">CPF/CNPJ do devedor</label><input id="pr_dev_doc" name="devedor_doc" data-mascara="doc" inputmode="numeric" autocomplete="off"></div>
+      <div class="campo metade"><label for="pr_post">Emolumentos postergados (CN TJRN art. 615-B)</label><select id="pr_post" name="postergar"><option value="Sim">Sim (postergado)</option><option value="Não">Não (depósito prévio)</option></select></div>
+      <div class="campo metade"><label for="ent_desc">Descrição complementar</label><input id="ent_desc" name="descricao" maxlength="300" placeholder="Opcional; montada automaticamente se vazia"></div>
+
+    {% elif atribuicao == "notas" %}
+      <div class="campo inteira"><label for="ent_desc" class="obrigatorio">Objeto do ato notarial</label><input id="ent_desc" name="descricao" maxlength="300" placeholder="Ex.: Escritura de compra e venda de imóvel urbano"></div>
+      <div class="campo quarto"><label for="nt_dil">Diligência externa?</label><select id="nt_dil" name="diligencia_externa"><option value="Não">Não</option><option value="Sim">Sim</option></select></div>
+      <div class="campo quarto"><label for="nt_liv">Livro de origem (se traslado/revog.)</label><input id="nt_liv" name="titulo_livro" autocomplete="off"></div>
+      <div class="campo quarto"><label for="nt_fl">Folha de origem</label><input id="nt_fl" name="titulo_folha" autocomplete="off"></div>
+      <div class="campo quarto"><label for="nt_serv">Serventia de origem</label><input id="nt_serv" name="titulo_serventia" autocomplete="off"></div>
+
+    {% elif atribuicao == "rcpn" %}
+      <div class="campo inteira"><label for="ent_desc" class="obrigatorio">Descrição do assento / pedido</label><input id="ent_desc" name="descricao" maxlength="300" placeholder="Ex.: Registro de nascimento / Habilitação de casamento / Óbito"></div>
+      <div class="campo metade"><label for="rc_doc">Nº DNV / DO / Processo judicial</label><input id="rc_doc" name="doc_base_rcpn" autocomplete="off"></div>
+      <div class="campo metade"><label for="rc_dist">Óbito a mais de 30 km? (LRP art. 78)</label><select id="rc_dist" name="distancia_30km"><option value="Não">Não</option><option value="Sim">Sim (prazo de 3 meses)</option></select></div>
+
+    {% else %}
+      <div class="campo inteira"><label for="ent_desc" class="obrigatorio">Descrição do documento / pedido</label><input id="ent_desc" name="descricao" maxlength="300" placeholder="Descreva o documento ou entidade apresentada"></div>
+    {% endif %}
+  </div>
+
+  {% if atribuicao in ("ri", "notas", "rtd", "rcpj") %}
+  <h2>4. Parâmetros para orçamento (Precota TJRN)</h2>
+  <div class="campos" style="margin-bottom:16px">
+    {% if atribuicao in ("ri", "notas") %}
+      <div class="campo quarto"><label for="orc_vn">Valor do negócio / ato (R$)</label><input id="orc_vn" name="valor_negocio" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+      <div class="campo quarto"><label for="orc_vv">Valor fiscal / ITBI (R$)</label><input id="orc_vv" name="valor_venal" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+      <div class="campo quarto"><label for="orc_area">Área construída (m²)</label><input id="orc_area" name="area_construida" inputmode="decimal" placeholder="Se averbação" autocomplete="off"></div>
+      <div class="campo quarto"><label for="orc_zona">Zona</label><select id="orc_zona" name="zona"><option value="">— selecione —</option><option>Urbano</option><option>Rural</option></select></div>
+    {% elif atribuicao == "rtd" %}
+      <div class="campo quarto"><label for="orc_pag">Nº de páginas</label><input id="orc_pag" name="paginas" inputmode="numeric" autocomplete="off"></div>
+      <div class="campo quarto"><label for="orc_val">Valor declarado (R$)</label><input id="orc_val" name="valor" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+    {% elif atribuicao == "rcpj" %}
+      <div class="campo metade"><label for="orc_ent">Denominação da entidade</label><input id="orc_ent" name="entidade" autocomplete="off"></div>
+      <div class="campo metade"><label for="orc_cnpj">CNPJ (se já inscrita)</label><input id="orc_cnpj" name="cnpj" data-mascara="cnpj" inputmode="numeric" autocomplete="off"></div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="botoes">
+    <button name="acao" value="orcamento" class="secundario">Salvar e conferir orçamento / contraditório</button>
+    <button name="acao" value="concluir">{% if atribuicao == "ri" %}Prenotar (gerar nº único) e ir para Qualificação →{% elif atribuicao == "protesto" %}Apontar título e ir para Qualificação →{% else %}Protocolar e ir para Qualificação →{% endif %}</button>
+    <a class="botao secundario" href="/modulo/{{ atribuicao }}">Voltar</a>
+  </div>
+</form>
+{% endblock %}

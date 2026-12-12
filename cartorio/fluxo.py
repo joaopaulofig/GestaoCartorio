@@ -17,6 +17,7 @@ from datetime import date
 
 from . import acervo, auditoria, catalogo, numeracao, procedimentos as pr, qualificacao, servicos, vinculos
 from . import selos as selos_mod
+from . import validacao as v
 from .db import agora, todos, transacao, um
 
 NOMES = {1: "Prenotação e orçamento", 2: "Qualificação", 3: "Exame", 4: "Minuta e selos", 5: "Pagamento e registro", 6: "Digitalização", 7: "Entrega"}
@@ -186,7 +187,26 @@ def _proc(con, proc_id: int):
     return p
 
 
-# ------------------------------------------------------------------ etapa 1: prenotação e orçamento
+# ------------------------------------------------------------------ etapa 1: porta de entrada, prenotação e orçamento
+
+CAMPOS_ORCAMENTO = {
+    "valor_negocio", "valor_venal", "valor", "valor_ato", "valor_titulo",
+    "area_construida", "com_valor", "valor_averbacao", "especie", "zona",
+    "quantidade", "folhas", "paginas", "vias", "tipo_certidao",
+}
+
+
+def campos_orcamento(t) -> list:
+    """Campos do tipo de ato que influenciam o cálculo de emolumentos, para edição direta na Etapa 1."""
+    vistos = set()
+    out = []
+    for e in t.etapas:
+        for c in e.campos:
+            if c.nome in CAMPOS_ORCAMENTO and c.nome not in vistos:
+                vistos.add(c.nome)
+                out.append(c)
+    return out
+
 
 def precota(con, ato) -> dict:
     """Orçamento (precota) pela tabela de custas, com os dados que já existem. Sem dados suficientes, devolve o motivo."""
@@ -197,14 +217,84 @@ def precota(con, ato) -> dict:
         return {"ok": False, "total": 0, "motivo": str(e) or "Dados insuficientes para calcular; a precota é refeita no passo a passo.", "memoria": None}
 
 
-def concluir_1(con, u, proc_id: int, ip: str = "") -> None:
+def orcamento_protocolo(con, protocolo_id: int) -> dict:
+    """Consolida o orçamento de todos os serviços ativos do protocolo (exclui prenotação embutida)."""
+    atos = todos(con, "SELECT * FROM atos WHERE protocolo_id = ? AND situacao != 'cancelado' AND tipo != 'RI-PREN' ORDER BY id", protocolo_id)
+    itens = []
+    total = 0
+    for a in atos:
+        t = catalogo.tipo(a["tipo"])
+        pc = precota(con, a)
+        itens.append({"ato": a, "nome": t.nome if t else a["tipo"], "precota": pc})
+        total += pc["total"]
+    return {"itens": itens, "total": total}
+
+
+def salvar_etapa_1(con, u, proc_id: int, form: dict, ip: str = "") -> list[str]:
+    """Salva dados da porta de entrada (descrição, recepção RI, matrícula/contraditório e dados de orçamento) na Etapa 1."""
+    p = _proc(con, proc_id)
+    ato = _ato(con, p)
+    t = catalogo.tipo(p["tipo"])
+    dados = servicos.dados_de(ato)
+    if "descricao" in form:
+        desc = (form.get("descricao") or "").strip()[:300]
+        with transacao(con):
+            con.execute("UPDATE protocolos SET descricao = ? WHERE id = ?", (desc, ato["protocolo_id"]))
+    if p["atribuicao"] == "ri":
+        for k in ("natureza_titulo", "canal", "finalidade_pren", "pagamento_opcao",
+                  "titulo_livro", "titulo_folha", "titulo_serventia", "titulo_judicial_tipo",
+                  "titulo_processo", "titulo_origem", "titulo_data"):
+            if k in form and form.get(k) is not None:
+                dados[k] = str(form.get(k)).strip()[:160]
+        if dados.get("natureza_titulo") == "Escritura pública" and (dados.get("titulo_livro") or dados.get("titulo_serventia")):
+            partes_t = ["Escritura pública"]
+            if dados.get("titulo_livro"):
+                partes_t.append(f"Livro {dados['titulo_livro']}")
+            if dados.get("titulo_folha"):
+                partes_t.append(f"fl. {dados['titulo_folha']}")
+            if dados.get("titulo_serventia"):
+                partes_t.append(dados["titulo_serventia"])
+            if dados.get("titulo_data"):
+                partes_t.append(dados["titulo_data"])
+            dados.setdefault("titulo", ", ".join(partes_t))
+        elif dados.get("natureza_titulo") == "Título judicial" and dados.get("titulo_judicial_tipo"):
+            partes_t = [dados["titulo_judicial_tipo"]]
+            if dados.get("titulo_processo"):
+                partes_t.append(dados["titulo_processo"])
+            dados.setdefault("titulo", " – ".join(partes_t))
+        if "matriculas" in form:
+            mats = str(form.get("matriculas") or "").strip()[:120]
+            dados["matriculas"] = mats
+            m_list = [x.strip() for x in re.split(r"[,;\s]+", mats) if x.strip().isdigit()]
+            if m_list and not str(dados.get("matricula") or "").strip():
+                dados["matricula"] = m_list[0]
+        elif "matricula" in form:
+            m = v.normalizar("matricula", form.get("matricula"))
+            dados["matricula"] = m
+            if m and not str(dados.get("matriculas") or "").strip():
+                dados["matriculas"] = m
+    for c in campos_orcamento(t):
+        if c.nome in form:
+            dados[c.nome] = v.normalizar(c.tipo, form.get(c.nome))[:200]
+    with transacao(con):
+        con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(dados, ensure_ascii=False), ato["id"]))
+        pc = precota(con, _ato(con, p))
+        garantir(con, proc_id)
+        con.execute("UPDATE fluxo SET precota = ? WHERE procedimento_id = ?", (pc["total"], proc_id))
+        _registrar(con, u, proc_id, "etapa1_rascunho", f"Porta de entrada atualizada; precota {pc['total']} centavos", ip)
+    return _cadastrar_contraditorio(con, u, p, _ato(con, p))
+
+
+def concluir_1(con, u, proc_id: int, form: dict | None = None, ip: str = "") -> list[str]:
+    if form:
+        salvar_etapa_1(con, u, proc_id, form, ip)
     p = _proc(con, proc_id)
     ato = _ato(con, p)
     prot = um(con, "SELECT * FROM protocolos WHERE id = ?", ato["protocolo_id"])
     if not prot["apresentante_id"]:
         raise ErroEtapa("Informe o apresentante do título (Pessoas) antes de concluir a prenotação.")
     if len((prot["descricao"] or "").strip()) < 10:
-        raise ErroEtapa("Descreva o que foi entregue (mínimo de 10 caracteres) no protocolo.")
+        raise ErroEtapa("Descreva o que foi entregue (mínimo de 10 caracteres) no campo de descrição.")
     with transacao(con):
         numero = prenotar(con, u, p, ato, prot, ip)
         ato = _ato(con, p)
@@ -213,6 +303,7 @@ def concluir_1(con, u, proc_id: int, ip: str = "") -> None:
         con.execute("UPDATE fluxo SET etapa1_em = COALESCE(etapa1_em, ?), etapa1_por = ?, precota = ? WHERE procedimento_id = ?", (agora(), u["id"], pc["total"], proc_id))
         _registrar(con, u, proc_id, "etapa1", (f"Prenotação nº {numero} gerada pelo sistema; " if numero else "Protocolo conferido; ") + f"precota {pc['total']} centavos"
                    + ("" if pc["ok"] else " (estimativa indisponível)"), ip)
+    return _cadastrar_contraditorio(con, u, p, _ato(con, p))
 
 
 def prenotar(con, u, proc, ato, prot, ip: str = "") -> str:
@@ -232,9 +323,18 @@ def prenotar(con, u, proc, ato, prot, ip: str = "") -> str:
     volume, folha = (n - 1) // servicos.FOLHAS_POR_LIVRO + 1, (n - 1) % servicos.FOLHAS_POR_LIVRO + 1
     ap = um(con, "SELECT nome, documento FROM pessoas WHERE id = ?", prot["apresentante_id"])
     desc = (prot["descricao"] or "").strip()
-    dados = {"apresentante": ap["nome"] if ap else "", "apresentante_doc": ap["documento"] if ap else "", "natureza_titulo": "Outro", "descricao_titulo": desc,
-             "matriculas": str(d.get("matricula") or ""), "finalidade_pren": "Análise de título", "canal": "Balcão",
-             "pagamento_opcao": "Prenotação + saldo após cálculo (LRP art. 206-A)", "_embutida": ato["id"]}
+    mats = str(d.get("matriculas") or d.get("matricula") or "").strip()
+    dados = {
+        "apresentante": ap["nome"] if ap else "",
+        "apresentante_doc": ap["documento"] if ap else "",
+        "natureza_titulo": d.get("natureza_titulo") or "Outro",
+        "descricao_titulo": desc,
+        "matriculas": mats,
+        "finalidade_pren": d.get("finalidade_pren") or "Análise de título",
+        "canal": d.get("canal") or "Balcão",
+        "pagamento_opcao": d.get("pagamento_opcao") or "Prenotação + saldo após cálculo (LRP art. 206-A)",
+        "_embutida": ato["id"],
+    }
     agora_ = agora()
     cur = con.execute("INSERT INTO atos(protocolo_id, atribuicao, tipo, versao_catalogo, etapa, situacao, dados, livro, folha, numero_ato, criado_em, criado_por,"
                       " conferido_por, conferido_em, concluido_em, gratuito, fundamento_gratuidade) VALUES (?,?,?,?,1,'selado',?,?,?,?,?,?,?,?,?,1,?)",

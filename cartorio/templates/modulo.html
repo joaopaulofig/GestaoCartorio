@@ -2,7 +2,8 @@
 {% from "_icones.html" import icone %}
 {% block titulo %}{{ info[0] }}{% endblock %}
 {% block conteudo %}
-<div class="cabecalho"><div><h1>{{ info[0] }}</h1><p>{{ info[1] }}</p></div></div>
+<div class="cabecalho"><div><h1>{{ info[0] }}</h1><p>{{ info[1] }}</p></div>
+{% if pode("protocolo.criar") %}<div class="botoes"><a class="botao" href="/entrada/{{ atribuicao }}">{% if atribuicao == "ri" %}+ Nova Prenotação (Livro 1){% elif atribuicao == "protesto" %}+ Novo Apontamento{% else %}+ Novo Protocolo ({{ info[0] }}){% endif %}</a></div>{% endif %}</div>
 {% if atalhos %}<div class="toques" style="margin-bottom:18px">{% for rot, url, ico in atalhos %}<a class="toque" href="{{ url }}"><span class="icone">{{ icone(ico) }}</span><span><b>{{ rot }}</b></span></a>{% endfor %}<a class="toque" href="/consultas/{{ atribuicao }}"><span class="icone">{{ icone("lista") }}</span><span><b>Consultar</b></span></a></div>{% endif %}
 <nav class="abas" aria-label="Seções de {{ info[0] }}">
   <a href="#aba-resumo" data-aba-link="resumo" class="ativa">Novo ato</a>
@@ -11,11 +12,11 @@
 </nav>
 <section data-aba="resumo">
 {% if pode("protocolo.criar") %}
-<h2>Escolha o ato</h2>
-<p class="suave">Cada ato abre um passo a passo com os requisitos legais. O selo só é emitido depois da conferência e do pagamento.</p>
+<h2>Escolha o serviço</h2>
+<p class="suave">Cada serviço abre o protocolo no fluxo único em 7 etapas{% if atribuicao == "ri" %} (com prenotação automática, contraditório e orçamento na Etapa 1){% endif %}.</p>
 <div class="modulos" style="margin-bottom:24px">
 {% for t in tipos %}
-  <a class="modulo" href="/protocolos/novo?atribuicao={{ atribuicao }}&tipo={{ t.codigo }}">
+  <a class="modulo" href="/entrada/{{ atribuicao }}?tipo={{ t.codigo }}">
     <div class="icone">{{ icone(info[2]) }}</div>
     <div><b>{{ t.nome }}</b><small class="suave">{{ t.descricao }}</small>
     <small class="fraco" style="margin-top:4px">{{ t.etapas|length }} etapa(s){% if t.gratuito_por_lei %} · gratuito por lei{% endif %}{% if t.centrais %} · {{ t.centrais|map(attribute="sigla")|unique|join(", ") }}{% endif %}</small></div>

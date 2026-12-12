@@ -217,7 +217,107 @@ def test_prenotacao_automatica_e_menu_unico(cliente):
     con.close()
     r = cliente.get(f"/atos/{aid}/etapa/0")
     assert "Gerado pelo sistema" in r.text and "Etapa 2 de 7" in r.text  # o formulário do ato é uma tela da etapa 2
+
+
+def test_porta_entrada_ri_etapa1_e_qualificacao_inline(cliente):
+    """RI Etapa 1: recepção, contraditório na entrada, orçamento (precota), adição de serviço e prenotação única automática."""
+    _obrigatorio()
+    cliente.entrar("oficial")
+    r = cliente.post("/protocolos/novo", {
+        "atribuicao": "ri",
+        "tipo": "RI-REG-CV",
+        "apresentante_id": "1",
+        "descricao": "Escritura publica de compra e venda",
+    })
+    assert "Etapa 1" in r.text and "Recepção e título" in r.text
+    assert "Orçamento dos serviços" in r.text
+    assert "Contraditório (LRP art. 190)" in r.text
+    pid = int(re.search(r"/procedimentos/(\d+)/fluxo", str(r.url)).group(1))
+    # Salva dados da porta de entrada (matrícula, natureza, canal, valor do negócio) e calcula orçamento + contraditório
+    r = cliente.post(f"/procedimentos/{pid}/fluxo/1/salvar", {
+        "descricao": "Escritura publica de compra e venda do lote 12",
+        "natureza_titulo": "Escritura pública",
+        "canal": "Balcão",
+        "finalidade_pren": "Análise de título",
+        "pagamento_opcao": "Prenotação + saldo após cálculo (LRP art. 206-A)",
+        "matriculas": "1",
+        "valor_negocio": "150.000,00",
+        "zona": "Urbano",
+    })
+    assert "Porta de entrada e orçamento atualizados" in r.text
+    assert "Sem outro título concorrente" in r.text
+    # Conclui Etapa 1: gera prenotação única automática e avança para Etapa 2 inline
+    r = cliente.post(f"/procedimentos/{pid}/fluxo/1/concluir")
+    assert "Etapa 1 concluída" in r.text, _msg(r)
+    assert "Prenotação nº" in r.text
+    # Etapa 2 inline NÃO exibe campo editável de prenotação
+    assert 'name="prenotacao"' not in r.text
+    assert "Salvar e concluir qualificação" in r.text
+    # Adiciona segundo serviço (certidão) no mesmo protocolo na Etapa 1 e verifica orçamento consolidado
+    r = cliente.post(f"/procedimentos/{pid}/fluxo/1/adicionar", {"novo_tipo": "RI-CERT"})
+    assert "adicionado ao orçamento do protocolo" in r.text
+    r = cliente.get(f"/procedimentos/{pid}/fluxo/1")
+    assert "Orçamento consolidado do protocolo (2 serviços)" in r.text
+    # Etapa 3 inline: check-list de exame direto na tela do fluxo
+    r = cliente.get(f"/procedimentos/{pid}/fluxo/3")
+    assert "Exame legal do título" in r.text and "Concluir exame" in r.text
+
+
+def test_ambiente_entrada_ri_e_vinculo_selo_prenotacao(cliente):
+    """Ambiente dedicado /entrada/ri: apresentante completo, escritura (livro/folha/serventia), título judicial e seloReferencia da prenotação."""
+    _obrigatorio()
+    cliente.entrar("oficial")
+    # 1. Abre ambiente dedicado do RI (/ri/prenotacao)
+    r = cliente.get("/ri/prenotacao")
+    assert "Nova Prenotação (Livro 1)" in r.text and "Livro da escritura" in r.text and "Tipo do título judicial" in r.text
+    # 2. Envia com apresentante novo completo (nome, CPF, e-mail, telefone) + escritura (livro, folha, serventia) + matrícula
+    r = cliente.post("/entrada/ri", {
+        "tipo": "RI-REG-CV",
+        "apresentante_nome": "Carlos Apresentante",
+        "apresentante_doc": "529.982.247-25",
+        "apresentante_email": "carlos@exemplo.com",
+        "apresentante_telefone": "(84) 99999-1234",
+        "natureza_titulo": "Escritura pública",
+        "titulo_livro": "120",
+        "titulo_folha": "45",
+        "titulo_serventia": "1º Tabelionato de Notas de Natal/RN",
+        "canal": "Balcão",
+        "finalidade_pren": "Análise de título",
+        "pagamento_opcao": "Prenotação + saldo após cálculo (LRP art. 206-A)",
+        "matriculas": "1",
+        "valor_negocio": "200.000,00",
+        "zona": "Urbano",
+        "acao": "concluir",
+    })
+    assert "Etapa 1 concluída" in r.text and "Prenotação nº" in r.text, _msg(r)
+    # 3. Verifica que servicos.calcular coloca 2600103 primeiro e marca o registro com ref_primeiro=True (seloReferencia SIEX)
+    pid = int(re.search(r"/procedimentos/(\d+)/fluxo", str(r.url)).group(1))
+    con = _banco()
+    proc = con.execute("SELECT ato_id FROM procedimentos WHERE id = ?", (pid,)).fetchone()
+    ato = con.execute("SELECT * FROM atos WHERE id = ?", (proc["ato_id"],)).fetchone()
+    from cartorio import servicos
+    mem = servicos.calcular(con, ato)
+    con.close()
+    assert mem["lancamentos"][0]["servico"] == "2600103"
+    assert mem["lancamentos"][1]["ref_primeiro"] is True
     # a prenotação embutida não vira serviço à parte nas tarefas nem no fluxo
     assert cliente.get(f"/procedimentos/{pid}/fluxo/1").status_code == 200
     r = cliente.get("/tarefas?todas=1")
     assert "Entregar documento" not in r.text
+
+
+def test_entrada_rejeita_cpf_invalido_e_reaproveita_pessoa(cliente):
+    """A porta de entrada não cria apresentante com CPF inválido e reaproveita o cadastro existente (mesmo CPF, com ou sem máscara)."""
+    _obrigatorio()
+    cliente.entrar("oficial")
+    base = {"tipo": "RI-REG-CV", "apresentante_nome": "Maria Teste", "natureza_titulo": "Outro", "matriculas": "1"}
+    r = cliente.post("/entrada/ri", {**base, "apresentante_doc": "111.111.111-11"})
+    assert "inválido" in r.text
+    con = _banco()
+    assert con.execute("SELECT COUNT(*) FROM pessoas WHERE nome LIKE '%aria%este%'").fetchone()[0] == 0
+    con.close()
+    cliente.post("/entrada/ri", {**base, "apresentante_doc": "52998224725"})
+    cliente.post("/entrada/ri", {**base, "apresentante_doc": "529.982.247-25"})
+    con = _banco()
+    assert con.execute("SELECT COUNT(*) FROM pessoas WHERE documento = '529.982.247-25'").fetchone()[0] == 1
+    con.close()

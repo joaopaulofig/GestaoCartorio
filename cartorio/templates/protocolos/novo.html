@@ -2,9 +2,9 @@
 {% block titulo %}Novo atendimento{% endblock %}
 {% from "_icones.html" import icone %}
 {% block conteudo %}
-<div class="cabecalho"><div><h1>Novo atendimento</h1><p>Abra o protocolo e comece o passo a passo do ato.</p></div></div>
+<div class="cabecalho"><div><h1>Novo atendimento</h1><p>Abra o protocolo (ou prenotação no RI) e siga o fluxo único em 7 etapas.</p></div></div>
 {% if "notas" in competencias_ativas and pode("protocolo.criar") %}<div class="aviso info"><span>Reconhecimento de firma, autenticação de cópias e cartão de autógrafo são feitos no <a href="/balcao">Balcão de firmas e autenticações</a>. Para os demais atos, continue aqui.</span></div>{% endif %}
-<div class="trilha"><span class="agora">1 · Atendimento e protocolo</span><span>2 · Passo a passo</span><span>3 · Conferência</span><span>4 · Cobrança</span><span>5 · Caixa</span><span>6 · Selo</span></div>
+<div class="trilha"><span class="agora">1 · Porta de entrada e orçamento</span><span>2 · Qualificação</span><span>3 · Exame</span><span>4 · Minuta e selos</span><span>5 · Pagamento e registro</span><span>6 · Digitalização</span><span>7 · Entrega</span></div>
 <form method="post" action="/protocolos/novo" class="cartao">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="campos">

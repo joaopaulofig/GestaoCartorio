@@ -3,7 +3,7 @@
 {% block conteudo %}
 {% set f = st.f %}
 <div class="migalha"><a href="/protocolos/{{ p.pedido_id }}">Protocolo</a> › <a href="/atos/{{ ato.id }}/procedimento">Procedimento {{ p.numero_juridico }}</a> › Fluxo</div>
-<div class="cabecalho"><div><h1>{{ nome_ato }}</h1><p>Procedimento <b>{{ p.numero_juridico }}</b> · {{ ATRIBUICOES[p.atribuicao][0] }} · protocolo {{ prot.numero }}{% if st.encerrado %} · <b>encerrado</b>{% endif %}</p></div>
+<div class="cabecalho"><div><h1>{{ nome_ato }}</h1><p>Procedimento <b>{{ p.numero_juridico }}</b> · {{ ATRIBUICOES[p.atribuicao][0] }} · protocolo {{ prot.numero }}{% if dados.prenotacao %} · <span class="etiqueta e-cumprida">Prenotação nº {{ dados.prenotacao }} (Livro 1)</span>{% endif %}{% if st.encerrado %} · <b>encerrado</b>{% endif %}</p></div>
 <div class="botoes"><a class="botao secundario" href="/atos/{{ ato.id }}/procedimento">Detalhes e histórico</a></div></div>
 {% set ato_id = ato.id %}{% set aba = "fluxo" %}{% include "atos/_abas_ato.html" %}
 {% include "procedimentos/_fluxo_linha.html" %}
@@ -13,35 +13,215 @@
 <div class="cartao"><h2>Etapa {{ n }} · {{ rotulos.get(n, NOMES[n]) }} {% if st.ok[n] %}<span class="etiqueta e-cumprida">concluída</span>{% elif st.atual == n %}<span class="etiqueta e-aberta">etapa atual</span>{% else %}<span class="etiqueta">aguardando etapa {{ st.atual }}</span>{% endif %}</h2>
 
 {% if n == 1 %}
-  <div class="grade g2">
-    <div><p><b>Tipo de serviço:</b> {{ nome_ato }}</p><p><b>Apresentante:</b> {{ prot.apresentante_nome or "— não informado —" }}{% if prot.apresentante_doc %} ({{ prot.apresentante_doc }}){% endif %}</p>
-    <p><b>O que foi entregue:</b> {{ prot.descricao or "— não descrito —" }}</p>
-    {% if vai_prenotar %}<p><b>Nº da prenotação (Livro 1):</b> {% if dados.prenotacao %}<span class="etiqueta e-cumprida" style="font-size:1.1rem">{{ dados.prenotacao }}</span>{% else %}<span class="suave">gerado pelo sistema ao concluir esta etapa; não se digita</span>{% endif %}</p>{% endif %}
-    <p class="suave">Corrija o apresentante e a descrição em <a href="/protocolos/{{ prot.id }}">Protocolo {{ prot.numero }}</a>.</p></div>
-    <div><h3>Precota (orçamento)</h3>
-    {% if precota.ok %}<p style="font-size:1.4rem"><b>{{ reais(precota.total) }}</b></p><p class="suave">Estimativa pela tabela de custas do TJRN com os dados já informados; o valor final é fixado na conferência (etapa 5).</p>
-    {% else %}<p class="suave">Ainda não há dados suficientes para o cálculo: {{ precota.motivo }}</p>{% endif %}
-    {% if st.ok[1] and f.etapa1_em %}<p class="suave">Valor registrado ao concluir: {{ reais(f.precota) }}.</p>{% endif %}</div>
-  </div>
-  {% if not st.ok[1] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/1/concluir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>{% if vai_prenotar %}Prenotar (gerar o nº) e seguir para a qualificação{% else %}Concluir etapa 1 e seguir para a qualificação{% endif %}</button></form>{% endif %}
+  {% if avisos_contr %}{% for a in avisos_contr %}<div class="aviso erro"><span><b>Contraditório (LRP art. 190):</b> {{ a }}</span></div>{% endfor %}{% endif %}
+  <form method="post" action="/procedimentos/{{ p.id }}/fluxo/1/salvar" id="form-etapa1">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grade g2">
+      <div>
+        <h3>Recepção e título</h3>
+        <p><b>Tipo de serviço:</b> {{ nome_ato }}</p>
+        <p><b>Apresentante:</b> {{ prot.apresentante_nome or "— não informado —" }}{% if prot.apresentante_doc %} ({{ prot.apresentante_doc }}){% endif %} <small><a href="/protocolos/{{ prot.id }}">alterar no protocolo</a></small></p>
+        {% if vai_prenotar %}
+        <p><b>Nº da prenotação (Livro 1):</b> {% if dados.prenotacao %}<span class="etiqueta e-cumprida" style="font-size:1.05rem">{{ dados.prenotacao }}</span>{% else %}<span class="suave">gerado pelo sistema ao concluir esta etapa; não se digita</span>{% endif %}</p>
+        {% endif %}
+        <div class="campos">
+          <div class="campo inteira">
+            <label for="e1_descricao" class="obrigatorio">Descrição do título / o que foi entregue</label>
+            <input id="e1_descricao" name="descricao" value="{{ prot.descricao or '' }}" maxlength="300" placeholder="Ex.: Escritura pública de compra e venda, Livro 50, fl. 12" {{ "readonly" if st.ok[1] }}>
+          </div>
+          {% if p.atribuicao == "ri" %}
+          <div class="campo metade">
+            <label for="e1_natureza">Natureza do título</label>
+            <select id="e1_natureza" name="natureza_titulo" {{ "disabled" if st.ok[1] }}>
+              {% for op in TITULOS_RI %}<option value="{{ op }}" {{ "selected" if (dados.natureza_titulo or "Escritura pública") == op }}>{{ op }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="campo metade">
+            <label for="e1_canal">Canal de entrada</label>
+            <select id="e1_canal" name="canal" {{ "disabled" if st.ok[1] }}>
+              {% for op in ["Balcão", "Eletrônico (SAEC/ONR)", "Correio"] %}<option value="{{ op }}" {{ "selected" if (dados.canal or "Balcão") == op }}>{{ op }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="campo metade">
+            <label for="e1_finalidade">Finalidade (SIEX)</label>
+            <select id="e1_finalidade" name="finalidade_pren" {{ "disabled" if st.ok[1] }}>
+              {% for op in STATUS_PRENOTACAO %}<option value="{{ op }}" {{ "selected" if (dados.finalidade_pren or "Análise de título") == op }}>{{ op }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="campo metade">
+            <label for="e1_pag_op">Opção de pagamento</label>
+            <select id="e1_pag_op" name="pagamento_opcao" {{ "disabled" if st.ok[1] }}>
+              {% for op in ["Prenotação + saldo após cálculo (LRP art. 206-A)", "Depósito integral antecipado"] %}<option value="{{ op }}" {{ "selected" if (dados.pagamento_opcao or "Prenotação + saldo após cálculo (LRP art. 206-A)") == op }}>{{ op }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="campo inteira">
+            <label for="e1_matriculas">Matrícula(s) envolvida(s) — Contraditório (LRP art. 190)</label>
+            <input id="e1_matriculas" name="matriculas" value="{{ dados.matriculas or dados.matricula or '' }}" placeholder="Ex.: 1001, 1002 (separe por vírgula)" {{ "readonly" if st.ok[1] }}>
+            <small class="suave">Ao salvar ou prenotar, o título entra no cadastro de contraditório e verifica prioridade na hora.</small>
+          </div>
+          {% endif %}
+        </div>
+        {% if matriculas_info %}
+        <div class="aviso info" style="margin-top:8px"><div><b>Matrícula(s) encontrada(s) no acervo:</b>
+          {% for m in matriculas_info %}<div>Nº <a href="/ri/matriculas/{{ m.numero }}" target="_blank">{{ m.numero }}</a> · {{ m.proprietarios[:70] }}</div>{% endfor %}
+        </div></div>
+        {% endif %}
+        {% if contr %}
+        <table style="margin-top:8px"><thead><tr><th>Matrícula</th><th>Contraditório em</th><th>Situação / Prioridade</th></tr></thead><tbody>
+          {% for c in contr %}<tr><td>{{ c.matricula }}</td><td>{{ data_br(c.cadastrado_em) }}</td><td>{{ c.aviso or "Sem outro título concorrente para o imóvel." }}</td></tr>{% endfor %}
+        </tbody></table>
+        {% endif %}
+      </div>
+
+      <div>
+        <h3>Orçamento dos serviços (Precota TJRN)</h3>
+        {% if campos_orc and not st.ok[1] %}
+        <p class="suave">Informe os parâmetros do ato para simular o orçamento já na recepção:</p>
+        <div class="campos">
+          {% for c in campos_orc %}
+          <div class="campo metade">
+            <label for="e1_{{ c.nome }}">{{ c.rotulo }}</label>
+            {% if c.tipo in ("opcoes", "sim_nao") %}
+              <select id="e1_{{ c.nome }}" name="{{ c.nome }}"><option value="">— selecione —</option>{% for o in (c.opcoes or ["Sim","Não"]) %}<option {{ "selected" if dados.get(c.nome) == o }}>{{ o }}</option>{% endfor %}</select>
+            {% elif c.tipo == "dinheiro" %}
+              <input id="e1_{{ c.nome }}" name="{{ c.nome }}" value="{{ dados.get(c.nome, '') }}" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off">
+            {% else %}
+              <input id="e1_{{ c.nome }}" name="{{ c.nome }}" value="{{ dados.get(c.nome, '') }}" autocomplete="off">
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% if precota.ok %}
+          <p style="font-size:1.45rem;margin:8px 0"><b>{{ reais(precota.total) }}</b></p>
+          {% if precota.memoria and precota.memoria.itens %}
+          <table><thead><tr><th>Item / Tabela</th><th class="num">Emol.</th><th class="num">Fundos+ISS</th><th class="num">Total</th></tr></thead><tbody>
+            {% for it in precota.memoria.itens %}
+            <tr><td>{{ it.rotulo or it.codigo }}</td><td class="num">{{ reais(it.emolumentos) }}</td><td class="num">{{ reais((it.fdj or 0) + (it.frmp or 0) + (it.fcrcpn or 0) + (it.funaf or 0) + (it.iss or 0)) }}</td><td class="num"><b>{{ reais(it.total) }}</b></td></tr>
+            {% endfor %}
+          </tbody></table>
+          {% endif %}
+        {% else %}
+          <p class="suave">Ainda não há dados suficientes para o cálculo: {{ precota.motivo }}</p>
+        {% endif %}
+        {% if st.ok[1] and f.etapa1_em %}<p class="suave">Valor registrado ao concluir: {{ reais(f.precota) }}.</p>{% endif %}
+
+        {% if orcamento.itens|length > 1 %}
+        <div class="aviso info" style="margin-top:10px"><div><b>Orçamento consolidado do protocolo ({{ orcamento.itens|length }} serviços): {{ reais(orcamento.total) }}</b>
+          <ul style="margin:4px 0 0 16px">{% for item in orcamento.itens %}<li>{{ item.nome }}: {{ reais(item.precota.total) if item.precota.ok else "a calcular" }}</li>{% endfor %}</ul>
+        </div></div>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if not st.ok[1] and pode("ato.editar") %}
+    <div class="botoes" style="margin-top:14px">
+      <button formaction="/procedimentos/{{ p.id }}/fluxo/1/salvar" class="secundario">Calcular orçamento e salvar</button>
+      <button formaction="/procedimentos/{{ p.id }}/fluxo/1/concluir">{% if vai_prenotar %}Prenotar (gerar nº único) e seguir para a qualificação →{% else %}Concluir etapa 1 e seguir para a qualificação →{% endif %}</button>
+    </div>
+    {% endif %}
+  </form>
+  {% if not st.ok[1] and pode("protocolo.criar") %}
+  <form method="post" action="/procedimentos/{{ p.id }}/fluxo/1/adicionar" class="botoes" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--borda,#e2e8f0)">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <select name="novo_tipo" style="max-width:340px" required><option value="">+ Adicionar outro serviço a este protocolo…</option>{% for td in tipos_disponiveis %}<option value="{{ td.codigo }}">{{ td.nome }}</option>{% endfor %}</select>
+    <button class="secundario pequeno">Adicionar ao orçamento</button>
+  </form>
+  {% endif %}
   {% if st.ok[1] and not f.etapa1_em %}<p class="suave">Etapa já cumprida pela prenotação/selagem existente.</p>{% endif %}
 
 {% elif n == 2 %}
   {% if avisos_contr %}{% for a in avisos_contr %}<div class="aviso erro"><span><b>Contraditório:</b> {{ a }}</span></div>{% endfor %}{% endif %}
-  <p>Preencha o passo a passo do ato com as <b>partes</b> e o <b>imóvel/objeto</b>. Ao concluir esta etapa o título entra {% if p.atribuicao == "ri" %}no <b>cadastro de contraditório</b> de cada matrícula citada{% else %}na fila de exame (esta competência não tem contraditório){% endif %}.</p>
-  {% if pendencias %}<div class="aviso info"><span><b>Pendências do passo a passo:</b> {{ pendencias[:6]|join("; ") }}</span></div>{% endif %}
+  <p>Preencha os dados das <b>partes</b> e do <b>imóvel/objeto</b> diretamente abaixo. Campos automáticos (como nº da prenotação) não precisam ser digitados.</p>
+  {% if pendencias %}<div class="aviso info"><span><b>Pendências desta etapa:</b> {{ pendencias[:6]|join("; ") }}</span></div>{% endif %}
   {% if contr %}<table><thead><tr><th>Matrícula</th><th>Cadastrado em</th><th>Aviso</th></tr></thead><tbody>{% for c in contr %}<tr><td>{{ c.matricula }}</td><td>{{ data_br(c.cadastrado_em) }}</td><td>{{ c.aviso or "Sem outro título para o imóvel." }}</td></tr>{% endfor %}</tbody></table>{% endif %}
-  {% if telas2 %}<h3>Dados a qualificar</h3><div class="assinantes">{% for x in telas2 %}<a class="botao {{ 'secundario' if x.feita else '' }}" href="/atos/{{ ato.id }}/etapa/{{ x.i }}">{{ "✓ " if x.feita }}{{ x.titulo }}</a>{% endfor %}</div>{% endif %}
-  <div class="botoes" style="margin-top:12px">
-  {% if not st.ok[2] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/2/concluir" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Concluir qualificação</button></form>{% endif %}</div>
+  {% if etapas2_obj %}
+  <form method="post" action="/procedimentos/{{ p.id }}/fluxo/2/salvar">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for item in etapas2_obj %}{% set et = item.etapa %}
+      <fieldset style="margin-top:12px;padding:12px;border:1px solid var(--borda,#cbd5e1);border-radius:8px">
+        <legend><b>{{ et.titulo }}</b> {% if item.feita %}<span class="etiqueta e-cumprida">preenchida</span>{% endif %}</legend>
+        {% if et.descricao %}<p class="suave">{{ et.descricao }}</p>{% endif %}
+        {% set campos_editaveis = [] %}
+        <div class="campos">
+        {% for c in et.campos if c.nome not in automaticos %}
+          {% set valor = dados.get(c.nome, "") %}
+          <div class="campo {{ c.largura }}" {% if c.quando %}data-quando="{{ c.quando[0] }}" data-valor="{{ c.quando[1]|join('|') if c.quando[1] is not string else c.quando[1] }}"{% endif %}>
+            <label for="f2_{{ c.nome }}" class="{{ 'obrigatorio' if c.obrigatorio }}">{{ c.rotulo }}</label>
+            {% if c.tipo == "area" %}<textarea id="f2_{{ c.nome }}" name="{{ c.nome }}" {{ "disabled" if ato.situacao != "rascunho" }}>{{ valor }}</textarea>
+            {% elif c.tipo in ("opcoes", "sim_nao") %}<select id="f2_{{ c.nome }}" name="{{ c.nome }}" {{ "disabled" if ato.situacao != "rascunho" }}><option value="">— selecione —</option>{% for o in (c.opcoes or ["Sim","Não"]) %}<option {{ "selected" if valor == o }}>{{ o }}</option>{% endfor %}</select>
+            {% elif c.tipo == "data" %}<input type="date" id="f2_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" {{ "disabled" if ato.situacao != "rascunho" }}>
+            {% elif c.tipo in ("cpf","cnpj","doc","cep","hora") %}<input id="f2_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="{{ c.tipo }}" inputmode="numeric" {{ "disabled" if ato.situacao != "rascunho" }} autocomplete="off">
+            {% elif c.tipo == "telefone" %}<input id="f2_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="telefone" type="tel" {{ "disabled" if ato.situacao != "rascunho" }} autocomplete="off">
+            {% elif c.tipo == "dinheiro" %}<input id="f2_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" {{ "disabled" if ato.situacao != "rascunho" }} autocomplete="off">
+            {% elif c.tipo in ("numero", "matricula") %}<input id="f2_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" data-mascara="{{ c.tipo }}" inputmode="numeric" {{ "disabled" if ato.situacao != "rascunho" }} autocomplete="off">
+            {% else %}<input id="f2_{{ c.nome }}" name="{{ c.nome }}" value="{{ valor }}" {{ "disabled" if ato.situacao != "rascunho" }} autocomplete="off">{% endif %}
+            {% if c.ajuda %}<small>{{ c.ajuda }}</small>{% endif %}
+          </div>
+        {% endfor %}
+        </div>
+        {% for r in et.requisitos %}{% set resp = check.get(r.id, {}) %}
+        <div class="requisito {{ 'obrig' if r.obrigatorio }}" {% if r.quando %}data-quando="{{ r.quando[0] }}" data-valor="{{ r.quando[1]|join('|') if r.quando[1] is not string else r.quando[1] }}"{% endif %}>
+          <div class="texto">{{ r.texto }}</div>
+          <div class="fund">{{ r.fundamento }}</div>
+          <div class="opcoes">
+            {% for est, nome_est in ESTADOS.items() if est and (est == "atendido" or est == "pendente" or (est == "nao_se_aplica" and not r.obrigatorio) or (est == "dispensado" and r.dispensavel) or (est == "atendido_titulo" and r.titulo)) %}
+            <label><input type="radio" name="req_{{ r.id }}" value="{{ est }}" {{ "checked" if resp.estado == est }} {{ "disabled" if ato.situacao != "rascunho" }}> {{ nome_est }}</label>
+            {% endfor %}
+          </div>
+          <div class="obs"><input name="obs_{{ r.id }}" value="{{ resp.obs or '' }}" placeholder="Observação / fundamento" {{ "disabled" if ato.situacao != "rascunho" }}></div>
+        </div>
+        {% endfor %}
+      </fieldset>
+    {% endfor %}
+    {% if ato.situacao == "rascunho" and pode("ato.editar") %}
+    <div class="botoes" style="margin-top:12px">
+      <button class="secundario" data-semtrava="1">Salvar rascunho</button>
+      <button name="concluir" value="1">Salvar e concluir qualificação →</button>
+    </div>
+    {% endif %}
+  </form>
+  {% elif not st.ok[2] and pode("ato.editar") %}
+  <form method="post" action="/procedimentos/{{ p.id }}/fluxo/2/concluir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Concluir qualificação →</button></form>
+  {% endif %}
 
 {% elif n == 3 %}
-  <p>Exame do título pelos check-lists da qualificação (guia por tipo de serviço). Todos os itens precisam estar conformes; item não conforme vira exigência fundamentada na nota devolutiva.</p>
-  {% if q %}<p><b>{{ q.marcados }} de {{ q.total }}</b> itens marcados · {{ q.nao_conformes }} não conforme(s) · {% if q.positivo %}<span class="etiqueta e-cumprida">qualificação positiva</span>{% else %}<span class="etiqueta e-aberta">exame em aberto</span>{% endif %}</p>
-  {% else %}<p class="suave">Este serviço não tem check-list de qualificação: a etapa se cumpre ao concluir a etapa 2.</p>{% endif %}
-  {% if pend3 %}<div class="aviso info"><span><b>Falta registrar o resultado da qualificação:</b> {{ pend3[:4]|join("; ") }}</span></div>{% endif %}
-  {% if telas3 %}<div class="assinantes">{% for x in telas3 %}<a class="botao {{ 'secundario' if x.feita else '' }}" href="/atos/{{ ato.id }}/etapa/{{ x.i }}">{{ "✓ " if x.feita }}{{ x.titulo }}</a>{% endfor %}</div>{% endif %}
-  <div class="botoes"><a class="botao" href="/atos/{{ ato.id }}/procedimento#aba-qualificacao">Abrir o check-list de exame</a><a class="botao secundario" href="/procedimentos/{{ p.id }}/nota-devolutiva">Nota devolutiva</a></div>
+  <p>Exame legal do título e obrigações do acervo. Marque todos os itens abaixo; se algum estiver irregular, informe o motivo para gerar a <b>Nota Devolutiva</b>.</p>
+  {% if obrigacoes %}
+  <details class="cartao" style="margin-bottom:12px"><summary><b>Obrigações do serviço ({{ obrigacoes|length }})</b></summary>
+    <table><thead><tr><th>Obrigação</th><th>Momento</th><th>Situação</th></tr></thead><tbody>
+    {% for ob in obrigacoes %}<tr><td>{{ ob.titulo }}</td><td>{{ ob.momento }}</td><td><span class="etiqueta {{ 'e-cumprida' if ob.ok else 'e-aberta' }}">{{ "Atendida" if ob.ok else "Pendente" }}</span></td></tr>{% endfor %}
+    </tbody></table>
+    <p class="suave" style="margin-top:6px"><a href="/atos/{{ ato.id }}/procedimento#aba-obrigacoes">Executar pesquisas e anexos de obrigações</a></p>
+  </details>
+  {% endif %}
+  {% if q %}
+    <p><b>{{ q.marcados }} de {{ q.total }}</b> itens marcados · {{ q.nao_conformes }} não conforme(s) · {% if q.positivo %}<span class="etiqueta e-cumprida">qualificação positiva</span>{% else %}<span class="etiqueta e-aberta">exame em aberto</span>{% endif %}</p>
+    <form method="post" action="/procedimentos/{{ p.id }}/fluxo/3/exame">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% for it in q.itens %}{% set resp = q.respostas.get(it.id) %}
+      <div class="requisito {{ 'obrig' if it.tipo == 'B' }}">
+        <div class="texto"><b>{{ it.id }}</b> · {{ it.texto }} {% if it.tipo == 'A' %}<span class="etiqueta">alerta</span>{% endif %}</div>
+        <div class="fund">{{ it.fundamento }}</div>
+        <div class="opcoes">
+          {% for est, nome_est in ESTADOS_QL.items() if est and (est != "nao_se_aplica" or it.situacional) and (est != "dispensado" or it.tipo == "A") %}
+          <label><input type="radio" name="ql_{{ it.id }}" value="{{ est }}" {{ "checked" if resp and resp.estado == est }} {{ "disabled" if q.positivo or ato.situacao != "rascunho" }}> {{ nome_est }}</label>
+          {% endfor %}
+        </div>
+        <div class="obs"><input name="obs_ql_{{ it.id }}" value="{{ resp.observacao if resp else '' }}" placeholder="Observação / exigência (obrigatória se não conforme ou dispensado)" {{ "disabled" if q.positivo or ato.situacao != "rascunho" }}></div>
+      </div>
+      {% endfor %}
+      {% if not q.positivo and ato.situacao == "rascunho" and pode("ato.editar") %}
+      <div class="botoes" style="margin-top:12px">
+        <button class="secundario">Salvar marcações</button>
+        <button name="concluir" value="1">Concluir exame →</button>
+        <a class="botao secundario" href="/procedimentos/{{ p.id }}/nota-devolutiva">Nota devolutiva</a>
+      </div>
+      {% endif %}
+    </form>
+  {% else %}
+    <p class="suave">Este serviço não tem check-list de qualificação: a etapa se cumpre ao concluir a etapa 2.</p>
+  {% endif %}
 
 {% elif n == 4 %}
   {% if desatualizada %}<div class="aviso erro"><span>A matrícula mudou depois da minuta aprovada: salve e aprove de novo.</span></div>{% endif %}

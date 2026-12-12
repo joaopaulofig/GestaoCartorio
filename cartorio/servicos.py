@@ -254,9 +254,10 @@ def calcular(con, ato, gratuito: bool | None = None, opcoes: dict | None = None)
     gratis = bool(ato["gratuito"] if gratuito is None else gratuito)
     lista = t.servicos(d) if t.servicos else []
     lista += _postergados(con, t, d)
-    if d.get("_pren_embutida"):  # a prenotação gerada na etapa 1 é cobrada junto com o serviço (Tabela TJRN 2600103)
+    if d.get("_pren_embutida"):  # a prenotação gerada na etapa 1 é o primeiro selo e serve de referência (SIEX) aos atos do protocolo
         from .catalogo.base import S
-        lista.append(S("2600103", status=1, rotulo="Prenotação / exame / qualificação / cálculo (Livro 1)"))
+        lista = [{**x, "ref_primeiro": True} for x in lista]
+        lista.insert(0, S("2600103", status=1, rotulo="Prenotação / exame / qualificação / cálculo (Livro 1)"))
     memoria = emolumentos.calcular(con, serv["iss_percentual"], lista, gratis, op.get("redutor") or None, float(op.get("cortesia_pct") or 0),
                                    op.get("extra") or {}, op.get("adicionais") or [], postergado=d.get("postergar") == "Sim")
     return memoria
@@ -518,6 +519,9 @@ def selar(con, usuario, ato_id: int, ip: str = "", antes_do_pagamento: bool = Fa
             ref_externa = ""
             if origem:
                 r = um(con, "SELECT codigo FROM selos WHERE ato_id = ? AND situacao = 'utilizado' ORDER BY ordem, id LIMIT 1", origem["id"])
+                ref_externa = r["codigo"] if r else ""
+            if not ref_externa and t.referencia == ("RI-PREN", "prenotacao"):
+                r = um(con, "SELECT codigo FROM selos WHERE protocolo_id = ? AND servico = '2600103' AND situacao = 'utilizado' ORDER BY id LIMIT 1", ato["protocolo_id"])
                 ref_externa = r["codigo"] if r else ""
             lancs = [x for l in memoria["lancamentos"] for x in _dividir(con, serv, memoria, l)]
             if not lancs:
