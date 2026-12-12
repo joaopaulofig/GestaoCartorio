@@ -1,6 +1,7 @@
 """Inicialização do banco: serventia, administrador, tabela de custas do TJRN e, opcionalmente, dados de demonstração."""
 from __future__ import annotations
 
+import json
 import secrets
 import string
 
@@ -83,3 +84,61 @@ def semear_demo(con) -> None:
                                     ("PJ", "Construtora Exemplo Ltda.", "11.222.333/0001-81")]:
                 con.execute("INSERT INTO pessoas(tipo, nome, documento, criado_em, email, telefone) VALUES (?,?,?,?,?,?)",
                             (tipo, nome, doc, agora(), "contato@exemplo.invalid", "(84) 99999-0000"))
+    _semear_cartoes_demo(con)
+
+
+def _png(largura: int, altura: int, pixel) -> bytes:
+    """PNG simples gerado sem dependências (pixel(x, y) -> (r, g, b))."""
+    import struct
+    import zlib
+    linhas = b"".join(b"\x00" + b"".join(bytes(pixel(x, y)) for x in range(largura)) for y in range(altura))
+
+    def bloco(tipo: bytes, dados: bytes) -> bytes:
+        return struct.pack(">I", len(dados)) + tipo + dados + struct.pack(">I", zlib.crc32(tipo + dados) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", largura, altura, 8, 2, 0, 0, 0))
+            + bloco(b"IDAT", zlib.compress(linhas)) + bloco(b"IEND", b""))
+
+
+def _foto_demo(cor: tuple[int, int, int]) -> bytes:
+    """Foto fictícia (silhueta) para a demonstração."""
+    def px(x, y):
+        if (x - 60) ** 2 + (y - 52) ** 2 <= 26 ** 2 or (y > 86 and ((x - 60) / 48) ** 2 + ((y - 150) / 64) ** 2 <= 1):
+            return cor
+        return (226, 232, 240)
+    return _png(120, 150, px)
+
+
+def _assinatura_demo() -> bytes:
+    import math
+
+    def px(x, y):
+        traco = 70 + 22 * math.sin(x / 9.0) + (x - 10) * 0.04
+        return (20, 40, 110) if abs(y - traco) < 2 and 10 < x < 230 else (255, 255, 255)
+    return _png(240, 140, px)
+
+
+def _semear_cartoes_demo(con) -> None:
+    """Cartões de autógrafo de exemplo, já ativos e com foto, para treinar o reconhecimento de firma (a foto é obrigatória no cadastro)."""
+    from . import balcao
+    ofi = um(con, "SELECT id, login FROM usuarios WHERE login = 'oficial'")
+    if not ofi or um(con, "SELECT 1 FROM cartoes_autografo"):
+        return
+    exemplos = [("529.982.247-25", "1975-03-14", "Antônio da Silva", "Francisca da Silva", (70, 110, 160)),
+                ("111.444.777-35", "1988-09-02", "Pedro Souza", "Helena Souza", (150, 90, 110))]
+    with transacao(con):
+        for doc, nasc, pai, mae, cor in exemplos:
+            p = um(con, "SELECT * FROM pessoas WHERE documento = ?", doc)
+            if not p:
+                continue
+            con.execute("UPDATE pessoas SET nascimento = ?, filiacao_pai = ?, filiacao_mae = ?, estado_civil = 'Casado(a)', profissao = 'Comerciante',"
+                        " nacionalidade = 'Brasileira', rg = '1234567', rg_orgao = 'SSP/RN', rg_emissao = '2015-05-20',"
+                        " logradouro = 'Rua Exemplo', numero_end = '100', bairro = 'Centro', municipio = 'Natal', uf = 'RN', cep = '59000-000',"
+                        " endereco = 'Rua Exemplo, 100, Centro – Natal/RN – CEP 59000-000' WHERE id = ?", (nasc, pai, mae, p["id"]))
+            numero = proximo_numero(con, "CARTAO-AUTOGRAFO")
+            req = json.dumps({k: {"ok": True, "por": ofi["login"], "em": agora()} for k, _, _ in balcao.REQUISITOS_CARTAO})
+            cur = con.execute("INSERT INTO cartoes_autografo(numero, pessoa_id, situacao, doc_tipo, doc_numero, doc_orgao, doc_emissao, entregue_em,"
+                              " requisitos, observacao, conferido_por, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                              (numero, p["id"], "ativo", "RG", "1234567", "SSP/RN", "2015-05-20", agora(), req, "Cartão de exemplo (demonstração)",
+                               ofi["id"], agora()))
+            for conteudo, nome, fin in ((_foto_demo(cor), "foto-demo.png", "foto_pessoa"), (_assinatura_demo(), "cartao-demo.png", "cartao_autografo")):
+                balcao.guardar_arquivo(con, ofi, conteudo, nome, "image/png", fin, None, None, cur.lastrowid)

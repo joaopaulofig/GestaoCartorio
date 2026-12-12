@@ -232,3 +232,17 @@ def test_balcao_encerrar_vazio_e_retirar_servico(cliente):
     # o tipo do balcão não pode ser aberto pelo passo a passo
     r = cliente.post("/protocolos/novo", {"atribuicao": "notas", "tipo": "BAL-RF-SEM", "apresentante_id": "1", "descricao": "x"})
     assert "Balcão de firmas" in r.text
+
+
+def test_demonstracao_traz_cartoes_de_exemplo_com_foto(cliente):
+    cliente.entrar("oficial")
+    aid = _atendimento(cliente, "987.654.321-00")
+    r = cliente.get(f"/balcao/{aid}?sq=Maria Souza")
+    assert "Incluir no atendimento" in r.text
+    con = conectar(config.banco)
+    pid = um(con, "SELECT id FROM pessoas WHERE documento = '111.444.777-35'")["id"]
+    r = cliente.post(f"/balcao/{aid}/signatario", {"pessoa_id": pid})
+    assert "cartão nº" in r.text and "sem cartão" not in r.text.split("Quem vai assinar")[1].split("Quais serviços")[0]
+    r = cliente.post(f"/balcao/{aid}/confirmar", {"qtd_semelhanca": "1", "cliente_confirmou": "1"})
+    assert "Foto de Maria Souza" in r.text and "Cartão de autógrafo assinado" in r.text and "restam 1" in r.text
+    assert "ficha" not in json.loads(um(con, "SELECT pedido FROM atendimentos WHERE id = ?", aid)["pedido"])
