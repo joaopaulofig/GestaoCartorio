@@ -6,7 +6,7 @@ import json
 import re
 from datetime import date
 
-from . import auditoria, catalogo, preenchimento, procedimentos as pr
+from . import auditoria, catalogo, cofre, preenchimento, procedimentos as pr
 from . import validacao as v
 from .balcao import TIPOS_DIGITALIZACAO
 from .config import config
@@ -62,7 +62,7 @@ def guardar_documento(con, usuario, proc_id: int | None, pessoa_id: int | None, 
     pasta = config.banco.parent / "documentos"
     pasta.mkdir(parents=True, exist_ok=True)
     destino = pasta / f"{sha}.{TIPOS_DIGITALIZACAO[tipo]}"
-    destino.write_bytes(conteudo)
+    cofre.gravar(destino, conteudo)
     nome = re.sub(r"[^\w.\- ]", "_", nome or "documento")[:120]
     cur = con.execute("INSERT INTO documentos(procedimento_id, pessoa_id, nome, sha256, tamanho, tipo, caminho, face, enviado_por, enviado_em) VALUES (?,?,?,?,?,?,?,?,?,?)",
                       (proc_id, pessoa_id, nome, sha, len(conteudo), tipo, str(destino), face, usuario["id"], agora()))
@@ -87,7 +87,7 @@ def verificar_integridade(con, doc_id: int) -> bool:
     d = um(con, "SELECT * FROM documentos WHERE id = ?", doc_id)
     try:
         from pathlib import Path
-        return hashlib.sha256(Path(d["caminho"]).read_bytes()).hexdigest() == d["sha256"]
+        return hashlib.sha256(cofre.ler(d["caminho"])).hexdigest() == d["sha256"]
     except OSError:
         return False
 

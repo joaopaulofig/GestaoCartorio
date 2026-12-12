@@ -73,12 +73,23 @@ def codigo_totp(segredo: str, instante: float | None = None) -> str:
     return _totp(segredo, int((instante or time.time()) // 30))
 
 
-def conferir_totp(segredo: str, codigo: str, janela: int = 1) -> bool:
+def passo_totp(segredo: str, codigo: str, janela: int = 1) -> int | None:
+    """Passo de 30 s em que o código confere (None se não confere)."""
     codigo = (codigo or "").strip().replace(" ", "")
-    if not codigo.isdigit() or len(codigo) != 6:
-        return False
+    if not segredo or not codigo.isdigit() or len(codigo) != 6:
+        return None
     passo = int(time.time() // 30)
-    return any(hmac.compare_digest(_totp(segredo, passo + d), codigo) for d in range(-janela, janela + 1))
+    for d in range(-janela, janela + 1):
+        if hmac.compare_digest(_totp(segredo, passo + d), codigo):
+            return passo + d
+    return None
+
+
+def conferir_totp(segredo: str, codigo: str, janela: int = 1) -> bool:
+    return passo_totp(segredo, codigo, janela) is not None
+
+
+MFA_MAX_FALHAS = 5
 
 
 def uri_totp(segredo: str, login: str, emissor: str = "Sistema Cartorario RN") -> str:

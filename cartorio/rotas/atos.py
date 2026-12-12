@@ -6,9 +6,8 @@ import json
 import re
 
 from fastapi import APIRouter, Request, UploadFile
-from fastapi.responses import FileResponse
 
-from .. import competencias, qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos, vinculos
+from .. import cofre, competencias, qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos, vinculos
 from .. import validacao as v
 from ..catalogo.base import ESTADOS_REQUISITO, MOTIVOS_GERAIS, ativo, preencher_modelo, validar_etapa
 from ..config import config
@@ -225,7 +224,7 @@ async def anexar(request: Request, aid: int, arquivo: UploadFile):
     pasta = config.banco.parent / "anexos" / str(aid)
     pasta.mkdir(parents=True, exist_ok=True)
     destino = pasta / f"{sha}.{tipo.split('/')[-1]}"
-    destino.write_bytes(conteudo)
+    cofre.gravar(destino, conteudo)
     nome = re.sub(r"[^\w.\- ]", "_", arquivo.filename or "documento")[:120]
     con.execute("INSERT INTO anexos(ato_id, item, nome, sha256, tamanho, tipo, caminho, enviado_por, enviado_em) VALUES (?,?,?,?,?,?,?,?,?)",
                 (aid, str(form.get("item", ""))[:60], nome, sha, len(conteudo), tipo, str(destino), u["id"], agora()))
@@ -243,7 +242,7 @@ def baixar_anexo(request: Request, anexo_id: int):
     a = servicos.ler_ato(con, an["ato_id"])
     u = exigir(request, "protocolo.ver", a["atribuicao"])
     auditoria.registrar(con, "ato.anexo_baixar", u, "anexo", anexo_id, None, ip_de(request))
-    return FileResponse(an["caminho"], media_type=an["tipo"], filename=an["nome"])
+    return cofre.resposta(an["caminho"], an["tipo"], an["nome"])
 
 
 @router.get("/atos/{aid}/revisao")

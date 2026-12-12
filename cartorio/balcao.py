@@ -17,7 +17,7 @@ import json
 import re
 from datetime import date
 
-from . import auditoria, caixa, catalogo, emolumentos, servicos
+from . import auditoria, caixa, catalogo, cofre, emolumentos, servicos
 from . import validacao as v
 from .catalogo import balcao as cb
 from .catalogo.base import S
@@ -291,7 +291,7 @@ def guardar_arquivo(con, usuario, conteudo: bytes, nome: str, tipo: str, finalid
     pasta = config.banco.parent / "digitalizacoes" / (str(atendimento_id) if atendimento_id else "cartoes")
     pasta.mkdir(parents=True, exist_ok=True)
     destino = pasta / f"{sha}.{TIPOS_DIGITALIZACAO[tipo]}"
-    destino.write_bytes(conteudo)
+    cofre.gravar(destino, conteudo)
     nome = re.sub(r"[^\w.\- ]", "_", nome or "digitalizacao")[:120]
     cur = con.execute("INSERT INTO digitalizacoes(atendimento_id, ato_id, cartao_id, finalidade, nome, sha256, tamanho, tipo, caminho, enviado_por,"
                       " enviado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)",

@@ -1050,7 +1050,10 @@ CREATE TABLE IF NOT EXISTS livro_termos (
 """
 
 
-COLUNAS_V3 = {"procedimentos": {"qualificacao_ok_rodada": "INTEGER NOT NULL DEFAULT 0"}}
+COLUNAS_V3 = {"procedimentos": {"qualificacao_ok_rodada": "INTEGER NOT NULL DEFAULT 0"},
+              # MFA: último passo TOTP aceito (impede reutilizar o mesmo código) e falhas do código na sessão
+              "usuarios": {"mfa_ultimo_passo": "INTEGER NOT NULL DEFAULT 0"},
+              "sessoes": {"mfa_falhas": "INTEGER NOT NULL DEFAULT 0"}}
 ESQUEMA_V3 = r"""
 CREATE TABLE IF NOT EXISTS qualificacao_itens (
     id INTEGER PRIMARY KEY,

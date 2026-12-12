@@ -8,24 +8,33 @@
     python -m cartorio restaurar arquivo.db   restaura um backup (com o sistema fechado; guarda cópia do banco atual)
     python -m cartorio verificar       confere a integridade da auditoria
     python -m cartorio redefinir-senha admin   gera nova senha provisória (esqueceu a senha)
+    python -m cartorio --tls-cert dados\\tls\\cartorio.crt --tls-chave dados\\tls\\cartorio.key   HTTPS direto (cookie Secure + HSTS automáticos)
+    python -m cartorio gerar-certificado [nome-do-servidor]   certificado autoassinado para a rede da serventia
+    python -m cartorio criptografar-anexos   cifra os anexos antigos (os novos já são gravados cifrados)
+    python -m cartorio retencao [--aplicar]  política de retenção LGPD (sessões expiradas, contatos sem consentimento)
     python -m cartorio importar-tabela tabela.pdf --versao TJRN-2027 --vigencia 2027-01-01
                                        instala uma nova tabela de custas do TJRN (PDF ou texto do pdftotext)
 """
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="cartorio", description="Sistema Cartorário RN")
-    ap.add_argument("comando", nargs="?", default="servidor", choices=["servidor", "backup", "restaurar", "verificar", "redefinir-senha", "importar-tabela"])
+    ap.add_argument("comando", nargs="?", default="servidor", choices=["servidor", "backup", "restaurar", "verificar", "redefinir-senha", "importar-tabela", "gerar-certificado", "criptografar-anexos", "retencao"])
     ap.add_argument("login", nargs="?", default="admin", help="usuário (redefinir-senha) ou arquivo da tabela (importar-tabela)")
     ap.add_argument("--copia-para", default="", help="com backup: pasta de outro disco/rede para onde copiar o backup")
     ap.add_argument("--manter", type=int, default=0, help="com backup: quantos backups manter na pasta (0 = todos)")
     ap.add_argument("--versao", default="", help="com importar-tabela: nome da versão (ex.: TJRN-2027)")
     ap.add_argument("--vigencia", default="", help="com importar-tabela: início da vigência (AAAA-MM-DD)")
     ap.add_argument("--zerar-mfa", action="store_true", help="com redefinir-senha: desativa o MFA (celular perdido)")
+    ap.add_argument("--tls-cert", default="", help="certificado HTTPS (PEM); também CARTORIO_TLS_CERT")
+    ap.add_argument("--tls-chave", default="", help="chave privada do certificado (PEM); também CARTORIO_TLS_CHAVE")
+    ap.add_argument("--aplicar", action="store_true", help="com retencao: executa a eliminação (sem isto só informa)")
+    ap.add_argument("--dias", type=int, default=30, help="com retencao: dias após a revogação do consentimento")
     ap.add_argument("--sem-navegador", action="store_true", help="não abre o navegador ao iniciar")
     ap.add_argument("--demo", action="store_true", help="cria usuários e dados fictícios para treinamento")
     ap.add_argument("--host", default="127.0.0.1")
@@ -46,6 +55,26 @@ def main(argv=None) -> int:
             print(f"Cópia externa: {backup.copiar_externo(destino, a.copia_para)}")
         if a.manter:
             print(f"Backups antigos removidos: {backup.podar(destino.parent, a.manter)}")
+        return 0
+    if a.comando == "gerar-certificado":
+        from . import tls
+        cert, chave = tls.gerar_autoassinado(a.login if a.login != "admin" else "")
+        print(f"Certificado: {cert}\nChave: {chave}\nInicie com: python -m cartorio --tls-cert \"{cert}\" --tls-chave \"{chave}\" --host 0.0.0.0")
+        print("Autoassinado: instale o arquivo .crt como 'autoridade raiz confiável' em cada computador, ou use um certificado de uma autoridade (ICP-Brasil, Let's Encrypt).")
+        return 0
+    if a.comando == "criptografar-anexos":
+        from . import cofre
+        con = conectar()
+        inicializar(con)
+        r = cofre.criptografar_existentes(con)
+        print(f"Anexos: {r['total']} registro(s), {r['cifrados_agora']} cifrado(s) agora, {r['ausentes']} arquivo(s) ausente(s).")
+        print("Guarde a chave (dados\\.chave-anexos ou CARTORIO_CHAVE_ANEXOS) na cópia de segurança, separada dos arquivos.")
+        return 0
+    if a.comando == "retencao":
+        from . import retencao
+        con = conectar()
+        inicializar(con)
+        print(retencao.executar(con, a.aplicar, a.dias))
         return 0
     if a.comando == "restaurar":
         from . import backup
@@ -130,14 +159,24 @@ def main(argv=None) -> int:
         print("=" * 70)
     import uvicorn
     from .web import criar_app
-    endereco = f"http://{'127.0.0.1' if a.host in ('0.0.0.0', '::') else a.host}:{a.porta}"
+    cert = a.tls_cert or os.environ.get("CARTORIO_TLS_CERT", "")
+    chave = a.tls_chave or os.environ.get("CARTORIO_TLS_CHAVE", "")
+    if bool(cert) != bool(chave):
+        print("Informe o certificado e a chave (--tls-cert e --tls-chave).")
+        return 1
+    if cert:
+        from .config import config
+        config.cookie_seguro = True  # HTTPS: cookie Secure e HSTS
+    esquema = "https" if cert else "http"
+    endereco = f"{esquema}://{'127.0.0.1' if a.host in ('0.0.0.0', '::') else a.host}:{a.porta}"
     print(f"Sistema disponível em {endereco}")
     print("Deixe esta janela aberta enquanto usa o sistema. Para encerrar, feche-a ou tecle Ctrl+C.")
     if not a.sem_navegador:
         import threading
         import webbrowser
         threading.Timer(1.5, lambda: webbrowser.open(endereco)).start()
-    uvicorn.run(criar_app(), host=a.host, port=a.porta, log_level="warning", server_header=False)
+    uvicorn.run(criar_app(), host=a.host, port=a.porta, log_level="warning", server_header=False,
+                ssl_certfile=cert or None, ssl_keyfile=chave or None)
     return 0
 
 

@@ -15,7 +15,7 @@ import re
 import textwrap
 from datetime import date
 
-from . import acervo, auditoria, catalogo, numeracao, procedimentos as pr, qualificacao, servicos, vinculos
+from . import acervo, auditoria, catalogo, numeracao, ocr, procedimentos as pr, qualificacao, servicos, vinculos
 from . import selos as selos_mod
 from . import validacao as v
 from .db import agora, todos, transacao, um
@@ -736,6 +736,11 @@ def digitalizar(con, u, proc_id: int, conteudo: bytes, nome: str, tipo: str, lin
     paginas = _paginas_pdf(conteudo) if tipo == "application/pdf" else (1 if tipo.startswith("image/") else None)
     if esp:
         lf = re.sub(r"\D", "", linha_final or "")
+        lido_por_ocr = False
+        if not lf:  # sem informação do operador: tenta a leitura automática (se o tesseract estiver instalado)
+            auto = ocr.ultima_linha_numerada(ocr.texto(conteudo, tipo), int(qualificacao.parametro(con, "par_linhas_folha")))
+            if auto:
+                lf, lido_por_ocr = str(auto), True
         if not lf:
             divergencias.append("Informe a última linha preenchida que aparece no escaneado.")
         elif int(lf) != esp["linha_final_folha"]:
@@ -753,7 +758,7 @@ def digitalizar(con, u, proc_id: int, conteudo: bytes, nome: str, tipo: str, lin
         raise ErroEtapa("Escaneado não confere com o espaço devido: " + " ".join(divergencias))
     with transacao(con):
         did = acervo.guardar_documento(con, u, proc_id, None, conteudo, nome or "matricula-escaneada", tipo, "unica", ip)
-        res = (f"Conferido: {paginas} folha(s), termina na linha {esp['linha_final_folha']} (espaço devido {esp['linhas']} linha(s) a partir da linha {esp['linha_inicial']})"
+        res = (f"Conferido{' (última linha lida por OCR)' if esp and lido_por_ocr else ''}: {paginas} folha(s), termina na linha {esp['linha_final_folha']} (espaço devido {esp['linhas']} linha(s) a partir da linha {esp['linha_inicial']})"
                if esp else "Cópia do documento emitido arquivada (sem espaço em livro a comparar).")
         garantir(con, proc_id)
         con.execute("UPDATE fluxo SET digitalizacao_em = ?, digitalizacao_por = ?, digitalizacao_documento = ?, digitalizacao_resultado = ? WHERE procedimento_id = ?",
