@@ -6,9 +6,9 @@ import io
 from datetime import date
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 
-from .. import acervo, catalogo, competencias, servicos, outros_motores as om, procedimentos as pr, ri_motor as ri, seguranca
+from .. import acervo, catalogo, cofre, competencias, servicos, outros_motores as om, procedimentos as pr, ri_motor as ri, seguranca
 from ..db import todos, um
 from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
 
@@ -146,7 +146,7 @@ def documento_baixar(request: Request, doc_id: int):
         return voltar("/tarefas", erro="Documento não encontrado.")
     if not acervo.verificar_integridade(con, doc_id):
         return voltar("/tarefas", erro="Integridade do arquivo falhou (hash diferente do registrado).")
-    return FileResponse(d["caminho"], filename=d["nome"])
+    return cofre.resposta(d["caminho"], d["tipo"], d["nome"])
 
 
 # ---------------------------------------------------------------- representações

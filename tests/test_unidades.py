@@ -194,3 +194,25 @@ def test_redefinir_senha_pela_linha_de_comando(ambiente, capsys):
     u = um(conectar(config.banco), "SELECT * FROM usuarios WHERE login = 'escrevente'")
     assert seguranca.conferir_senha(nova, u["senha_hash"]) and u["trocar_senha"] == 1 and u["mfa_ativo"] == 0
     assert main(["redefinir-senha", "inexistente"]) == 1
+
+
+def test_mfa_codigo_nao_pode_ser_reutilizado_e_bloqueia_apos_falhas(novo_cliente, ambiente):
+    from cartorio.config import config
+    from cartorio.db import conectar
+    con = conectar(config.banco)
+    seg = seguranca.novo_segredo_totp()
+    con.execute("UPDATE usuarios SET mfa_segredo = ?, mfa_ativo = 1 WHERE login = 'oficial'", (seg,))
+    codigo = seguranca.codigo_totp(seg)
+    c = novo_cliente()
+    c.entrar("oficial")
+    assert "Olá, Maria" in c.post("/login/mfa", {"codigo": codigo, "proximo": "/"}).text
+    # o mesmo código, em outra sessão, é recusado (replay)
+    c2 = novo_cliente()
+    c2.entrar("oficial")
+    assert "Código inválido" in c2.post("/login/mfa", {"codigo": codigo}).text
+    # após 5 erros a sessão é encerrada
+    for _ in range(seguranca.MFA_MAX_FALHAS - 1):  # a recusa do replay já foi a 1ª falha
+        r = c2.post("/login/mfa", {"codigo": "000000"})
+    assert str(r.url).rstrip("/").endswith("/login")
+    destino = str(c2.get("/protocolos").url)
+    assert "/login" in destino and "/login/mfa" not in destino

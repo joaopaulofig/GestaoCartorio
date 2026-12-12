@@ -74,10 +74,21 @@ async def mfa(request: Request):
     f = await form_de(request)
     s = request.state.sessao
     u = um(con, "SELECT * FROM usuarios WHERE id = ?", s["usuario_id"])
-    if not seguranca.conferir_totp(u["mfa_segredo"] or "", f.get("codigo", "")):
+    passo = seguranca.passo_totp(u["mfa_segredo"] or "", f.get("codigo", ""))
+    if passo is None or passo <= (u["mfa_ultimo_passo"] or 0):
+        # código errado, ou já usado (um código só vale uma vez)
         falha_ip(ip_de(request))
         auditoria.registrar(con, "login.mfa", u, "usuario", u["id"], None, ip_de(request), "negado")
+        con.execute("UPDATE sessoes SET mfa_falhas = mfa_falhas + 1 WHERE token_hash = ?", (seguranca._h(request.cookies.get(COOKIE, "")),))
+        falhas = um(con, "SELECT mfa_falhas FROM sessoes WHERE token_hash = ?", seguranca._h(request.cookies.get(COOKIE, "")))
+        if falhas and falhas["mfa_falhas"] >= seguranca.MFA_MAX_FALHAS:
+            con.execute("DELETE FROM sessoes WHERE usuario_id = ?", (u["id"],))
+            auditoria.registrar(con, "login.mfa_bloqueio", u, "usuario", u["id"], {"falhas": falhas["mfa_falhas"]}, ip_de(request), "negado")
+            resp = RedirectResponse("/login", status_code=303)
+            resp.delete_cookie(COOKIE)
+            return resp
         return pagina(request, "mfa.html", erro="Código inválido ou expirado.", proximo=f.get("proximo", "/"))
+    con.execute("UPDATE usuarios SET mfa_ultimo_passo = ? WHERE id = ?", (passo, u["id"]))
     seguranca.liberar_mfa(con, request.cookies.get(COOKIE))
     auditoria.registrar(con, "login.mfa", u, "usuario", u["id"], None, ip_de(request))
     proximo = f.get("proximo") or "/"

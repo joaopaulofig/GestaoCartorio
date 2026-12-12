@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import auditoria, catalogo
+from . import auditoria, catalogo, cofre
 from . import validacao as v
 from .config import config
 from .db import agora, todos, transacao, um
@@ -293,7 +293,7 @@ def anexar(con, usuario, ato_id: int, ob_id: str, nome: str, tipo: str, conteudo
     pasta = config.banco.parent / "anexos" / str(ato_id)
     pasta.mkdir(parents=True, exist_ok=True)
     destino = pasta / f"{sha}.{TIPOS_ARQUIVO[tipo]}"
-    destino.write_bytes(conteudo)
+    cofre.gravar(destino, conteudo)
     nome = re.sub(r"[^\w.\- ]", "_", nome or "documento")[:120]
     with transacao(con):
         cur = con.execute("INSERT INTO anexos(ato_id, item, nome, sha256, tamanho, tipo, caminho, enviado_por, enviado_em) VALUES (?,?,?,?,?,?,?,?,?)",

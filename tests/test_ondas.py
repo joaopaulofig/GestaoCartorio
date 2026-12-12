@@ -58,6 +58,18 @@ def test_documento_hash_e_integridade(cliente):
     assert not acervo.verificar_integridade(con, did)
 
 
+def test_documento_cifrado_em_disco_e_baixado_decifrado(cliente):
+    from cartorio import cofre
+    cliente.entrar("oficial")
+    ato, con = _novo_ato(cliente, "notas")
+    p = um(con, "SELECT * FROM procedimentos WHERE ato_id = ?", ato["id"])
+    did = acervo.guardar_documento(con, _usuario(con), p["id"], None, b"%PDF-1.4 sigiloso", "rg.pdf", "application/pdf", "frente")
+    d = um(con, "SELECT * FROM documentos WHERE id = ?", did)
+    assert b"sigiloso" not in open(d["caminho"], "rb").read()
+    r = cliente.get(f"/documentos/{did}")
+    assert r.status_code == 200 and r.content == b"%PDF-1.4 sigiloso"
+
+
 def test_minuta_versoes_e_aprovacao(cliente):
     cliente.entrar("oficial")
     ato, con = _novo_ato(cliente, "notas")

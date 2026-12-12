@@ -4,9 +4,8 @@ from __future__ import annotations
 import json
 
 from fastapi import APIRouter, Request
-from fastapi.responses import FileResponse
 
-from .. import auditoria, balcao, caixa, catalogo, servicos
+from .. import auditoria, balcao, caixa, catalogo, cofre, servicos
 from .. import validacao as v
 from ..catalogo import balcao as cb
 from ..db import todos, um
@@ -368,4 +367,4 @@ def baixar(request: Request, did: int):
     if not d:
         raise Proibido("Digitalização não encontrada")
     auditoria.registrar(con, "balcao.digitalizacao_ver", u, "digitalizacao", did, None, ip_de(request))
-    return FileResponse(d["caminho"], media_type=d["tipo"], filename=d["nome"])
+    return cofre.resposta(d["caminho"], d["tipo"], d["nome"])
