@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block titulo %}Acessos por titular{% endblock %}
+{% block conteudo %}
+<div class="cabecalho"><div><h1>Relatório de acessos por titular</h1><p><a href="/lgpd">← Proteção de dados</a></p></div></div>
+<form method="get" class="cartao"><div class="campo"><label>CPF/CNPJ ou nome</label><input name="q" value="{{ q }}" required></div><div class="botoes"><button>Buscar</button></div></form>
+{% if q %}
+<div class="cartao"><h3>Titulares encontrados</h3>
+{% for p in achados %}<p>{{ p.nome }} · {{ mascarar(p.documento) }}{% if p.anonimizada %} <span class="etiqueta">anonimizada</span>{% endif %} · <a href="/pessoas/{{ p.id }}">abrir cadastro</a></p>
+{% else %}<p class="suave">Nenhum titular encontrado.</p>{% endfor %}</div>
+<div class="cartao"><h3>Acessos e alterações registrados</h3><div class="tabela-rolagem"><table><thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Detalhes</th></tr></thead><tbody>
+{% for e in eventos %}<tr><td>{{ data_br(e.quando) }}</td><td>{{ e.login or "sistema" }}</td><td class="mono">{{ e.acao }}</td><td><small>{{ e.detalhes or "" }}</small></td></tr>
+{% else %}<tr><td colspan="4" class="suave">Nenhum acesso registrado para este titular.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endif %}
+{% endblock %}

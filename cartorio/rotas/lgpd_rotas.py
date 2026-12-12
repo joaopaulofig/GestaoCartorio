@@ -49,6 +49,28 @@ def painel(request: Request):
                   hoje=date.today().isoformat())
 
 
+@router.get("/lgpd/titular")
+def relatorio_titular(request: Request):
+    """Relatório de acessos aos dados de um titular (LGPD art. 18, VII; Prov. CNJ 213/2026): quem viu, alterou ou exportou, e quando."""
+    import re
+    con = con_de(request)
+    u = exigir(request, "lgpd.gerir")
+    q = (request.query_params.get("q") or "").strip()
+    achados, eventos = [], []
+    if q:
+        digitos = re.sub(r"\D", "", q)
+        if digitos:
+            achados = todos(con, "SELECT id, nome, documento, anonimizada FROM pessoas WHERE REPLACE(REPLACE(REPLACE(documento,'.',''),'-',''),'/','') = ? LIMIT 20", digitos)
+        if not achados:
+            achados = todos(con, "SELECT id, nome, documento, anonimizada FROM pessoas WHERE nome LIKE ? ORDER BY nome LIMIT 20", f"%{q}%")
+        ids = [str(p["id"]) for p in achados]
+        if ids:
+            eventos = todos(con, f"SELECT quando, login, acao, detalhes, entidade_id FROM auditoria WHERE entidade = 'pessoa' AND entidade_id IN ({','.join('?' * len(ids))})"
+                                 " ORDER BY id DESC LIMIT 500", *ids)
+        auditoria.registrar(con, "lgpd.relatorio_titular", u, "pessoa", ",".join(ids) or "-", {"consulta": "documento" if digitos else "nome"}, ip_de(request))
+    return pagina(request, "lgpd/titular.html", q=q, achados=achados, eventos=eventos)
+
+
 @router.post("/lgpd/solicitacoes")
 async def nova_solicitacao(request: Request):
     con = con_de(request)

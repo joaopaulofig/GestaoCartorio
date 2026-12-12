@@ -30,7 +30,7 @@ def painel_selos(request: Request):
         "cancelado_pago": um(con, "SELECT COUNT(*) n FROM selos s JOIN cobrancas c ON c.ato_id = s.ato_id WHERE s.situacao = 'cancelado' AND c.situacao = 'paga'")["n"],
     }
     ok, msg = siex.pronto(serv)
-    return pagina(request, "selos/painel.html", lotes=lotes, recentes=recentes, estoque=selos.estoque(con), TIPOS=selos.TIPOS_SELO,
+    return pagina(request, "selos/painel.html", lotes=lotes, recentes=recentes, estoque=selos.estoque(con), situacao_estoque=selos.situacao_do_estoque(con), TIPOS=selos.TIPOS_SELO,
                   alertas=alertas, SIT=selos.SITUACOES, TRANS=selos.TRANSMISSAO, pendentes=pend[:50], siex_ok=ok, siex_msg=msg,
                   ambiente=siex.AMBIENTES[siex.ambiente(serv)], simulado=siex.ambiente(serv) == "simulado", MOTIVOS=selos.MOTIVOS_CANCELAMENTO)
 
@@ -135,6 +135,8 @@ async def cancelar_selo(request: Request, codigo: str):
     descricao = (f.get("descricao") or "").strip()
     if not s or s["situacao"] == "cancelado":
         return voltar("/selos", erro="Selo inexistente ou já cancelado")
+    if s["situacao"] == "reservado":
+        return voltar(f"/selos/{codigo}", erro="Selo reservado à minuta de um ato em elaboração: ele volta ao estoque sozinho se a minuta mudar ou o ato for cancelado.")
     if s["situacao"] == "utilizado":
         return voltar(f"/selos/{codigo}", erro="Selo utilizado em ato selado não se cancela aqui: o ato fica no livro e se corrige por retificação, averbação ou revogação. A baixa excepcional depende de decisão do oficial.")
     if motivo not in selos.MOTIVOS_CANCELAMENTO or len(descricao) < 10:

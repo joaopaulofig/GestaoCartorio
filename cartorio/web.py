@@ -262,6 +262,8 @@ def criar_app(caminho_banco: Path | None = None) -> FastAPI:
         resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         resp.headers["Content-Security-Policy"] = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                                                    "script-src 'self'; frame-ancestors 'none'; form-action 'self'")
+        if config.cookie_seguro:  # instalação com HTTPS: o navegador passa a exigir HTTPS neste endereço
+            resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         if not request.url.path.startswith("/static"):
             resp.headers["Cache-Control"] = "no-store"
         return resp

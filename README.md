@@ -15,14 +15,14 @@ Requisitos: **Python 3.11 ou superior** (Windows, Linux ou macOS).
 ### Windows
 
 1. Instale o Python em <https://www.python.org/downloads/> marcando **“Add python.exe to PATH”**.
-2. Baixe esta pasta `web/` e dê dois cliques em **`iniciar.cmd`** (na primeira vez ele instala as dependências).
+2. Baixe esta pasta e dê dois cliques em **`iniciar.cmd`** (na primeira vez ele instala as dependências).
    O navegador abre sozinho em <http://127.0.0.1:8000>. **Deixe a janela preta aberta** enquanto usa o sistema.
 3. Para treinar com dados fictícios, use **`iniciar-demonstracao.cmd`** (banco separado, senha `Demo@Cartorio2026`).
 
 ### Linux / macOS
 
 ```bash
-cd web
+cd .  # a pasta do sistema
 ./iniciar.sh            # cria .venv, instala dependências e inicia
 ```
 

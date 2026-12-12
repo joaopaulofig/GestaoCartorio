@@ -17,7 +17,7 @@ from .config import config
 from .db import agora, todos, um
 
 TIPOS_SELO = ["Normal", "Isento"]
-SITUACOES = {"disponivel": "Disponível", "utilizado": "Utilizado", "cancelado": "Cancelado"}
+SITUACOES = {"disponivel": "Disponível", "reservado": "Reservado (minuta)", "utilizado": "Utilizado", "cancelado": "Cancelado"}
 TRANSMISSAO = {"nao_enviado": "Não enviado", "simulado": "Simulado (não enviado ao TJRN)", "pendente": "Pendente de transmissão",
                "transmitido": "Transmitido ao SIEX", "erro": "Recusado pelo SIEX"}
 # Motivos de cancelamento do selo (cancelarLote, manual SIEX 2.7; CN TJRN, art. 121-E)
@@ -90,28 +90,70 @@ def cadastrar_codigos(con, codigos: list[str], usuario_id, origem: str = "SIEX",
     return lote
 
 
+def ano_corrente() -> int:
+    return date.today().year
+
+
+def _ano_do_codigo(codigo: str) -> int:
+    p = partes_do_codigo(codigo)
+    return p["ano"] if p else 0
+
+
+def encerrar_vencidos(con, usuario_id=None) -> int:
+    """Selos não utilizados no ano da solicitação são cancelados no ano seguinte (CN TJRN, art. 121-E, p. único).
+    Aqui eles saem do estoque local e deixam de ser sorteados; o TJRN faz o cancelamento oficial."""
+    ano = ano_corrente()
+    ids = [r["id"] for r in todos(con, "SELECT id, codigo FROM selos WHERE situacao = 'disponivel'") if _ano_do_codigo(r["codigo"]) < ano]
+    for i in ids:
+        con.execute("UPDATE selos SET situacao = 'cancelado', cancelado_motivo = ? WHERE id = ? AND situacao = 'disponivel'",
+                    ("Vencido: não utilizado no ano da solicitação (CN TJRN, art. 121-E, parágrafo único)", i))
+    if ids:
+        from . import auditoria
+        auditoria.registrar(con, "selo.vencidos_retirados", None, "selo", None, {"quantidade": len(ids), "ano": ano})
+    return len(ids)
+
+
+def proximo_disponivel(con, isento: bool, preferido: str = ""):
+    """Próximo selo do estoque (do ano corrente). Selos de anos anteriores nunca são sorteados: só valem os do ano da solicitação."""
+    ano = f"{ano_corrente():04d}"
+    if preferido:
+        s = um(con, "SELECT id, codigo FROM selos WHERE codigo = ? AND isento = ? AND situacao = 'disponivel' AND substr(codigo, 3, 4) = ?",
+               preferido, int(isento), ano)
+        if s:
+            return s
+    s = um(con, "SELECT id, codigo FROM selos WHERE isento = ? AND situacao = 'disponivel' AND substr(codigo, 3, 4) = ? ORDER BY codigo LIMIT 1",
+           int(isento), ano)
+    if s:
+        return s
+    tipo = "Isento" if isento else "Normal"
+    velho = um(con, "SELECT codigo FROM selos WHERE isento = ? AND situacao = 'disponivel' LIMIT 1", int(isento))
+    extra = (f" Há selos de anos anteriores ({velho['codigo']}…), que não valem mais (CN TJRN, art. 121-E, parágrafo único)." if velho else "")
+    raise ValueError(f"Não há Selo {tipo} disponível no estoque do ano {ano}.{extra} Solicite um novo lote ao SIEX em Selos → Lotes (CN TJRN, art. 112).")
+
+
 def estoque(con) -> dict[str, int]:
     base = {t: 0 for t in TIPOS_SELO}
-    for r in todos(con, "SELECT isento, COUNT(*) n FROM selos WHERE situacao = 'disponivel' GROUP BY isento"):
+    for r in todos(con, "SELECT isento, COUNT(*) n FROM selos WHERE situacao = 'disponivel' AND substr(codigo, 3, 4) = ? GROUP BY isento",
+                   f"{ano_corrente():04d}"):
         base["Isento" if r["isento"] else "Normal"] = r["n"]
     return base
 
 
+def situacao_do_estoque(con) -> dict[str, int]:
+    """Contagens para o painel: reservados na minuta e disponíveis de anos anteriores (vencidos)."""
+    ano = f"{ano_corrente():04d}"
+    return {"reservados": um(con, "SELECT COUNT(*) n FROM selos WHERE situacao = 'reservado'")["n"],
+            "vencidos": um(con, "SELECT COUNT(*) n FROM selos WHERE situacao = 'disponivel' AND substr(codigo, 3, 4) < ?", ano)["n"]}
+
+
 def utilizar(con, isento: bool, ato, usuario_id, referencia: str = "", servico: str = "", ordem: int = 0, preferido: str = "") -> str:
     """Consome um selo do estoque (ou o preferido, já reservado ao ato na minuta). Deve rodar dentro de transação (BEGIN IMMEDIATE)."""
-    tipo = "Isento" if isento else "Normal"
-    s = um(con, "SELECT id, codigo FROM selos WHERE codigo = ? AND isento = ? AND situacao = 'disponivel'", preferido, int(isento)) if preferido else None
-    s = s or um(con, "SELECT id, codigo FROM selos WHERE isento = ? AND situacao = 'disponivel' ORDER BY codigo LIMIT 1", int(isento))
-    if not s:
-        raise ValueError(f"Não há Selo {tipo} disponível no estoque. Solicite um novo lote ao SIEX em Selos → Lotes "
-                         "(CN TJRN, art. 112).")
-    p = partes_do_codigo(s["codigo"])
-    if p and p["ano"] < date.today().year:
-        raise ValueError(f"O próximo selo do estoque ({s['codigo']}) é de {p['ano']}. Selos não utilizados no ano da solicitação são cancelados "
-                         "automaticamente no ano seguinte (CN TJRN, art. 121-E, parágrafo único): solicite um lote do ano corrente.")
-    con.execute("UPDATE selos SET situacao = 'utilizado', ato_id = ?, protocolo_id = ?, codigo_validacao = ?, selo_referencia = ?,"
-                " utilizado_em = ?, usuario_id = ?, servico = ?, ordem = ?, transmissao = 'pendente' WHERE id = ? AND situacao = 'disponivel'",
-                (ato["id"], ato["protocolo_id"], codigo_validacao(s["codigo"], ato["id"]), referencia, agora(), usuario_id, servico, ordem, s["id"]))
+    s = proximo_disponivel(con, isento, preferido)
+    cur = con.execute("UPDATE selos SET situacao = 'utilizado', ato_id = ?, protocolo_id = ?, codigo_validacao = ?, selo_referencia = ?,"
+                      " utilizado_em = ?, usuario_id = ?, servico = ?, ordem = ?, transmissao = 'pendente' WHERE id = ? AND situacao = 'disponivel'",
+                      (ato["id"], ato["protocolo_id"], codigo_validacao(s["codigo"], ato["id"]), referencia, agora(), usuario_id, servico, ordem, s["id"]))
+    if cur.rowcount != 1:
+        raise ValueError("O selo escolhido foi usado por outra operação ao mesmo tempo. Tente novamente.")
     return s["codigo"]
 
 

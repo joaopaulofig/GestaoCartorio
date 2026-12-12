@@ -2,6 +2,10 @@
 {% block titulo %}LGPD{% endblock %}
 {% block conteudo %}
 <div class="cabecalho"><div><h1>Proteção de dados (LGPD)</h1><p>Encarregado: {{ serventia.encarregado_nome or "não informado" }}{% if serventia.encarregado_email %} · {{ serventia.encarregado_email }}{% endif %} · <a href="/privacidade">aviso de privacidade público</a></p></div></div>
+<form method="get" action="/lgpd/titular" class="cartao" style="margin-bottom:16px"><h3>Relatório de acessos por titular</h3>
+  <div class="campos"><div class="campo"><label>CPF/CNPJ ou nome do titular</label><input name="q" required></div></div>
+  <small class="suave">Mostra quem consultou, alterou ou exportou os dados do titular, e quando (LGPD art. 18).</small>
+  <div class="botoes"><button class="secundario">Gerar relatório</button></div></form>
 <div class="grade g2">
 <form method="post" action="/lgpd/solicitacoes" class="cartao"><input type="hidden" name="csrf" value="{{ csrf }}">
   <h3>Registrar solicitação do titular</h3>

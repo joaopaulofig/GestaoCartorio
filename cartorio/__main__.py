@@ -4,6 +4,8 @@
     python -m cartorio --demo          inicia com dados de demonstração
     python -m cartorio --host 0.0.0.0  aceita acessos da rede local (use HTTPS em produção)
     python -m cartorio backup          gera um backup (para agendar)
+    python -m cartorio backup --copia-para D:\\copia --manter 30   copia para outro disco e guarda só os 30 mais recentes
+    python -m cartorio restaurar arquivo.db   restaura um backup (com o sistema fechado; guarda cópia do banco atual)
     python -m cartorio verificar       confere a integridade da auditoria
     python -m cartorio redefinir-senha admin   gera nova senha provisória (esqueceu a senha)
     python -m cartorio importar-tabela tabela.pdf --versao TJRN-2027 --vigencia 2027-01-01
@@ -17,8 +19,10 @@ import sys
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="cartorio", description="Sistema Cartorário RN")
-    ap.add_argument("comando", nargs="?", default="servidor", choices=["servidor", "backup", "verificar", "redefinir-senha", "importar-tabela"])
+    ap.add_argument("comando", nargs="?", default="servidor", choices=["servidor", "backup", "restaurar", "verificar", "redefinir-senha", "importar-tabela"])
     ap.add_argument("login", nargs="?", default="admin", help="usuário (redefinir-senha) ou arquivo da tabela (importar-tabela)")
+    ap.add_argument("--copia-para", default="", help="com backup: pasta de outro disco/rede para onde copiar o backup")
+    ap.add_argument("--manter", type=int, default=0, help="com backup: quantos backups manter na pasta (0 = todos)")
     ap.add_argument("--versao", default="", help="com importar-tabela: nome da versão (ex.: TJRN-2027)")
     ap.add_argument("--vigencia", default="", help="com importar-tabela: início da vigência (AAAA-MM-DD)")
     ap.add_argument("--zerar-mfa", action="store_true", help="com redefinir-senha: desativa o MFA (celular perdido)")
@@ -37,6 +41,20 @@ def main(argv=None) -> int:
         inicializar(con)
         destino, sha = gerar_backup(con)
         print(f"Backup gerado: {destino}\nSHA-256: {sha}")
+        from . import backup
+        if a.copia_para:
+            print(f"Cópia externa: {backup.copiar_externo(destino, a.copia_para)}")
+        if a.manter:
+            print(f"Backups antigos removidos: {backup.podar(destino.parent, a.manter)}")
+        return 0
+    if a.comando == "restaurar":
+        from . import backup
+        try:
+            seguranca_copia = backup.restaurar(a.login)
+        except backup.ErroRestauracao as e:
+            print(f"Não foi possível restaurar: {e}")
+            return 1
+        print(f"Backup restaurado. O banco anterior foi guardado em: {seguranca_copia}")
         return 0
     if a.comando == "verificar":
         from .auditoria import verificar_cadeia

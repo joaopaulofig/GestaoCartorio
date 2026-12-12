@@ -523,12 +523,10 @@ def reservar_selos(con, ato) -> list[str]:
     liberar_reservas(con, ato["id"])
     codigos = []
     for ordem, isento in enumerate(precisa):
-        s = um(con, "SELECT id, codigo FROM selos WHERE isento = ? AND situacao = 'disponivel' ORDER BY codigo LIMIT 1", int(isento))
-        if not s:
-            raise ErroEtapa(f"Não há Selo {'Isento' if isento else 'Normal'} disponível no estoque para reservar. Solicite um lote em Selos → Lotes.")
-        p = selos_mod.partes_do_codigo(s["codigo"])
-        if p and p["ano"] < date.today().year:
-            raise ErroEtapa(f"O próximo selo do estoque ({s['codigo']}) é de {p['ano']}; solicite um lote do ano corrente.")
+        try:
+            s = selos_mod.proximo_disponivel(con, bool(isento))
+        except ValueError as e:
+            raise ErroEtapa(str(e) + " Nada foi reservado.") from e
         con.execute("UPDATE selos SET situacao = 'reservado', ato_id = ?, protocolo_id = ?, ordem = ? WHERE id = ? AND situacao = 'disponivel'",
                     (ato["id"], ato["protocolo_id"], ordem, s["id"]))
         codigos.append(s["codigo"])

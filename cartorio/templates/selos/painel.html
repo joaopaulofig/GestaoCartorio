@@ -8,6 +8,8 @@
   <div class="kpi {{ 'alerta' if alertas.transmissao }}"><span>Selos pendentes ou recusados no SIEX</span><b>{{ alertas.transmissao }}</b></div>
   <div class="kpi {{ 'alerta' if alertas.sem_selo }}"><span>Atos concluídos sem selo</span><b>{{ alertas.sem_selo }}</b></div>
 </div>
+{% if situacao_estoque.reservados %}<p class="ajuda" style="margin:-4px 0 12px">{{ situacao_estoque.reservados }} selo(s) reservado(s) em minutas: só são consumidos após o pagamento, no registro do ato.</p>{% endif %}
+{% if situacao_estoque.vencidos %}<div class="aviso atencao"><span>{{ situacao_estoque.vencidos }} selo(s) de anos anteriores no estoque: não valem mais e não serão usados (CN TJRN, art. 121-E, parágrafo único). Eles saem do estoque ao reiniciar o sistema.</span></div>{% endif %}
 {% if alertas.cancelado_pago %}<div class="aviso atencao"><span>{{ alertas.cancelado_pago }} selo(s) cancelado(s) com cobrança paga: verifique a restituição no caixa.</span></div>{% endif %}
 {% if simulado %}<div class="aviso atencao"><span><b>Modo simulado:</b> lotes e transmissões são fictícios e nada é enviado ao TJRN. Para usar o SIEX de verdade, {% if pode("admin.config") %}informe o login, a senha e o ambiente em <a href="/admin/serventia">Administração → Serventia</a>.{% else %}peça a quem administra o sistema para informar o login, a senha e o ambiente do SIEX.{% endif %}</span></div>
 {% elif not siex_ok %}<div class="aviso erro"><span><b>SIEX não configurado:</b> {{ siex_msg }}.</span></div>{% endif %}

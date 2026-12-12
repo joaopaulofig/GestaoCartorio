@@ -30,6 +30,7 @@ def inicializar(con, demo: bool = False) -> str | None:
                               " WHERE situacao = 'disponivel' AND (length(codigo) != 23 OR substr(codigo, 1, 2) != 'RN')").rowcount
         if antigos:
             auditoria.registrar(con, "selo.formato_antigo_retirado", None, "selo", None, {"quantidade": antigos})
+        selos.encerrar_vencidos(con)  # virada de ano: selos de anos anteriores saem do estoque
         if not um(con, "SELECT 1 FROM usuarios"):
             senha_admin = "Demo@Cartorio2026" if demo else senha_aleatoria()
             con.execute("INSERT INTO usuarios(login, nome, perfil, senha_hash, trocar_senha, criado_em) VALUES ('admin', 'Administrador', 'admin', ?, ?, ?)",
