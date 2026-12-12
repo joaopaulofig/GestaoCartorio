@@ -37,8 +37,9 @@
   <div class="requisito"><label class="texto"><input type="checkbox" name="digital_coletada" value="1"> Impressão digital coletada (facultativo; o signatário pode recusar)</label><div class="fund">CN TJRN, art. 566, parágrafo único</div></div>
   <div class="requisito"><label class="texto"><input type="checkbox" name="deficiencia_visual" value="1"> Signatário com deficiência visual</label><div class="fund">CN TJRN, art. 567 (Prov. 177/2018-CGJ/RN)</div></div>
   <div class="campos">
+    <div class="campo inteira"><label>Foto da pessoa (facultativa; aparece na prévia do cadastro)</label><input type="file" name="foto" accept="image/jpeg,image/png" capture="user"></div>
     <div class="campo inteira"><label>Observação</label><input name="observacao" maxlength="500"></div>
   </div>
-  <div class="botoes"><button>Salvar e gerar o cartão</button><a class="botao secundario" href="/balcao/{{ a.id }}#reconhecimento">Voltar</a></div>
+  <div class="botoes"><button>Salvar e gerar o cartão</button><a class="botao secundario" href="/balcao/{{ a.id }}#pessoas">Voltar</a></div>
 </form>
 {% endblock %}

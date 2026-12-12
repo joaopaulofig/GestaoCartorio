@@ -48,14 +48,15 @@ REQUISITOS_CARTAO = [
 ]
 
 SERVICOS_PEDIDO = {
+    "ficha": ("Abertura de firma (cartão de autógrafo)", "por pessoa sem cartão", lambda n: [S("2200568", quantidade=n)]),
     "semelhanca": ("Reconhecimento de firma por semelhança", "por firma", lambda n: [S("2200569", quantidade=n)]),
     "autenticidade": ("Reconhecimento de firma por autenticidade", "por firma (inclui o termo de comparecimento)",
                       lambda n: [S("2200569", quantidade=n), S("2200576", quantidade=n)]),
     "veiculo": ("Transferência de veículo – ATPV-e (por autenticidade)", "por firma (inclui o termo de comparecimento)",
                 lambda n: [S("2200577", quantidade=n), S("2200576", quantidade=n)]),
     "autenticacao": ("Autenticação de cópia", "por cópia", lambda n: [S("2200570", quantidade=n)]),
-    "ficha": ("Abertura de cartão de autógrafo", "por cartão", lambda n: [S("2200568", quantidade=n)]),
 }
+RECONHECIMENTOS = ("semelhanca", "autenticidade", "veiculo")
 
 TIPOS_DIGITALIZACAO = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/tiff": "tiff"}
 MAX_DIGITALIZACAO = 15 * 1024 * 1024
@@ -198,8 +199,11 @@ def _iss(con) -> float:
 
 
 def ler_pedido(f: dict) -> dict[str, int]:
+    """Quantidades escolhidas pelo balcão. A abertura de firma (ficha) não se digita: vem das pessoas sem cartão (pedido_com_ficha)."""
     pedido = {}
     for k in SERVICOS_PEDIDO:
+        if k == "ficha":
+            continue
         try:
             n = int(str(f.get(f"qtd_{k}") or "0").strip() or 0)
         except ValueError as e:
@@ -209,6 +213,95 @@ def ler_pedido(f: dict) -> dict[str, int]:
         if n:
             pedido[k] = n
     return pedido
+
+
+# ------------------------------------------------------------------ pessoas do atendimento (consulta de cadastro na prévia)
+
+def ids_signatarios(a) -> list[int]:
+    try:
+        return [int(x) for x in json.loads(a["signatarios"] or "[]")]
+    except (ValueError, TypeError):
+        return []
+
+
+def cartao_da_pessoa(con, pessoa_id: int):
+    """Cartão ativo da pessoa; na falta, o que aguarda assinatura; senão None (a pessoa precisa abrir firma)."""
+    for sit in ("ativo", "aguardando_assinatura"):
+        c = um(con, "SELECT * FROM cartoes_autografo WHERE pessoa_id = ? AND situacao = ? ORDER BY id DESC", pessoa_id, sit)
+        if c:
+            return c
+    return None
+
+
+def _arquivo_do_cartao(con, cartao_id: int, finalidade: str):
+    return um(con, "SELECT id, tipo FROM digitalizacoes WHERE cartao_id = ? AND finalidade = ? AND tipo LIKE 'image/%' AND tipo != 'image/tiff'"
+                   " ORDER BY id DESC", cartao_id, finalidade)
+
+
+def signatarios(con, a) -> list[dict]:
+    """Pessoas informadas na prévia, com a situação do cartão de autógrafo, a foto e a assinatura digitalizada."""
+    lista = []
+    for pid in ids_signatarios(a):
+        p = um(con, "SELECT * FROM pessoas WHERE id = ?", pid)
+        if not p:
+            continue
+        c = cartao_da_pessoa(con, pid)
+        estado = "sem_cartao" if not c else "ativo" if c["situacao"] == "ativo" else "aguardando"
+        foto = _arquivo_do_cartao(con, c["id"], "foto_pessoa") if c else None
+        assin = _arquivo_do_cartao(con, c["id"], "cartao_autografo") if c else None
+        lista.append({"pessoa": p, "cartao": c, "estado": estado, "foto_id": foto["id"] if foto else None,
+                      "assinatura_id": assin["id"] if assin else None})
+    return lista
+
+
+def incluir_signatario(con, usuario, aid: int, pessoa_id: int | None = None, nome: str = "", documento: str = "", ip: str = "") -> int:
+    a = _aberto(con, aid)
+    if a["previa_confirmada_em"]:
+        raise ErroFluxo("A prévia já foi confirmada: as pessoas não podem mais ser alteradas")
+    if not pessoa_id:
+        if not v.cpf_valido(documento or ""):
+            raise ErroFluxo("Informe um CPF válido da pessoa")
+        existente = um(con, "SELECT id FROM pessoas WHERE documento = ?", v.formatar_documento(documento))
+        pessoa_id = existente["id"] if existente else salvar_pessoa(con, usuario, {"tipo": "PF", "nome": nome, "documento": documento}, None,
+                                                                    {"nome": "Nome completo", "documento": "CPF"}, ip)
+    elif not um(con, "SELECT 1 FROM pessoas WHERE id = ? AND anonimizada = 0", pessoa_id):
+        raise ErroFluxo("Pessoa não encontrada")
+    ids = ids_signatarios(a)
+    if pessoa_id in ids:
+        raise ErroFluxo("Esta pessoa já está na lista")
+    if len(ids) >= 50:
+        raise ErroFluxo("No máximo 50 pessoas por atendimento")
+    ids.append(pessoa_id)
+    with transacao(con):
+        con.execute("UPDATE atendimentos SET signatarios = ? WHERE id = ?", (json.dumps(ids), aid))
+        auditoria.registrar(con, "balcao.signatario_incluido", usuario, "atendimento", aid, {"pessoa": pessoa_id}, ip)
+    return pessoa_id
+
+
+def retirar_signatario(con, usuario, aid: int, pessoa_id: int, ip: str = "") -> None:
+    a = _aberto(con, aid)
+    if a["previa_confirmada_em"]:
+        raise ErroFluxo("A prévia já foi confirmada: as pessoas não podem mais ser alteradas")
+    ids = [i for i in ids_signatarios(a) if i != pessoa_id]
+    with transacao(con):
+        con.execute("UPDATE atendimentos SET signatarios = ? WHERE id = ?", (json.dumps(ids), aid))
+        auditoria.registrar(con, "balcao.signatario_retirado", usuario, "atendimento", aid, {"pessoa": pessoa_id}, ip)
+
+
+def pedido_com_ficha(con, a, pedido: dict[str, int]) -> dict[str, int]:
+    """Junta ao pedido a abertura de firma das pessoas que ainda não têm cartão de autógrafo (cobrada automaticamente)."""
+    novo = {"ficha": sum(1 for s in signatarios(con, a) if s["estado"] == "sem_cartao")}
+    novo.update({k: n for k, n in pedido.items() if k != "ficha"})
+    return {k: n for k, n in novo.items() if n}
+
+
+def restante(con, a) -> dict[str, int]:
+    """O que a prévia ainda permite realizar: pedido menos o já realizado (e menos as firmas do selo em montagem)."""
+    pedido = json.loads(a["pedido"] or "{}")
+    feito = realizados(con, a["id"])
+    r = rascunho(a)
+    em_montagem = len(r.get("partes") or [])
+    return {k: max(0, pedido.get(k, 0) - feito[k] - (em_montagem if r.get("especie") == k else 0)) for k in SERVICOS_PEDIDO}
 
 
 def previa(con, pedido: dict[str, int]) -> dict:
@@ -228,7 +321,10 @@ def previa(con, pedido: dict[str, int]) -> dict:
 
 
 def confirmar_previa(con, usuario, aid: int, pedido: dict[str, int], ip: str = "") -> None:
-    _aberto(con, aid)
+    a = _aberto(con, aid)
+    pedido = pedido_com_ficha(con, a, pedido)
+    if any(k in pedido for k in RECONHECIMENTOS) and not ids_signatarios(a):
+        raise ErroFluxo("Informe as pessoas que vão assinar antes de escolher o reconhecimento de firma")
     pv = previa(con, pedido)
     with transacao(con):
         con.execute("UPDATE atendimentos SET pedido = ?, previa_total = ?, previa_confirmada_em = ? WHERE id = ?",
@@ -333,6 +429,10 @@ def abrir_cartao(con, usuario, aid: int, f: dict, ip: str = "") -> int:
     if not pessoa_id and v.cpf_valido(f.get("documento") or ""):
         existente = um(con, "SELECT id FROM pessoas WHERE documento = ?", v.formatar_documento(f["documento"]))
         pessoa_id = existente["id"] if existente else None  # o CPF já tem cadastro: completa-o em vez de duplicar
+    if pessoa_id not in ids_signatarios(a):
+        raise ErroFluxo("Esta pessoa não está na prévia do atendimento: a abertura de firma segue a quantidade da prévia")
+    if restante(con, a)["ficha"] < 1:
+        raise ErroFluxo("A prévia não prevê mais aberturas de firma")
     pessoa_id = salvar_pessoa(con, usuario, {**f, "tipo": "PF"}, pessoa_id, CAMPOS_CARTAO, ip)
     if um(con, "SELECT 1 FROM cartoes_autografo WHERE pessoa_id = ? AND situacao = 'ativo'", pessoa_id):
         raise ErroFluxo("Esta pessoa já tem cartão de autógrafo ativo: selecione-o na consulta")
@@ -353,6 +453,17 @@ def abrir_cartao(con, usuario, aid: int, f: dict, ip: str = "") -> int:
         con.execute("UPDATE cartoes_autografo SET ato_id = ? WHERE id = ?", (ato_id, cid))
         auditoria.registrar(con, "balcao.cartao_aberto", usuario, "cartao", cid, {"numero": numero, "pessoa": pessoa_id}, ip)
     return cid
+
+
+def guardar_foto(con, usuario, cid: int, conteudo: bytes, nome: str, tipo: str, ip: str = "") -> int:
+    """Foto da pessoa, mostrada na prévia do cadastro durante o reconhecimento de firma."""
+    if tipo not in ("image/jpeg", "image/png"):
+        raise ErroFluxo("A foto deve ser JPG ou PNG")
+    c = cartao(con, cid)
+    with transacao(con):
+        did = guardar_arquivo(con, usuario, conteudo, nome or "foto", tipo, "foto_pessoa", c["atendimento_id"], None, cid)
+        auditoria.registrar(con, "balcao.foto", usuario, "cartao", cid, {"numero": c["numero"]}, ip)
+    return did
 
 
 def digitalizar_cartao(con, usuario, cid: int, arquivos: list[tuple[bytes, str, str]], ip: str = "") -> int:
@@ -411,6 +522,8 @@ def adicionar_parte(con, usuario, aid: int, cartao_id: int, f: dict, ip: str = "
         raise ErroFluxo("Cartão de autógrafo inativo: abra um novo cartão")
     if any(p["cartao_id"] == cartao_id for p in r["partes"]):
         raise ErroFluxo("Esta firma já está neste selo")
+    if restante(con, a)[r["especie"]] < 1:
+        raise ErroFluxo(f"A prévia não prevê mais reconhecimentos de firma ({cb.ESPECIES[r['especie']]}): a quantidade realizada deve ser a da prévia")
     if f.get("confronto") != "1":
         raise ErroFluxo("Confirme a conferência da assinatura com o cartão de autógrafo" if r["especie"] == "semelhanca"
                         else "Confirme que o signatário foi identificado e assinou na sua presença (CN TJRN, art. 568)")
@@ -426,6 +539,25 @@ def adicionar_parte(con, usuario, aid: int, cartao_id: int, f: dict, ip: str = "
         r["partes"].append(parte)
         _gravar_rascunho(con, aid, r)
         auditoria.registrar(con, "balcao.parte", usuario, "atendimento", aid, {"cartao": c["numero"], "especie": r["especie"]}, ip)
+
+
+def reconhecer(con, usuario, aid: int, pessoa_id: int, especie: str, f: dict, ip: str = "") -> None:
+    """Pelo cartão da pessoa da prévia: escolhe a espécie do serviço e vincula a firma ao selo em montagem."""
+    a = _aberto(con, aid)
+    if especie not in cb.ESPECIES:
+        raise ErroFluxo("Escolha o serviço a realizar")
+    if pessoa_id not in ids_signatarios(a):
+        raise ErroFluxo("Esta pessoa não está na prévia do atendimento")
+    c = cartao_da_pessoa(con, pessoa_id)
+    if not c:
+        raise ErroFluxo("Esta pessoa ainda não tem cartão de autógrafo: cadastre-o primeiro")
+    r = rascunho(a)
+    if r.get("partes") and r.get("especie") != especie:
+        raise ErroFluxo("Há um reconhecimento de outra espécie em andamento: conclua ou descarte antes de começar outro")
+    if not r.get("partes"):
+        with transacao(con):
+            _gravar_rascunho(con, aid, {"especie": especie, "partes": []})
+    adicionar_parte(con, usuario, aid, c["id"], f, ip)
 
 
 def assinar_termo(con, usuario, aid: int, termo_id: int, ip: str = "") -> None:
@@ -513,6 +645,11 @@ def concluir_reconhecimento(con, usuario, aid: int, f: dict, arquivos: list[tupl
 def autenticar(con, usuario, aid: int, quantidade: int, faces: int, especie: str, ip: str = "") -> int:
     """Emite as autenticações pedidas, sem o nome do requerente: um selo por documento (faces = quantidade do selo)."""
     a = _aberto(con, aid)
+    pode = restante(con, a)["autenticacao"]
+    if not json.loads(a["pedido"] or "{}").get("autenticacao"):
+        raise ErroFluxo("A autenticação de cópias não foi selecionada na prévia")
+    if quantidade > pode:
+        raise ErroFluxo(f"A prévia prevê mais {pode} autenticação(ões): a quantidade realizada deve ser a da prévia")
     if not 1 <= quantidade <= 500:
         raise ErroFluxo("Quantidade de autenticações entre 1 e 500")
     if not 1 <= faces <= 200:
