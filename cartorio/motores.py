@@ -19,6 +19,13 @@ def ultimo_dia_util_mes_seguinte(d: date, extras: set[date]) -> date:
     return dia
 
 
+def _data_pagamento(con, pedido_id: int) -> date | None:
+    """Data do primeiro pagamento (não estornado) do pedido: início do prazo das certidões do RI (LRP art. 19, §10)."""
+    r = um(con, "SELECT MIN(quando) q FROM pagamentos p WHERE protocolo_id = ? AND valor > 0 AND estorno_de IS NULL"
+                " AND NOT EXISTS (SELECT 1 FROM pagamentos e WHERE e.estorno_de = p.id)", pedido_id)
+    return date.fromisoformat(r["q"][:10]) if r and r["q"] else None
+
+
 def sincronizar_procedimento(con, proc, ato, e: dict) -> None:
     """Regras por especialidade. Idempotente (usa INSERT OR IGNORE nos prazos e chaves únicas nas tarefas)."""
     serv = servicos.serventia(con)
@@ -54,11 +61,15 @@ def sincronizar_procedimento(con, proc, ato, e: dict) -> None:
     # Certidões de todas as especialidades: prazo legal por espécie (cartorio/certidoes.py, cap. 17)
     if ato["tipo"] in certidoes.TIPOS_CERTIDAO and ato["criado_em"]:
         ini = date.fromisoformat(ato["criado_em"][:10])
-        r = certidoes.prazo(ato["tipo"], dados, ini, extras)
+        pago = _data_pagamento(con, proc["pedido_id"]) if ato["atribuicao"] == "ri" else None
+        r = certidoes.prazo(ato["tipo"], dados, pago or ini, extras)
         if r:
             fim, regra, base = r
             esp = certidoes.especie(ato["tipo"], dados)
-            pr._prazo(con, pid, "certidao", f"Expedição da certidão ({esp.nome})", base, ini, fim, regra)
+            pr._prazo(con, pid, "certidao", f"Expedição da certidão ({esp.nome})", base, pago or ini, fim, regra)
+            if pago:  # LRP art. 19, §10: o prazo corre do pagamento; ajusta o prazo criado antes dele
+                con.execute("UPDATE prazos SET inicio = ?, fim = ?, regra = ? WHERE procedimento_id = ? AND chave = 'certidao' AND cumprido_em IS NULL AND inicio != ?",
+                            (pago.isoformat(), fim.isoformat(), regra, pid, pago.isoformat()))
 
     # Protesto: 3 dias úteis, suspensos pela sustação; repasse ao credor
     if ato["tipo"] == "PROT-APONT" and concl:

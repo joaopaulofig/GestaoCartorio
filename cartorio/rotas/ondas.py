@@ -8,8 +8,8 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, Response
 
-from .. import acervo, catalogo, competencias, servicos, outros_motores as om, procedimentos as pr, ri_motor as ri, seguranca
-from ..db import todos, um
+from .. import acervo, auditoria, catalogo, competencias, servicos, outros_motores as om, procedimentos as pr, ri_motor as ri, seguranca
+from ..db import agora, todos, um
 from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
 
 router = APIRouter()
@@ -388,7 +388,39 @@ def centrais(request: Request):
     cfg = {c["sigla"]: c for c in todos(con, "SELECT * FROM centrais_config")}
     from ..integracoes.adaptadores import FICHAS, adaptador
     falta = {s: {a: adaptador(s).faltando(a) for a in ("homologacao", "producao")} for s in om.CENTRAIS}
-    return pagina(request, "ondas/centrais.html", centrais=[s for s in om.CENTRAIS if competencias.central_ativa(servicos.serventia(con), s)], cfg=cfg, fichas=FICHAS, falta=falta)
+    cred: dict = {}
+    for r in todos(con, "SELECT sigla, campo, valor FROM credenciais_centrais"):
+        cred.setdefault(r["sigla"], {})[r["campo"]] = r["valor"] if r["campo"] == "_OBS" else bool(r["valor"])
+    return pagina(request, "ondas/centrais.html", centrais=[s for s in om.CENTRAIS if competencias.central_ativa(servicos.serventia(con), s)], cfg=cfg, fichas=FICHAS, falta=falta, cred=cred)
+
+
+@router.post("/admin/centrais/{sigla}/credenciais")
+async def central_credenciais(request: Request, sigla: str):
+    """Cadastro das credenciais da central na própria tela (cifradas com a chave local). Campo em branco mantém o valor atual."""
+    from ..integracoes.adaptadores import FICHAS
+    from ..integracoes.siex import cifrar_senha
+    con = con_de(request)
+    u = exigir(request, "admin.config")
+    f = await form_de(request)
+    ficha = FICHAS.get(sigla)
+    if not ficha or sigla == "SIEX":
+        return voltar("/admin/centrais", erro="Central inválida (o SIEX é cadastrado em Administração > Serventia).")
+    mudou = []
+    for campo in [*ficha.campos, "URL", "HML_URL", *["HML_" + c for c in ficha.campos]]:
+        valor = (f.get("cred_" + campo) or "").strip()[:500]
+        if valor:
+            con.execute("INSERT INTO credenciais_centrais(sigla, campo, valor, atualizado_em) VALUES (?,?,?,?)"
+                        " ON CONFLICT(sigla, campo) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em",
+                        (sigla, campo, cifrar_senha(valor), agora()))
+            mudou.append(campo)
+        elif f.get("apagar_" + campo) == "1":
+            con.execute("DELETE FROM credenciais_centrais WHERE sigla = ? AND campo = ?", (sigla, campo))
+            mudou.append(campo + " (apagado)")
+    obs = (f.get("cred__OBS") or "").strip()[:1000]
+    con.execute("INSERT INTO credenciais_centrais(sigla, campo, valor, atualizado_em) VALUES (?, '_OBS', ?, ?)"
+                " ON CONFLICT(sigla, campo) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em", (sigla, obs, agora()))
+    auditoria.registrar(con, "admin.central_credenciais", u, "central", sigla, {"campos": mudou, "observacao": bool(obs)}, ip_de(request))
+    return voltar("/admin/centrais", ok=f"Credenciais de {sigla} salvas (valores não são exibidos de volta).")
 
 
 @router.post("/admin/centrais/{sigla}")
