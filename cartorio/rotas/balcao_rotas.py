@@ -133,8 +133,17 @@ async def previa(request: Request, aid: int):
     f = await form_de(request)
     a = balcao.ler(con, aid)
     pedido = balcao.pedido_com_ficha(con, a, balcao.ler_pedido(f))
-    pv = balcao.previa(con, pedido)
+    try:
+        balcao.exigir_pessoas(a, pedido)
+        pv = balcao.previa(con, pedido)
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}#pessoas", erro=str(e))
     return _tela(request, aid, previa=pv, pedido_novo=pedido)
+
+
+@router.get("/balcao/{aid}/previa")
+def previa_get(request: Request, aid: int):
+    return voltar(f"/balcao/{aid}")
 
 
 @router.post("/balcao/{aid}/signatario")
@@ -186,7 +195,10 @@ async def confirmar(request: Request, aid: int):
     f = await form_de(request)
     if f.get("cliente_confirmou") != "1":
         return voltar(f"/balcao/{aid}", erro="Marque que o cliente conferiu e aceitou a prévia dos valores")
-    balcao.confirmar_previa(con, u, aid, balcao.ler_pedido(f), ip_de(request))
+    try:
+        balcao.confirmar_previa(con, u, aid, balcao.ler_pedido(f), ip_de(request))
+    except servicos.ErroFluxo as e:
+        return voltar(f"/balcao/{aid}#pessoas", erro=str(e))
     return voltar(f"/balcao/{aid}", ok="Prévia confirmada pelo cliente. Realize os serviços.")
 
 

@@ -320,11 +320,15 @@ def previa(con, pedido: dict[str, int]) -> dict:
     return {"linhas": linhas, "total": total, "iss_percentual": iss}
 
 
+def exigir_pessoas(a, pedido: dict[str, int]) -> None:
+    if any(k in pedido for k in RECONHECIMENTOS) and not ids_signatarios(a):
+        raise ErroFluxo("Informe as pessoas que vão assinar (consulta de cadastro, passo 1) antes de escolher o reconhecimento de firma")
+
+
 def confirmar_previa(con, usuario, aid: int, pedido: dict[str, int], ip: str = "") -> None:
     a = _aberto(con, aid)
     pedido = pedido_com_ficha(con, a, pedido)
-    if any(k in pedido for k in RECONHECIMENTOS) and not ids_signatarios(a):
-        raise ErroFluxo("Informe as pessoas que vão assinar antes de escolher o reconhecimento de firma")
+    exigir_pessoas(a, pedido)
     pv = previa(con, pedido)
     with transacao(con):
         con.execute("UPDATE atendimentos SET pedido = ?, previa_total = ?, previa_confirmada_em = ? WHERE id = ?",

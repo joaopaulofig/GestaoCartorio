@@ -246,3 +246,13 @@ def test_demonstracao_traz_cartoes_de_exemplo_com_foto(cliente):
     r = cliente.post(f"/balcao/{aid}/confirmar", {"qtd_semelhanca": "1", "cliente_confirmou": "1"})
     assert "Foto de Maria Souza" in r.text and "Cartão de autógrafo assinado" in r.text and "restam 1" in r.text
     assert "ficha" not in json.loads(um(con, "SELECT pedido FROM atendimentos WHERE id = ?", aid)["pedido"])
+
+
+def test_previa_sem_pessoas_volta_com_aviso(cliente):
+    cliente.entrar("oficial")
+    aid = _atendimento(cliente, "987.654.321-00")
+    r = cliente.post(f"/balcao/{aid}/previa", {"qtd_semelhanca": "1"})
+    assert "Informe as pessoas que vão assinar" in r.text and "Consulta do cadastro" in r.text
+    r = cliente.post(f"/balcao/{aid}/confirmar", {"qtd_semelhanca": "1", "cliente_confirmou": "1"})
+    assert "Informe as pessoas que vão assinar" in r.text and "Consulta do cadastro" in r.text
+    assert cliente.get(f"/balcao/{aid}/previa").status_code == 200
