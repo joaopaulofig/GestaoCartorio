@@ -165,3 +165,15 @@ Seis atos novos, com passo a passo, checklist, fluxo de 7 etapas e cobrança con
 Já estavam cobertos e não foram refeitos: divórcio com partilha (NOT-DIV, faixa 2200527 a 2200543), habilitação, edital e dispensas (RCPN-CAS) e certidão verbo ad verbum e negativa (RCPN-CERT).
 
 Não construídos (prioridade média): aprovação de testamento cerrado, constituição de fundação, apostilamento, certidão resumida e de procuração, traslado, Livro E, pública-forma. Continuam pelo tipo avulso. Os textos de minuta são de praxe e precisam de revisão do oficial.
+
+## Sexta passada: instalação real (B-05) e decisões de 12/12
+
+Instalação nova e vazia (banco separado, sem `--demo`), porta 8022.
+
+| Item | Resultado |
+|---|---|
+| AD-04 | **Falhou e foi corrigido.** O MFA só era exigido de admin e oficial; agora vale para todos os perfis (SEG-02). Escrevente é levado a `/mfa/configurar` após trocar a senha. Admin e oficial confirmados. |
+| RI-09 | **OK.** Escrevente é recusado ("somente pelo oficial ou pelo substituto"). Oficial antes das 17:00 é recusado ("depois do fim do expediente"). Com o expediente vencido, o oficial lavra o termo. |
+| AD-08 | **OK.** Instalação nova nasce com segregação "conferência" (conferido na configuração); quem redigiu não confere (teste `test_selar_escritura_exige_leitura_e_segregacao`). |
+
+As decisões de 12/12 estavam só em `versao-pr19`. Foram portadas por mesclagem manual, sem reverter as correções desta branch: expediente e assinatura do oficial, indicadores só alertam, repasse em 5 dias, uma prenotação com vários registros, permissões individuais, credenciais das centrais, ISS no valor do serviço da NFS-e, prazo das certidões do RI contado do pagamento. Suíte: 270 passaram.
