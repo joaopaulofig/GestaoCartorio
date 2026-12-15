@@ -144,3 +144,5 @@ Não executada: depende dos bloqueios B-01 a B-05.
 | BA-10 | OK (teste automático) | Encerrar sem digitalizar é recusado ("Digitalize os documentos reconhecidos antes de encerrar"); com o PDF, encerra. |
 
 Estes cinco não foram refeitos clicando no navegador.
+
+**Prenotação única com vários serviços (teste pedido após a terceira passada): FALHA corrigida.** Num protocolo com registro de compra e venda, averbação e certidão, cada serviço que exige prenotação gerava a sua (nº 1 e nº 2 no Livro 1, mesmo título). Agora os serviços do mesmo protocolo compartilham a prenotação já gerada (`fluxo.prenotar`); a taxa 2600103 entra só no primeiro serviço; a certidão não prenota. Teste `test_varios_servicos_do_mesmo_protocolo_compartilham_uma_prenotacao`. O servidor de demonstração precisa ser reiniciado para ter a correção.

@@ -317,6 +317,14 @@ def prenotar(con, u, proc, ato, prot, ip: str = "") -> str:
     d = servicos.dados_de(ato)
     if d.get("prenotacao") and um(con, "SELECT 1 FROM atos WHERE tipo = 'RI-PREN' AND numero_ato = ? AND situacao = 'selado'", str(d["prenotacao"])):
         return str(d["prenotacao"])
+    # vários serviços do mesmo protocolo (um título) compartilham uma única prenotação; a taxa dela é cobrada uma só vez, no primeiro serviço
+    irma = um(con, "SELECT numero_ato FROM atos WHERE tipo = 'RI-PREN' AND protocolo_id = ? AND situacao = 'selado' ORDER BY id LIMIT 1", ato["protocolo_id"])
+    if irma:
+        novo = dict(d, prenotacao=str(irma["numero_ato"]))
+        novo["_auto"] = list(dict.fromkeys(list(d.get("_auto") or []) + ["prenotacao"]))
+        con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(novo, ensure_ascii=False), ato["id"]))
+        servicos.evento(con, ato["id"], u, "prenotado", f"Serviço vinculado à prenotação nº {irma['numero_ato']} já gerada neste protocolo")
+        return str(irma["numero_ato"])
     if um(con, "SELECT 1 FROM encerramentos_diarios WHERE livro = 'RI-LIVRO1' AND data = ?", date.today().isoformat()):
         raise ErroEtapa("O Livro 1 já foi encerrado hoje: a prenotação fica para o próximo dia útil.")
     from .db import proximo_numero

@@ -423,3 +423,25 @@ def test_ri10_livro1_virada_de_folha_300(cliente):
         obtido.append((p["numero_ato"], p["livro"], p["folha"]))
         con.close()
     assert obtido == [("299", "1", "299"), ("300", "1", "300"), ("301", "2", "1"), ("302", "2", "2")]
+
+
+def test_varios_servicos_do_mesmo_protocolo_compartilham_uma_prenotacao(cliente):
+    """Um título com vários serviços (registro, averbação, certidão): uma só prenotação no Livro 1; a taxa dela entra uma única vez."""
+    _obrigatorio()
+    cliente.entrar("oficial")
+    r = cliente.post("/protocolos/novo", {"atribuicao": "ri", "tipo": "RI-REG-CV", "apresentante_id": "1", "descricao": "Escritura de compra e venda"})
+    p1 = int(re.search(r"/procedimentos/(\d+)/fluxo", str(r.url)).group(1))
+    for t in ("RI-AV", "RI-CERT"):
+        assert "adicionado ao orçamento" in _msg(cliente.post(f"/procedimentos/{p1}/fluxo/1/adicionar", {"novo_tipo": t}))
+    for pid in (p1, p1 + 1, p1 + 2):
+        assert "Etapa 1 concluída" in _msg(cliente.post(f"/procedimentos/{pid}/fluxo/1/concluir"))
+    con = _banco()
+    prens = con.execute("SELECT numero_ato FROM atos WHERE tipo = 'RI-PREN'").fetchall()
+    assert len(prens) == 1
+    nums = {r["tipo"]: json.loads(r["dados"]).get("prenotacao") for r in con.execute("SELECT tipo, dados FROM atos WHERE tipo != 'RI-PREN'")}
+    assert nums["RI-REG-CV"] == nums["RI-AV"] == prens[0]["numero_ato"] and not nums["RI-CERT"]  # certidão não é título prenotado
+    cobra = {}
+    for a in con.execute("SELECT * FROM atos WHERE tipo IN ('RI-REG-CV','RI-AV')"):
+        cobra[a["tipo"]] = "2600103" in json.dumps(servicos.calcular(con, a), default=str)
+    assert cobra == {"RI-REG-CV": True, "RI-AV": False}
+    con.close()
