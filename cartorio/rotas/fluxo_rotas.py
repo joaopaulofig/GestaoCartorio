@@ -98,6 +98,7 @@ async def salvar_entrada_competencia(request: Request, atribuicao: str):
     doc = (f.get("apresentante_doc") or "").strip()
     email = (f.get("apresentante_email") or "").strip()
     tel = (f.get("apresentante_telefone") or "").strip()
+    aviso_nome = ""
     if not apres_id:
         if not nome:
             return voltar(f"/entrada/{atribuicao}?tipo={tipo}", erro="Selecione uma pessoa cadastrada ou informe o nome do apresentante.")
@@ -110,9 +111,12 @@ async def salvar_entrada_competencia(request: Request, atribuicao: str):
             existente = um(con, "SELECT id FROM pessoas WHERE documento = ? AND anonimizada = 0", doc)
             if existente:
                 apres_id = existente["id"]
+                cadastrado = um(con, "SELECT nome FROM pessoas WHERE id = ?", apres_id)["nome"]
+                if cadastrado.strip().casefold() != nome.casefold():
+                    aviso_nome = f" O CPF/CNPJ já está cadastrado para {cadastrado}: esse cadastro foi usado no lugar do nome digitado."
         if not apres_id:
             exigir(request, "pessoa.editar")
-            tipo_p = "PJ" if len(v.digitos(doc)) == 14 else "PF"
+            tipo_p = "PJ" if len(v.so_digitos(doc)) == 14 else "PF"
             with transacao(con):
                 cur = con.execute(
                     "INSERT INTO pessoas(tipo, nome, documento, email, telefone, criado_em, criado_por) VALUES (?,?,?,?,?,?,?)",
@@ -160,9 +164,9 @@ async def salvar_entrada_competencia(request: Request, atribuicao: str):
         if f.get("acao") == "concluir":
             avisos = fluxo.concluir_1(con, u, proc_id, f_dados, ip)
             msg = "Etapa 1 concluída: número único gerado." + (" ATENÇÃO (Contraditório): " + " ".join(avisos) if avisos else "")
-            return voltar(_dest(proc_id, 2), ok=msg)
+            return voltar(_dest(proc_id, 2), ok=msg + aviso_nome)
         msg = "Orçamento e contraditório calculados. Confira e conclua a Etapa 1." + (" ATENÇÃO (Contraditório): " + " ".join(avisos) if avisos else "")
-        return voltar(_dest(proc_id, 1), ok=msg)
+        return voltar(_dest(proc_id, 1), ok=msg + aviso_nome)
     except (fluxo.ErroEtapa, servicos.ErroFluxo) as e:
         return voltar(_dest(proc_id, 1), erro=str(e))
 
@@ -245,6 +249,7 @@ def etapa(request: Request, proc_id: int, n: int):
         ctx["q"] = ql.situacao(con, p) if ql.exige_qualificacao(p["tipo"]) else None
         ctx["ESTADOS_QL"] = ql.ESTADOS
         ctx["obrigacoes"] = obrigacoes.status(con, ato)
+        ctx["telas3"] = [{"i": i, "titulo": t.etapas[i].titulo} for i in fluxo.telas_da_fase(t, 3)]
         ctx["pend3"] = fluxo.pendencias_da_fase(ato, 3) if ato["situacao"] == "rascunho" else []
     elif n == 4:
         ult = fluxo.minuta_atual(con, p)
@@ -259,6 +264,7 @@ def etapa(request: Request, proc_id: int, n: int):
         ctx["pend4"] = fluxo.pendencias_da_fase(ato, 4) if ato["situacao"] == "rascunho" else []
         ctx.update(ult=ult, texto=texto, ids=ids, codigos=codigos, possiveis=fluxo.signatarios_possiveis(con), existentes=existentes, novo=novo,
                    rodape=fluxo.rodape(con, ids, codigos).replace(fluxo.RODAPE, ""), matricula=fluxo.matricula_atual(con, ato)[0],
+                   revalidar=ato["situacao"] not in ("rascunho", "selado", "cancelado") and fluxo._precisa_revalidar(con, p),
                    desatualizada=bool(ult and acervo.minuta_desatualizada(con, p)), colunas=int(ql.parametro(con, "par_colunas_linha")),
                    versoes=todos(con, "SELECT versao, criada_em, aprovada_em FROM minutas WHERE procedimento_id = ? ORDER BY versao DESC", p["id"]),
                    precisa_selo=bool(t.exige_selo))

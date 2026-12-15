@@ -141,6 +141,8 @@ def salvar_etapa(con, usuario, ato_id: int, idx: int, form: dict, ip: str = "") 
         nova_etapa = idx + 1 if not erros and idx + 1 > ato["etapa"] else ato["etapa"]
         con.execute("UPDATE atos SET dados = ?, checklist = ?, etapa = ? WHERE id = ?",
                     (json.dumps(dados, ensure_ascii=False), json.dumps(check, ensure_ascii=False), min(nova_etapa, len(t.etapas)), ato_id))
+        from . import fluxo
+        fluxo.revalidar_minuta(con, usuario, ato, ip)
         evento(con, ato_id, usuario, "etapa_salva", f"{etapa.titulo}: " + ("ok" if not erros else f"{len(erros)} pendência(s)"))
         auditoria.registrar(con, "ato.etapa", usuario, "ato", ato_id, {"etapa": idx, "pendencias": len(erros)}, ip)
     return erros
@@ -206,8 +208,6 @@ def devolver(con, usuario, ato_id: int, motivo: str, ip: str = "") -> None:
     ato = ler_ato(con, ato_id)
     if ato["situacao"] not in ("aguardando_conferencia", "aguardando_pagamento", "pronto_para_selar"):
         raise ErroFluxo("Este ato não pode ser devolvido")
-    if True:  # a etapa 4 do fluxo precisa ser refeita depois da devolução
-        con.execute("UPDATE fluxo SET etapa4_em = NULL WHERE procedimento_id IN (SELECT id FROM procedimentos WHERE ato_id = ?)", (ato_id,))
     if ato["tipo"] in catalogo.TIPOS_BALCAO:
         raise ErroFluxo("Serviço do balcão: retire-o no atendimento (antes do encerramento) ou cancele o ato")
     if len(motivo.strip()) < 5:
@@ -219,6 +219,7 @@ def devolver(con, usuario, ato_id: int, motivo: str, ip: str = "") -> None:
                 raise ErroFluxo("Já há pagamento para este ato. Estorne no caixa antes de devolver, ou cancele o ato.")
             con.execute("UPDATE cobrancas SET situacao = 'cancelada' WHERE id = ?", (cob["id"],))
         con.execute("UPDATE atos SET situacao = 'rascunho', conferido_por = NULL, conferido_em = NULL WHERE id = ?", (ato_id,))
+        con.execute("UPDATE fluxo SET etapa4_em = NULL WHERE procedimento_id IN (SELECT id FROM procedimentos WHERE ato_id = ?)", (ato_id,))  # a etapa 4 é refeita
         evento(con, ato_id, usuario, "devolvido", motivo.strip())
         auditoria.registrar(con, "ato.devolver", usuario, "ato", ato_id, {"motivo": motivo.strip()}, ip)
 

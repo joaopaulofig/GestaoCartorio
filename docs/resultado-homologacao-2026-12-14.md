@@ -1,0 +1,105 @@
+# Resultado da homologação — 14/12/2026
+
+Roteiro: `roteiro-homologacao.md` v1. Base: `91a7d84` mais as correções abaixo (não commitadas). Demonstração, porta 8021, Chrome via chrome-devtools. Testes automáticos ao final: 221 passam (com `PYTHONUTF8=1` e o `.venv` da pasta pai, diferente do `iniciar-demonstracao.cmd`).
+
+**Como foi testado.** Parte na tela, parte por um motor que preenche e clica numa janela separada, parte por requisição, parte só por teste automatizado. Legenda: OK, Parcial, NT (não testado na tela), Dep. (depende de B-xx).
+
+## Corrigido nesta rodada
+
+1. Apresentante com CPF novo derrubava a entrada (erro 500), em `fluxo_rotas.py`.
+2. `/ri/encerramento` e `/livros` davam erro 500 (filtro `data_br` ausente).
+3. Minuta aprovada não acompanhava mudança nos dados. Agora: texto não editado é regerado sem aprovação; texto editado perde a aprovação.
+4. Matrícula podia ser registrada com "________". A etapa 4 agora recusa (só RI Livro 2).
+5. Ato pago ficava sem saída quando a matrícula mudava depois da aprovação. Agora dá para revalidar, o número R-/AV- avança e não se registra versão sem aprovação.
+6. "Devolver" recusado apagava a marca da etapa 4 e prendia o ato.
+7. Digitalização ignorava o nº de folhas em imagens; TIFF agora exige informar.
+8. Etapa 3 passou a mostrar o que falta, com link.
+9. Formulário de entrada devolve o que foi digitado após erro (não conferido na tela); aviso quando o CPF já tem outro nome cadastrado.
+10. Erro 500 no cancelamento de selo com motivo não numérico.
+11. IBS/CBS agora nasce desligado em instalação nova (o banco atual mantém ligado).
+12. Teste de filiação lia arquivo sem UTF-8.
+
+13. Usuário restrito a uma competência via, em `/protocolos`, os protocolos e nomes das outras (AD-03).
+
+Com teste automatizado novo: 2, 3, 4, 6 e 13 (1 também). As demais correções não têm teste próprio. A 9 foi conferida na tela; a 5 só em parte.
+
+Como reproduzir os principais (antes da correção): 1) averbação no RI com apresentante de CPF novo; 3) aprovar a minuta e trocar o código CNIB; 5) registrar outro ato na mesma matrícula antes do registro; 6) devolver ato com motivo de menos de 5 letras; 13) entrar com usuário só de Notas e abrir `/protocolos`.
+
+## Falta decidir (não alterado)
+
+- **Compra e venda não aceita vendedor pessoa jurídica** (só CPF na etapa 2).
+- **Exigência gerada pelo exame fica sem prazo.** Definir o prazo.
+- **F-14:** o roteiro diz que a pesquisa nos indicadores só alerta; o sistema bloqueia (PEN-34, proposta interna).
+- ITBI e CNIB só são cobrados ao concluir a etapa 4.
+- **AD-01: permissões individuais (somar/retirar sobre o perfil) não existem**; só perfil e competências.
+- **RI-03:** a compra e venda foi registrada na matrícula 1 com título anterior ainda pendente; o sistema só avisou (LRP arts. 186 e 190-191).
+- As 7 prenotações embutidas contam como atos **gratuitos** no relatório mensal e como "concluídos sem selo".
+- **F-08:** o roteiro espera devolução do selo ao estoque ao refazer a minuta; o sistema mantém a reserva se quantidade e tipo não mudam.
+- Atualizações do `app.js` podem demorar a chegar ao navegador (sem controle de cache): usar Ctrl+F5.
+- Selo de ano anterior aparece como "Disponível" (há aviso no painel; o código não o sorteia).
+
+## 0. Preparação
+
+0.1 Parcial (PR 19 não conferido pelo número) · 0.2 OK após a correção 12 · 0.3 OK (1023 eventos íntegros) · 0.4 OK (tela aberta) · 0.5 OK (tela aberta) · 0.6 OK (backup gerado)
+
+## 1. Fluxo de 7 etapas
+
+| Caso | Resultado | Obs. |
+|---|---|---|
+| F-01, F-02, F-03, F-05, F-07, F-09, F-10, F-13 | OK | |
+| F-04 | Parcial | soma prenotação + registro + ISS; segundo ato não adicionado |
+| F-06 | Parcial | exigência sem prazo |
+| F-08 | Diverge | ver decisões |
+| F-11 | OK após correções 3 e 4 | numeração sem buracos não conferida item a item |
+| F-12 | OK após correção 7 | divergência de linha recusada (teste automatizado) |
+| F-14 | Diverge | ver decisões |
+
+## 2. RI
+
+RI-01 OK · RI-02 NT · RI-03 OK · RI-04 NT · RI-05 Parcial (compra e venda, averbação, abertura de matrícula e certidão concluídas; na segunda rodada a abertura parou por dados de teste incompletos) · RI-06 NT · RI-07 Parcial · RI-08 OK · RI-09 Dep. B-05 (a tela abre após a correção 2) · RI-10 NT · RI-11 ver seção 9
+
+## 3. Notas
+
+NT-01 OK (até a entrega; exige documentos e certidão) · NT-02 OK · NT-03 OK (bloqueia sem RCTO/CENSEC; inventário e testamento não foram além) · NT-04 OK (teste automatizado) · NT-05 OK · NT-06 OK (traslado com o mesmo selo) · NT-07 Parcial (abre o ato cobrado; não concluído) · NT-08 Parcial (agenda abre) · NT-09 revisão do oficial
+
+## 4. Protesto
+
+PT-01 Parcial (faixas não variadas) · PT-02 NT · PT-03 OK (lavratura barrada antes de 3 dias úteis) · PT-04 Parcial (entrega barrada por saldo do repasse) · PT-05 NT (prazo impede lavrar hoje; Dep. B-03) · PT-06 Parcial (só as recusas) · PT-07, PT-08 NT · PT-09 Parcial (certidão concluída; busca de 5 anos não conferida)
+
+## 5. RCPN
+
+RC-01 Parcial (até a entrega; autopreenchimento não conferido) · RC-02 Parcial (casamento e óbito até a entrega; DNV/DO não conferidos) · RC-03 NT · RC-04 OK · RC-05, RC-06 Dep. B-01/B-02
+
+## 6. RTD e RCPJ
+
+TD-01 OK · TD-02 OK · TD-03 NT · TD-04 OK · TD-05 Parcial (certidão de RTD concluída; a de RCPJ recusou dado inválido do teste)
+
+## 7. Balcão
+
+Executado na tela: BA-01, BA-02, BA-03, BA-04, BA-05, BA-06, BA-11, BA-12 (troco R$ 2,32 em R$ 20,00) OK · BA-09 OK (recusou acima da prévia) · BA-13 Parcial (lista mostra; filtro não testado). Só por teste automatizado: BA-07, BA-08, BA-10.
+
+## 8. Selos, NFS-e, livro caixa
+
+SE-01 Parcial (os sem selo são as 7 prenotações embutidas e um PROT-PAGO) · SE-02 OK · SE-03 Parcial · SE-04 NT (teste passa) · SE-05 OK (selo usado não tem cancelamento) · SE-06 NT · SE-07 Dep. B-06
+NF-01 OK (recusa CNPJ inválido) · NF-02 Parcial (1 nota por ato pago; emolumento e ISS conferem) · NF-03 corrigido · NF-04 OK (XML bem formado; nota cancelada) · NF-06 NT · NF-05 OK (simulado) · Dep. B-07
+LC-01 OK (abrir, receber, estornar, fechar) · LC-02 OK · LC-03 Parcial (termos e CSV abrem; não comparados com o modelo) · LC-04 Parcial (feriado salvo; prazos já criados não mudam, novos consideram pelo código) · LC-05 OK (emolumentos batem com o livro: R$ 5.369,60) · LC-06 Dep. B-08
+
+## 9. Certidões
+
+CE-01 Parcial (pelo fluxo de RI, Notas, Protesto, RCPN, RTD) · CE-02 a CE-08 NT na tela (`tests/test_certidoes.py` passa)
+
+## 10. Centrais
+
+CN-01, CN-02, CN-04, CN-05 NT (a tela da fila abre) · CN-03 Dep. B-06 · CN-06 Dep.
+
+## 11. Administração, segurança e LGPD
+
+AD-01 FALHA (sem permissões individuais) · AD-02 OK (11 telas; caixa, atendente e auditor só leem selos/encerramento, POST dá 403) · AD-03 OK após correção 13 · AD-07 OK · AD-09 Parcial (backup pela tela) · AD-11, AD-13 Parcial · AD-05, AD-06, AD-10, AD-12, AD-14 NT · AD-04, AD-08 Dep. B-05 · AD-15 em aberto
+
+## 13. Rodada com dados reais
+
+Não executada: depende dos bloqueios B-01 a B-05.
+
+## Situação
+
+**Não homologado.** Há decisões em aberto, casos NT e bloqueios B-01 a B-05.

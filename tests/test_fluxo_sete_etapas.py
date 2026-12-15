@@ -1,6 +1,10 @@
 """Fluxo único em 7 etapas (cartorio/fluxo.py): ordem obrigatória, minuta com selos, registro só pago, trecho, digitalização e entrega."""
+import json
 import re
 
+import pytest
+
+from cartorio import fluxo, servicos
 from cartorio.config import config
 from cartorio.db import conectar
 
@@ -325,3 +329,74 @@ def test_entrada_rejeita_cpf_invalido_e_reaproveita_pessoa(cliente):
     con = _banco()
     assert con.execute("SELECT COUNT(*) FROM pessoas WHERE documento = '529.982.247-25'").fetchone()[0] == 1
     con.close()
+
+
+def _ri_minutada(cliente):
+    """RI-AV com a minuta salva (texto inicial, sem edição) e aprovada."""
+    _obrigatorio()
+    cliente.entrar("oficial")
+    aid = _abrir(cliente, "ri", "RI-AV")
+    _preencher_tudo(cliente, aid, "RI-AV")
+    pid = _proc(cliente, aid)
+    base = f"/procedimentos/{pid}/fluxo"
+    cliente.post(f"{base}/1/concluir")
+    cliente.post(f"{base}/2/concluir")
+    _qualificar(cliente, aid)
+    con = _banco()
+    oficial = con.execute("SELECT * FROM usuarios WHERE login = 'oficial'").fetchone()
+    inicial = fluxo.texto_inicial(con, fluxo._proc(con, pid), con.execute("SELECT * FROM atos WHERE id = ?", (aid,)).fetchone())
+    con.close()
+    r = cliente.post(f"{base}/4/salvar", {"texto": inicial, "signatario": str(oficial["id"])})
+    assert "selos emitidos" in r.text, _msg(r)
+    cliente.post(f"{base}/4/aprovar")
+    return aid, pid, base, oficial
+
+
+def _mudar_dados(con, aid, pid):
+    """Altera um campo do ato que aparece no texto da minuta e devolve o ato como era antes."""
+    antes = con.execute("SELECT * FROM atos WHERE id = ?", (aid,)).fetchone()
+    p = fluxo._proc(con, pid)
+    original = fluxo.texto_inicial(con, p, antes)
+    for chave, valor in json.loads(antes["dados"]).items():
+        if isinstance(valor, str) and valor:
+            con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps({**json.loads(antes["dados"]), chave: "VALOR TROCADO"}), aid))
+            if fluxo.texto_inicial(con, p, con.execute("SELECT * FROM atos WHERE id = ?", (aid,)).fetchone()).split() != original.split():
+                return antes
+    raise AssertionError("nenhum campo do RI-AV aparece na minuta")
+
+
+def test_dados_mudados_refazem_a_minuta_nao_editada(cliente):
+    aid, pid, _, oficial = _ri_minutada(cliente)
+    con = _banco()
+    antes = _mudar_dados(con, aid, pid)
+    fluxo.revalidar_minuta(con, oficial, antes)
+    ult = fluxo.minuta_atual(con, fluxo._proc(con, pid))
+    assert "VALOR TROCADO" in ult["texto"] and not ult["aprovada_em"]
+
+
+def test_dados_mudados_retiram_aprovacao_de_minuta_editada(cliente):
+    aid, pid, _, oficial = _ri_minutada(cliente)
+    con = _banco()
+    con.execute("UPDATE minutas SET texto = 'Redação própria do escrevente. ' || texto")
+    antes = _mudar_dados(con, aid, pid)
+    fluxo.revalidar_minuta(con, oficial, antes)
+    ult = fluxo.minuta_atual(con, fluxo._proc(con, pid))
+    assert ult["texto"].startswith("Redação própria") and not ult["aprovada_em"]
+
+
+def test_matricula_com_espaco_em_branco_nao_conclui_a_minuta(cliente):
+    _, _, base, _ = _ri_minutada(cliente)
+    con = _banco()
+    con.execute("UPDATE minutas SET texto = 'CNIB em ________. ' || texto")
+    con.commit()
+    con.close()
+    assert "espaços em branco" in cliente.post(f"{base}/4/concluir").text
+
+
+def test_devolucao_recusada_nao_apaga_a_etapa_4(cliente):
+    aid, pid, base, oficial = _ri_minutada(cliente)
+    cliente.post(f"{base}/4/concluir")
+    con = _banco()
+    with pytest.raises(servicos.ErroFluxo):
+        servicos.devolver(con, oficial, aid, "x")  # motivo curto: recusado
+    assert con.execute("SELECT etapa4_em FROM fluxo WHERE procedimento_id = ?", (pid,)).fetchone()["etapa4_em"]

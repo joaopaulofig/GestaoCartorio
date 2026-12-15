@@ -66,6 +66,7 @@ def identificacao_ato(a) -> str:
 
 templates.env.globals["identificacao_ato"] = identificacao_ato
 templates.env.filters["humanizar"] = humanizar
+templates.env.filters["data_br"] = v.data_br
 templates.env.filters["json"] = lambda s: json.loads(s or "{}")
 
 

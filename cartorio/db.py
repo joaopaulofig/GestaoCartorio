@@ -410,7 +410,7 @@ COLUNAS_V2 = {
         "nfse_serie": "TEXT NOT NULL DEFAULT '1'",
         "nfse_ctribnac": "TEXT NOT NULL DEFAULT '210101'",
         "nfse_nbs": "TEXT NOT NULL DEFAULT ''",
-        "nfse_destacar_ibscbs": "INTEGER NOT NULL DEFAULT 1",
+        "nfse_destacar_ibscbs": "INTEGER NOT NULL DEFAULT 0",
         "nfse_ibs_pct": "REAL NOT NULL DEFAULT 0.1",
         "nfse_cbs_pct": "REAL NOT NULL DEFAULT 0.9",
         "tec_cnpj": "TEXT NOT NULL DEFAULT ''",

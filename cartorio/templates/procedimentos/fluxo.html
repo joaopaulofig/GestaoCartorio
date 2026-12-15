@@ -186,6 +186,7 @@
   {% endif %}
 
 {% elif n == 3 %}
+  {% if pend3 %}<div class="aviso info"><span><b>Falta para concluir o exame:</b> {{ pend3[:6]|join("; ") }}. {% for x in telas3 %}<a href="/atos/{{ ato.id }}/etapa/{{ x.i }}">Preencher: {{ x.titulo }}</a> {% endfor %}</span></div>{% endif %}
   <p>Exame legal do título e obrigações do acervo. Marque todos os itens abaixo; se algum estiver irregular, informe o motivo para gerar a <b>Nota Devolutiva</b>.</p>
   {% if obrigacoes %}
   <details class="cartao" style="margin-bottom:12px"><summary><b>Obrigações do serviço ({{ obrigacoes|length }})</b></summary>
@@ -229,7 +230,7 @@
   <form method="post" action="/procedimentos/{{ p.id }}/fluxo/4/salvar" id="form-minuta"><input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="minuta-lado">
     <div><h3>Minuta do ato (editável)</h3>
-      <textarea name="texto" id="texto-minuta" {{ "readonly" if ato.situacao != "rascunho" }}>{{ texto }}</textarea>
+      <textarea name="texto" id="texto-minuta" {{ "readonly" if ato.situacao != "rascunho" and not revalidar }}>{{ texto }}</textarea>
       <p class="suave">{% if ult %}Versão {{ ult.versao }}{% if ult.aprovada_em %} · aprovada em {{ data_br(ult.aprovada_em) }}{% else %} · ainda não aprovada{% endif %}{% else %}Texto gerado pelo sistema a partir do ato e do modelo da competência.{% endif %}</p></div>
     <div><h3>{% if matricula %}Como fica na matrícula impressa{% else %}Como fica no livro/documento impresso{% endif %}</h3>
       <div class="prevoa">{% if matricula %}{% for l in existentes %}{{ l }}
@@ -238,14 +239,14 @@
       {% if matricula %}<p class="suave">Matrícula {{ matricula.numero }}: o trecho em amarelo é o lançamento novo; o restante já existe e não é reimpresso.</p>{% endif %}</div>
   </div>
   <h3>Quem assina</h3>
-  <div class="assinantes">{% for s in possiveis %}<label><input type="checkbox" name="signatario" value="{{ s.id }}" {{ "checked" if s.id in ids }} {{ "disabled" if ato.situacao != "rascunho" }}> {{ s.nome }} <small>{{ "tabelião/registrador" if s.perfil == "oficial" else "escrevente" }}</small></label>{% endfor %}</div>
+  <div class="assinantes">{% for s in possiveis %}<label><input type="checkbox" name="signatario" value="{{ s.id }}" {{ "checked" if s.id in ids }} {{ "disabled" if ato.situacao != "rascunho" and not revalidar }}> {{ s.nome }} <small>{{ "tabelião/registrador" if s.perfil == "oficial" else "escrevente" }}</small></label>{% endfor %}</div>
   <h3>Selos</h3>
   {% if not precisa_selo %}<p class="suave">Este serviço não leva selo próprio.</p>
   {% elif codigos %}<p>Selos emitidos e já inseridos na minuta: <b>{{ codigos|join(", ") }}</b>. Ficam reservados ao ato; só são consumidos e transmitidos ao SIEX no registro, depois do pagamento.</p>
   {% else %}<p class="suave">Os selos de cada serviço do ato são emitidos ao salvar a minuta.</p>{% endif %}
-  {% if ato.situacao == "rascunho" and pode("ato.editar") and st.ok[3] %}<div class="botoes" style="margin-top:12px"><button>Salvar minuta, emitir selos e registrar signatários</button></div>{% endif %}
+  {% if (ato.situacao == "rascunho" or revalidar) and pode("ato.editar") and st.ok[3] %}<div class="botoes" style="margin-top:12px"><button>Salvar minuta, emitir selos e registrar signatários</button></div>{% endif %}
   </form>
-  {% if ato.situacao == "rascunho" and st.ok[3] %}<div class="botoes" style="margin-top:8px">
+  {% if (ato.situacao == "rascunho" or revalidar) and st.ok[3] %}<div class="botoes" style="margin-top:8px">
     {% if ult and not ult.aprovada_em and pode("ato.conferir") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/4/aprovar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secundario">Aprovar a versão {{ ult.versao }}</button></form>{% endif %}
     {% if ult and ult.aprovada_em and not st.ok[4] and pode("ato.editar") %}<form method="post" action="/procedimentos/{{ p.id }}/fluxo/4/concluir"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Concluir etapa 4 e enviar à conferência</button></form>{% endif %}</div>
   {% elif not st.ok[3] %}<p class="suave">A minuta é liberada quando o exame (etapa 3) estiver aprovado.</p>{% endif %}
