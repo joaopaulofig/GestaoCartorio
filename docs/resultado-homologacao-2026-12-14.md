@@ -157,3 +157,11 @@ Detalhe em `docs/tabela-custas-ri-2026.md`.
 - Teste: `tests/test_tabela_ri.py` confere cada faixa contra o total do PDF; o ISS incide só nos emolumentos.
 - Divergências do próprio PDF: totais dos códigos 2600385 e 2600486 não fecham com as parcelas.
 - Notas (484 itens), Protesto (120), RCPN (14), RTD (43) e RCPJ (16): cada especialidade ganhou o tipo "Outros serviços da tabela de custas" (NOT-TAB, PROT-TAB, RCPN-TAB, RTD-TAB, RCPJ-TAB). Ele lista todo grupo da tabela, pede a base quando o item é por faixa (valor, área, folhas, outorgantes) e a quantidade, e cobra pelo item certo. O teste `test_avulsos_cobram_cada_item_da_tabela_pelo_total_publicado` confere os 677 itens contra o total do PDF. É uma tela única e genérica: não tem passo a passo, checklist nem minuta próprios de cada serviço; os atos que já tinham tela própria (escritura de compra e venda, procuração, nascimento, casamento etc.) continuam como estavam.
+
+## Quinta passada: atos com tela própria de Notas e Registro Civil
+
+Seis atos novos, com passo a passo, checklist, fluxo de 7 etapas e cobrança conferida contra o PDF: instituição de condomínio (NOT-COND, por área ou por lote, com valor máximo), pacto antenupcial, emancipação e escrituras sem valor (NOT-PACTO), revogação, cancelamento ou renúncia de procuração (NOT-REVOG), conciliação e mediação com sessões extraordinárias (NOT-MED), pedido de retificação do registro civil (RCPN-RET) e edital de proclamas para casamento em outro cartório (RCPN-EDITAL).
+
+Já estavam cobertos e não foram refeitos: divórcio com partilha (NOT-DIV, faixa 2200527 a 2200543), habilitação, edital e dispensas (RCPN-CAS) e certidão verbo ad verbum e negativa (RCPN-CERT).
+
+Não construídos (prioridade média): aprovação de testamento cerrado, constituição de fundação, apostilamento, certidão resumida e de procuração, traslado, Livro E, pública-forma. Continuam pelo tipo avulso. Os textos de minuta são de praxe e precisam de revisão do oficial.

@@ -225,3 +225,28 @@ def test_avulso_quantidade_multiplica_e_exige_base_nas_faixas(con):
     faixa = next(r for r in avulsos.grupos()["notas"] if r.startswith("2200101-"))
     assert t.regra_final({"servico_tabela": faixa, "base_tabela": ""})
     assert not t.regra_final({"servico_tabela": faixa, "base_tabela": "100000,00"})
+
+
+# ---- atos com tela própria de Notas e Registro Civil
+
+def test_condominio_por_area_e_lotes_cobra_o_publicado(con):
+    from cartorio.catalogo import atos_extra as ae
+    t = catalogo.tipo("NOT-COND")
+    _confere(con, lambda x: {"tipo_condominio": ae.COND_VERTICAL, "area_construcao": _medida(x)}, "NOT-COND", _faixa("2200383", "2200523"))
+    por = {x["codigo"]: x for x in ITENS}
+    soma = lambda x, q: sum(x[k] * q for k in ("emolumento", "fdj", "frmp", "fcrcpn", "funaf"))
+    d = lambda n: {"tipo_condominio": ae.COND_HORIZONTAL, "qtd_lotes": str(n)}
+    assert _total(con, t.servicos(d(100))) == soma(por["2200524"], 100)
+    assert _total(con, t.servicos(d(130))) == soma(por["2200524"], 100) + soma(por["2200525"], 30)
+    assert _total(con, t.servicos(d(100000))) == soma(por["2200526"], 1)  # nunca passa do valor máximo
+
+
+def test_atos_de_valor_fixo_de_notas_e_registro_civil(con):
+    from cartorio.catalogo import atos_extra as ae
+    p = {x["codigo"]: x["total_publicado"] for x in ITENS}
+    assert _total(con, catalogo.tipo("NOT-PACTO").servicos({"especie_ato": ae.PACTO})) == p["2200544"]
+    assert _total(con, catalogo.tipo("NOT-REVOG").servicos({"forma": "Renúncia ao mandato"})) == p["2200562"]
+    assert _total(con, catalogo.tipo("NOT-MED").servicos({})) == p["2200555"]
+    assert _total(con, catalogo.tipo("NOT-MED").servicos({"sessoes_extras": "2"})) == 3 * p["2200555"]
+    assert _total(con, catalogo.tipo("RCPN-RET").servicos({})) == p["2300107"]
+    assert _total(con, catalogo.tipo("RCPN-EDITAL").servicos({})) == p["2300105"]

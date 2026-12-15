@@ -99,3 +99,13 @@ def test_servico_avulso_da_tabela_percorre_o_fluxo_e_cobra(cliente, atr, tipo, p
     mem = json.loads(con.execute("SELECT memoria FROM atos WHERE id = ?", (aid,)).fetchone()["memoria"])
     con.close()
     assert [(l["servico"], l["quantidade"]) for l in mem["lancamentos"]] == [(prefixo.split("-")[0], 2)]
+
+
+@pytest.mark.parametrize("atr,tipo,extra", [
+    ("notas", "NOT-PACTO", {}), ("notas", "NOT-REVOG", {}), ("notas", "NOT-MED", {1: {"sessoes_extras": "1"}}),
+    ("notas", "NOT-COND", {1: {"tipo_condominio": "Condomínio residencial ou comercial (por área de construção real)", "area_construcao": "150"}}),
+    ("rcpn", "RCPN-RET", {}), ("rcpn", "RCPN-EDITAL", {}),
+])
+def test_atos_novos_de_notas_e_registro_civil_percorrem_o_fluxo_ate_a_cobranca(cliente, atr, tipo, extra):
+    aid, pid, cobrado, iss = _percorrer(cliente, tipo, extra, atr)
+    assert cobrado and cobrado > 0
