@@ -96,6 +96,35 @@ CN-01, CN-02, CN-04, CN-05 NT (a tela da fila abre) · CN-03 Dep. B-06 · CN-06 
 
 AD-01 FALHA (sem permissões individuais) · AD-02 OK (11 telas; caixa, atendente e auditor só leem selos/encerramento, POST dá 403) · AD-03 OK após correção 13 · AD-07 OK · AD-09 Parcial (backup pela tela) · AD-11, AD-13 Parcial · AD-05, AD-06, AD-10, AD-12, AD-14 NT · AD-04, AD-08 Dep. B-05 · AD-15 em aberto
 
+## Segunda passada (após o commit 66054a8)
+
+Estes vereditos substituem os das seções acima.
+
+| Casos | Resultado | Como |
+|---|---|---|
+| RI-02, SE-04, PT-08 | OK | testes de concorrência e virada de ano |
+| RC-03 | OK | teste de nascimento gratuito |
+| CE-02, CE-03, CE-05, CE-06 | OK | testes de prazo; código 2601578 e check-lists conferidos no código |
+| CE-04 | Parcial | QR Code no bloco do selo (no código); texto de validade não encontrado |
+| AD-05, AD-10 | OK | linha de comando em banco de cópia (os `.cmd` não foram executados): senha redefinida, backup adulterado recusado, válido restaurado |
+| AD-06 | OK | a sessão expirou sozinha após a inatividade |
+| AD-09 | Parcial | `agendar-backup.cmd` não executado (criaria tarefa no Windows) |
+| AD-11 | OK | consulta do item 2200569 |
+| AD-12 | Diverge | instalação nova: IBS/CBS desligado e fluxo obrigatório OK; **repasse do protesto = 1 dia útil**, roteiro pede 5 (Lei 9.492/1997, art. 19: 1º dia útil). Decidir |
+| AD-13 | OK | relatório do titular, solicitação, incidente, eliminação de contatos |
+| AD-14 | Parcial | HSTS por teste; proxy real não testado |
+| PT-07 | OK | painel confere com os 3 títulos em curso |
+| PT-02 | Diverge | a tela só **importa** CSV; não há "gerar" lote CENPROT |
+| TD-03 | OK | entidade e diretoria vigente |
+| SE-06 | OK | aparece como TREINAMENTO |
+| CN-01, CN-02 | Diverge | a tela só tem ambiente e a caixa "credencial"; segredos vêm de variáveis de ambiente e não há campo de observação |
+| CN-04 | OK | reprocessar e registro manual, simulado |
+| CN-05 | Parcial | DOI lista pendências por ato; CNIB e COAF não testados |
+| CN-03, CN-06, NF-06 | Dep. | credenciais ou município |
+| RI-06 | Parcial | trecho por teste; matrícula impressa não conferida |
+
+Continuam sem teste: RI-04, RI-10, PT-05 (prazo), CE-07, CE-08, AD-15 e, só na tela, BA-07, BA-08, BA-10.
+
 ## 13. Rodada com dados reais
 
 Não executada: depende dos bloqueios B-01 a B-05.
