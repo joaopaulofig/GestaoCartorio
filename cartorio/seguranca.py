@@ -169,8 +169,6 @@ PERFIS = {
     "encarregado": ("Encarregado de dados (DPO)", {"pessoa.ver", "pessoa.revelar", "lgpd.gerir", "auditoria.ver"}),
 }
 
-# Perfis com acesso privilegiado: MFA obrigatório (Prov. CNJ 213/2026, art. 5º).
-PERFIS_MFA_OBRIGATORIO = {"admin", "oficial"}
 
 
 def pode(usuario, permissao: str) -> bool:

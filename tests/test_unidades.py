@@ -194,3 +194,13 @@ def test_redefinir_senha_pela_linha_de_comando(ambiente, capsys):
     u = um(conectar(config.banco), "SELECT * FROM usuarios WHERE login = 'escrevente'")
     assert seguranca.conferir_senha(nova, u["senha_hash"]) and u["trocar_senha"] == 1 and u["mfa_ativo"] == 0
     assert main(["redefinir-senha", "inexistente"]) == 1
+
+
+def test_mfa_obrigatorio_vale_para_todos_os_perfis(novo_cliente, ambiente):
+    """Roteiro AD-04 (SEG-02): fora da demonstração, até o escrevente é levado a configurar o MFA."""
+    from cartorio.config import config
+    from cartorio.db import conectar
+    conectar(config.banco).execute("UPDATE serventia SET mfa_obrigatorio = 1 WHERE id = 1")
+    c = novo_cliente()
+    c.entrar("escrevente")
+    assert "/mfa/configurar" in str(c.get("/protocolos").url)
