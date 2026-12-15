@@ -86,6 +86,8 @@ ESPECIES: dict[str, dict[str, Especie]] = {
         "De cancelamento de ônus reais (exceto a 1ª)": RI_AV,
         "Vintenária e ônus reais": RI_VINTENARIA,
         "Inteiro teor de escritura ou contrato arquivado": RI_AUXILIAR,
+        "Inteiro teor eletrônico de matrícula (Prov. CNJ 127)": RI_INTEIRO_TEOR,
+        "Certidão de registro no Livro 3 – Auxiliar": RI_AUXILIAR,
     },
 }
 

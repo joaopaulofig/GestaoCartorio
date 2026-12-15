@@ -52,19 +52,19 @@ class Ob:
     indice: str = ""  # atribuição do índice pessoal pesquisado
 
 
-RI3 = ("RI-REG-CV", "RI-AV", "RI-MAT")
+RI3 = ("RI-REG-CV", "RI-AV", "RI-MAT", "RI-REG-OUT", "RI-L3", "RI-PROC")
 
 OBRIGACOES: list[Ob] = [
     # Registro de Imóveis
-    Ob("OB-RI-01", ("RI-REG-CV", "RI-AV"), "Matrícula digitalizada (cópia atual do imóvel) guardada com o protocolo", "documento", "selar", "bloqueia",
+    Ob("OB-RI-01", ("RI-REG-CV", "RI-AV", "RI-REG-OUT", "RI-ENC"), "Matrícula digitalizada (cópia atual do imóvel) guardada com o protocolo", "documento", "selar", "bloqueia",
        item="Matrícula digitalizada", pen="PEN-33"),
     Ob("OB-RI-01b", ("RI-MAT",), "Matrícula ou transcrição de origem digitalizada, guardada com o protocolo", "documento", "selar", "bloqueia",
        item="Matrícula/transcrição de origem digitalizada", pen="PEN-33"),
-    Ob("OB-RI-02", ("RI-REG-CV", "RI-AV"), "Indicador real pesquisado para cada matrícula citada, com o resultado registrado", "indicador_real", "conferencia", "bloqueia",
+    Ob("OB-RI-02", ("RI-REG-CV", "RI-AV", "RI-REG-OUT"), "Indicador real pesquisado para cada matrícula citada, com o resultado registrado", "indicador_real", "conferencia", "bloqueia",
        fundamento=FUND_IND, pen="PEN-34", indice="ri"),
     Ob("OB-RI-03", RI3, "Indicador pessoal pesquisado para cada parte (CPF/CNPJ), com o resultado registrado", "indicador_pessoal", "conferencia", "bloqueia",
        fundamento=FUND_IND, pen="PEN-34", indice="ri"),
-    Ob("OB-RI-04", ("RI-REG-CV", "RI-AV"), "Título (escritura, contrato ou mandado) digitalizado e guardado com o protocolo", "documento", "selar", "alerta",
+    Ob("OB-RI-04", ("RI-REG-CV", "RI-AV", "RI-REG-OUT"), "Título (escritura, contrato ou mandado) digitalizado e guardado com o protocolo", "documento", "selar", "alerta",
        item="Título digitalizado", pen="PEN-33"),
     # Notas
     Ob("OB-NT-01", ("NOT-ESC-CV", "NOT-ESC-DOA", "NOT-PROC", "NOT-INV", "NOT-DIV"), "Índice pessoal de Notas pesquisado para cada parte (atos, procurações e revogações anteriores)",

@@ -194,6 +194,9 @@ CAMPOS_ORCAMENTO = {
     "valor_negocio", "valor_venal", "valor", "valor_ato", "valor_titulo",
     "area_construida", "com_valor", "valor_averbacao", "especie", "zona",
     "quantidade", "folhas", "paginas", "vias", "tipo_certidao",
+    "especie_registro", "valor_base", "area_global", "qtd_lotes", "especie_l3", "valor_declarado", "uso_construcao", "areas_desmembradas",
+    "com_processo", "area_acrescimo", "sem_acrescimo", "qtd_matriculas", "fusao", "procedimento", "qtd_notificacoes", "com_edital",
+    "qtd_diligencias", "via_central", "servico_central",
 }
 
 

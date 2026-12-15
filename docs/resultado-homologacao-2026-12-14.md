@@ -146,3 +146,14 @@ Não executada: depende dos bloqueios B-01 a B-05.
 Estes cinco não foram refeitos clicando no navegador.
 
 **Prenotação única com vários serviços (teste pedido após a terceira passada): FALHA corrigida.** Num protocolo com registro de compra e venda, averbação e certidão, cada serviço que exige prenotação gerava a sua (nº 1 e nº 2 no Livro 1, mesmo título). Agora os serviços do mesmo protocolo compartilham a prenotação já gerada (`fluxo.prenotar`); a taxa 2600103 entra só no primeiro serviço; a certidão não prenota. Teste `test_varios_servicos_do_mesmo_protocolo_compartilham_uma_prenotacao`. O servidor de demonstração precisa ser reiniciado para ter a correção.
+
+## Quarta passada: Tabela de Custas do TJRN 2026 (PDF) e serviços do RI
+
+Detalhe em `docs/tabela-custas-ri-2026.md`.
+
+- A tabela instalada coincide com o PDF em todos os códigos. Faltavam o 2600811 e o 260158404 (incluídos).
+- O catálogo do RI tinha 4 serviços (compra e venda, averbação, matrícula e certidão); a Tabela VI cobra 17 grupos. Foram acrescentados: registro de outros títulos (cessão, divórcio, judicial, sem valor, extinção, incorporação, condomínio horizontal, loteamento), Livro 3, encerramento e fusão de matrículas, procedimentos (usucapião e intimação fiduciária) e central eletrônica; a averbação ganhou desmembramento, retificação, modificação de incorporação e averbação com valor; a certidão ganhou a eletrônica (Prov. CNJ 127) e a do Livro 3.
+- Corrigido o motor: a "variante" pedida agora vence o item sem variante da mesma faixa (construção comercial cobrava o valor da residencial).
+- Teste: `tests/test_tabela_ri.py` confere cada faixa contra o total do PDF; o ISS incide só nos emolumentos.
+- Divergências do próprio PDF: totais dos códigos 2600385 e 2600486 não fecham com as parcelas.
+- Notas (484 itens), Protesto (120), RCPN (14), RTD (43) e RCPJ (16): cada especialidade ganhou o tipo "Outros serviços da tabela de custas" (NOT-TAB, PROT-TAB, RCPN-TAB, RTD-TAB, RCPJ-TAB). Ele lista todo grupo da tabela, pede a base quando o item é por faixa (valor, área, folhas, outorgantes) e a quantidade, e cobra pelo item certo. O teste `test_avulsos_cobram_cada_item_da_tabela_pelo_total_publicado` confere os 677 itens contra o total do PDF. É uma tela única e genérica: não tem passo a passo, checklist nem minuta próprios de cada serviço; os atos que já tinham tela própria (escritura de compra e venda, procuração, nascimento, casamento etc.) continuam como estavam.

@@ -91,7 +91,7 @@ def erros(con, codigo: str, dados: dict, ato_id: int | None = None) -> list[tupl
     """[(campo, mensagem)] dos vínculos inválidos. Vazio quando tudo confere."""
     if codigo in PROTESTO_DERIVADOS:
         return _erros_protesto(con, codigo, dados, ato_id)
-    if codigo in ("RI-REG-CV", "RI-AV"):
+    if codigo in ("RI-REG-CV", "RI-AV", "RI-REG-OUT"):
         return _erros_ri(con, codigo, dados, ato_id)
     if codigo == "RI-NOTA":
         return _erros_prenotacao(con, dados, ato_id, exigir_vigente=False)

@@ -109,8 +109,9 @@ def importar(con, itens: list[dict], versao: str, vigencia: str, fonte: str, hom
 
 def semear_oficial(con) -> None:
     """Instala a tabela TJRN 2026 e encerra a tabela de exemplo da versão 1, se existir."""
-    if not um(con, "SELECT 1 FROM tabela_emolumentos WHERE versao = ? LIMIT 1", tabela_tjrn.VERSAO_2026):
-        importar(con, tabela_tjrn.carregar_2026(), tabela_tjrn.VERSAO_2026, tabela_tjrn.VIGENCIA_2026, tabela_tjrn.FONTE_2026)
+    itens = tabela_tjrn.carregar_2026()
+    if (um(con, "SELECT COUNT(*) n FROM tabela_emolumentos WHERE versao = ?", tabela_tjrn.VERSAO_2026)["n"] or 0) != len(itens):  # inclui códigos acrescentados depois
+        importar(con, itens, tabela_tjrn.VERSAO_2026, tabela_tjrn.VIGENCIA_2026, tabela_tjrn.FONTE_2026)
     con.execute("UPDATE tabela_emolumentos SET vigencia_fim = '2026-03-18' WHERE versao = 'EXEMPLO-2026' AND vigencia_fim IS NULL")
 
 
@@ -131,6 +132,9 @@ def localizar(con, servico: str, base: int | None = None, variante: str = "", re
     # Itens sem variante valem para todos; com variante, a pedida (residencial é o padrão).
     preferida = variante or "residencial"
     com_var = [r for r in linhas if r["variante"] in ("", preferida)] or linhas
+    if variante:  # a variante pedida vence o item sem variante da mesma faixa (ex.: construção comercial x residencial, 2600962)
+        pedidas = {(r["servico"], r["base_min"]) for r in com_var if r["variante"] == variante}
+        com_var = [r for r in com_var if r["variante"] == variante or (r["servico"], r["base_min"]) not in pedidas]
     for r in com_var:
         if r["base_min"] is None:
             if a == b or len(com_var) == 1:

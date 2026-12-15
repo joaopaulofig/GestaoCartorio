@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .. import validacao as v
+from . import ri_outros
 from .base import Campo, Central, Etapa, Requisito, S, TipoAto, campos_pf, centavos, inteiro, maior, medida
 
 LRP = "Lei 6.015/1973 (LRP)"
@@ -98,12 +99,56 @@ registro_cv = TipoAto(
     documento="R-{sequencia}/{matricula}: {texto_registro} Título: {titulo}. Prenotação nº {prenotacao}. Valor: R$ {valor_negocio}.",
 )
 
-def _servico_averbacao(d: dict) -> dict:
-    if d.get("especie") == "Construção":
-        return S("2600962-2601102", medida(d, "area_construida"), status=10, rotulo="Averbação de construção residencial (por área)")
-    if d.get("com_valor") == "Sim":
-        return S("2601437-2601577", centavos(d, "valor_averbacao"), status=10, rotulo="Averbação com valor declarado")
-    return S("2600960", status=10, rotulo="Averbação sem valor declarado")
+ESP_CONSTRUCAO = "Construção"
+ESP_DESM_URB = "Desmembramento de imóvel urbano"
+ESP_DESM_RUR = "Desmembramento de imóvel rural"
+ESP_RET_URB = "Retificação de área de imóvel urbano (com acréscimo)"
+ESP_RET_RUR = "Retificação de área de imóvel rural (com acréscimo)"
+ESP_RET_DEC = "Retificação de área com decréscimo (urbano ou rural)"
+ESP_INCORP = "Modificação de incorporação, loteamento ou condomínio"
+ESP_VALOR = "Com valor declarado (consolidação da propriedade, extinção de dívida, aditivo, portabilidade, fusão/cisão)"
+ESPECIES_AV = ["Construção", "Casamento / divórcio / óbito", "Cancelamento de ônus", "Alteração de denominação/logradouro", ESP_DESM_URB, ESP_DESM_RUR,
+               ESP_RET_URB, ESP_RET_RUR, ESP_RET_DEC, ESP_INCORP, ESP_VALOR, "Outra"]
+ESP_TEXTO_LIVRE = (ESP_DESM_URB, ESP_DESM_RUR, ESP_RET_URB, ESP_RET_RUR, ESP_RET_DEC, ESP_INCORP, ESP_VALOR, "Outra")
+
+
+def _servicos_averbacao(d: dict) -> list[dict]:
+    """Tabela VI-D: a espécie escolhe o item; construção e desmembramentos cobram por área (cada lote ou gleba à parte, sem a remanescente)."""
+    e = d.get("especie")
+    if e == ESP_CONSTRUCAO:
+        com = d.get("uso_construcao") == "Comercial"  # no JSON da tabela o bloco comercial do 2600962 é a variante "v2"
+        return [S("2600962-2601102", medida(d, "area_construida"), status=10, variante="v2" if com else "",
+                  rotulo=f"Averbação de construção {'comercial' if com else 'residencial'} (por área)")]
+    if e == ESP_DESM_URB:
+        return [S("2601103-2601243", a, status=10, rotulo="Desmembramento de imóvel urbano (por lote)") for a in ri_outros.lista_de_medidas(d.get("areas_desmembradas"))] \
+            or [S("2601103-2601243", None, status=10, rotulo="Desmembramento de imóvel urbano (por lote)")]
+    if e == ESP_DESM_RUR:
+        lista = [S("2601244-2601268", a, status=10, rotulo="Desmembramento de imóvel rural (por gleba)") for a in ri_outros.lista_de_medidas(d.get("areas_desmembradas"))] \
+            or [S("2601244-2601268", None, status=10, rotulo="Desmembramento de imóvel rural (por gleba)")]
+        if d.get("com_processo") == "Sim":
+            lista.append(S("2601269", status=10, rotulo="Pelo processo de desmembramento rural, além da diligência"))
+        return lista
+    if e == ESP_RET_URB:
+        return [S("2601270-2601410", medida(d, "area_acrescimo"), status=10, rotulo="Retificação de área urbana, com acréscimo (sobre a área acrescida)")]
+    if e == ESP_RET_RUR:
+        return [S("2601411-2601435", medida(d, "area_acrescimo"), status=10, rotulo="Retificação de área rural, com acréscimo (sobre a área acrescida)")]
+    if e == ESP_RET_DEC:
+        return [S("2601436", status=10, rotulo="Retificação com decréscimo de área")]
+    if e == ESP_INCORP:
+        return [S("2600961", status=10, rotulo="Modificação no processo de incorporação, condomínio ou loteamento")]
+    if e == ESP_VALOR or d.get("com_valor") == "Sim":
+        # nota 1 da Tabela D-VIII: aditivo sem acréscimo de valor fica na faixa mínima (centavo 1 cai na primeira faixa)
+        return [S("2601437-2601577", centavos(d, "valor_averbacao") or (1 if d.get("sem_acrescimo") == "Sim" else None), status=10, rotulo="Averbação com valor declarado")]
+    return [S("2600960", status=10, rotulo="Averbação sem valor declarado")]
+
+
+def _regra_averbacao(d: dict) -> list[str]:
+    e = d.get("especie")
+    if (e == ESP_VALOR or d.get("com_valor") == "Sim") and not (d.get("valor_averbacao") or "").strip() and d.get("sem_acrescimo") != "Sim":
+        return ["Informe o valor declarado da averbação (ou marque aditivo sem acréscimo de valor)"]
+    if e in (ESP_DESM_URB, ESP_DESM_RUR) and not ri_outros.lista_de_medidas(d.get("areas_desmembradas")):
+        return ["Informe a área de cada lote ou gleba desmembrada"]
+    return []
 
 
 averbacao = TipoAto(
@@ -111,7 +156,8 @@ averbacao = TipoAto(
     descricao="Averbação (AV): construção, casamento/divórcio, cancelamento de ônus, alteração de dados etc.",
     fundamento=f"{LRP}, arts. 167, II, 246 e seguintes; {CN_RN}, arts. 291 e 298 a 300; Tabela TJRN 2600960, 2600962 a 2601102 e 2601437 a 2601577",
     emolumento="2600960", livro="RI-LIVRO2", partes=("interessado_doc",), gratuidades=[5],
-    servicos=lambda d: [_servico_averbacao(d)],
+    servicos=_servicos_averbacao,
+    regra_final=lambda d: _regra_averbacao(d),
     objeto="Parte interessada: {interessado}; tipo da averbação: AV-{sequencia}; aquisição de imóvel rural por estrangeiro: Não",
     referencia=("RI-PREN", "prenotacao"),
     centrais=[Central("ONR", "Atualização SREI", "conforme ITN do ONR")],
@@ -119,15 +165,23 @@ averbacao = TipoAto(
         Etapa("Averbação", "", [
             Campo("prenotacao", "Nº da prenotação", "numero"),
             Campo("matricula", "Nº da matrícula", "matricula"),
-            Campo("especie", "Espécie", "opcoes", opcoes=["Construção", "Casamento / divórcio / óbito", "Cancelamento de ônus", "Alteração de denominação/logradouro", "Outra"]),
+            Campo("especie", "Espécie", "opcoes", opcoes=ESPECIES_AV),
             Campo("interessado", "Proprietário ou parte interessada (nome)", largura="inteira"),
             Campo("interessado_doc", "CPF/CNPJ do interessado", "doc", pessoal=True),
-            Campo("area_construida", "Área construída (m²)", quando=("especie", "Construção"), ajuda="A tabela cobra a construção residencial por área"),
-            Campo("com_valor", "A averbação tem valor declarado?", "sim_nao", quando=("especie", ("Cancelamento de ônus", "Outra"))),
-            Campo("valor_averbacao", "Valor declarado (R$)", "dinheiro", quando=("com_valor", "Sim")),
+            Campo("uso_construcao", "Uso da construção", "opcoes", opcoes=["Residencial", "Comercial"], quando=("especie", "Construção")),
+            Campo("area_construida", "Área construída (m²)", quando=("especie", "Construção"), ajuda="A tabela cobra a construção por área, residencial ou comercial"),
+            Campo("areas_desmembradas", "Área de cada lote ou gleba desmembrada (uma por linha ou separadas por ;), sem a remanescente",
+                  "area", largura="inteira", quando=("especie", (ESP_DESM_URB, ESP_DESM_RUR)), ajuda="Urbano em m²; rural em hectares. Cada área é cobrada à parte"),
+            Campo("com_processo", "Há processo a cobrar, além da diligência? (desmembramento rural)", "sim_nao", quando=("especie", ESP_DESM_RUR)),
+            Campo("area_acrescimo", "Área acrescida (m² no urbano, hectares no rural)", quando=("especie", (ESP_RET_URB, ESP_RET_RUR)),
+                  ajuda="A tabela cobra sobre a área que acresce ao imóvel"),
+            Campo("com_valor", "A averbação tem valor declarado?", "sim_nao", quando=("especie", ("Cancelamento de ônus", "Outra", ESP_VALOR))),
+            Campo("sem_acrescimo", "Aditivo sem acréscimo de valor? (cobra a faixa mínima)", "sim_nao", quando=("especie", ESP_VALOR),
+                  ajuda="Nota 1 da Tabela D-VIII: nos aditivos a base é o que exceder o valor do contrato aditado"),
+            Campo("valor_averbacao", "Valor declarado (R$)", "dinheiro", quando=("com_valor", "Sim"), obrigatorio=False),
             Campo("habite_se", "Nº do habite-se", quando=("especie", "Construção")),
             Campo("cnd_inss", "CND de obra (CNO/SERO) ou dispensa legal", quando=("especie", "Construção")),
-            Campo("texto_averbacao", "Texto da averbação (AV)", "area", largura="inteira", quando=("especie", "Outra")),
+            Campo("texto_averbacao", "Texto da averbação (AV)", "area", largura="inteira", quando=("especie", ESP_TEXTO_LIVRE)),
         ], [
             Requisito("documento_habil", "Documento hábil à averbação apresentado", f"{LRP}, art. 246"),
             Requisito("construcao_docs", "Habite-se e regularidade previdenciária da obra", "Lei 8.212/1991, art. 47, II; LRP, art. 247-A",
@@ -193,6 +247,8 @@ CERTIDOES_RI = {
     "De cancelamento de ônus reais (exceto a 1ª)": "2601581",
     "Vintenária e ônus reais": "2601582",
     "Inteiro teor de escritura ou contrato arquivado": "2601584",
+    "Inteiro teor eletrônico de matrícula (Prov. CNJ 127)": "260158404",
+    "Certidão de registro no Livro 3 – Auxiliar": "2600959",
 }
 
 
@@ -236,7 +292,7 @@ certidao_ri = TipoAto(
     documento="CERTIFICO que a matrícula nº {matricula} foi reproduzida em {tipo_certidao}, conforme os assentamentos desta serventia.",
 )
 
-TIPOS = [prenotacao, registro_cv, averbacao, abertura_matricula, nota_devolutiva, certidao_ri]
+TIPOS = [prenotacao, registro_cv, averbacao, abertura_matricula, nota_devolutiva, certidao_ri] + ri_outros.TIPOS
 
 
 # ---- minutas padronizadas com cláusulas selecionáveis (cartorio/catalogo/clausulas.py)
