@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import re
+import urllib.error
 import urllib.request
 from datetime import date
 
@@ -99,8 +100,11 @@ def pendencias(serv, substitutos: list | None = None) -> list[str]:
 
 def _http(url: str, timeout: int = 15):
     req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "sistema-cartorario"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (URL fixa do CNJ)
-        return r.status, r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (URL fixa do CNJ)
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:  # 401/403/5xx: devolve o código para a mensagem certa
+        return e.code, b""
 
 
 def _achar(d: dict, *chaves):
@@ -156,6 +160,8 @@ def consultar_cns(cns: str, transporte=None) -> tuple[bool, dict | str]:
     except Exception as e:  # rede bloqueada, DNS, TLS, tempo esgotado
         return False, f"Não foi possível consultar o Justiça Aberta ({type(e).__name__}). Preencha à mão e confira no portal."
     if status != 200:
+        if status in (401, 403):
+            return False, f"O Justiça Aberta exige login para consultar (HTTP {status}). Abra o portal, copie a ficha e use \"Importar JSON\", ou preencha à mão."
         return False, f"O Justiça Aberta respondeu HTTP {status}. Preencha à mão e confira no portal."
     try:
         campos = mapear_resposta(json.loads(corpo.decode("utf-8")))
