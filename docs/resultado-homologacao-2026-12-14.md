@@ -132,3 +132,15 @@ Não executada: depende dos bloqueios B-01 a B-05.
 ## Situação
 
 **Não homologado.** Há decisões em aberto, casos NT e bloqueios B-01 a B-05.
+
+## Terceira passada (RI-04, RI-10, BA-07, BA-08, BA-10)
+
+| # | Resultado | Como foi verificado |
+|---|---|---|
+| RI-04 | **FALHA corrigida** | O vínculo recusava qualquer segundo registro de compra e venda sob a mesma prenotação. Agora só recusa o mesmo título na mesma matrícula (`cartorio/vinculos.py`). Teste `test_ri04_...` em `tests/test_vinculos.py`. Falta conferir na tela com o fluxo de várias matrículas. |
+| RI-10 | OK | Teste `test_ri10_livro1_virada_de_folha_300`: com o contador em 298, as prenotações saem 299 (1/299), 300 (1/300), 301 (2/1) e 302 (2/2). |
+| BA-07 | OK (teste automático) | `test_balcao_completo`: termo de comparecimento aguardando assinatura, e o atendimento só encerra depois da digitalização. |
+| BA-08 | OK (teste automático) | O mesmo teste agora confere que placa, RENAVAM e nº do CRLV/ATPV-e ficam gravados no ato; sem o CRLV a tela recusa. |
+| BA-10 | OK (teste automático) | Encerrar sem digitalizar é recusado ("Digitalize os documentos reconhecidos antes de encerrar"); com o PDF, encerra. |
+
+Estes cinco não foram refeitos clicando no navegador.

@@ -164,8 +164,9 @@ def _erros_ri(con, codigo: str, dados: dict, ato_id: int | None) -> list[tuple[s
     num = str(dados.get("prenotacao") or "").strip()
     if num and codigo == "RI-REG-CV" and not out:
         for r in todos(con, "SELECT * FROM atos WHERE tipo = 'RI-REG-CV' AND situacao = 'selado' AND id != ?", ato_id or 0):
-            if str(_dados(r).get("prenotacao") or "").strip() == num:
-                out.append(("prenotacao", f"A prenotação nº {num} já gerou o registro nº {r['numero_ato']} (matrícula {_dados(r).get('matricula')})."))
+            # RI-04: uma prenotação pode gerar vários registros (várias escrituras/herdeiros); só repetir a mesma matrícula é recusado
+            if str(_dados(r).get("prenotacao") or "").strip() == num and _digitos(_dados(r).get("matricula")) == _digitos(dados.get("matricula")):
+                out.append(("prenotacao", f"A prenotação nº {num} já gerou o registro nº {r['numero_ato']} na matrícula {_dados(r).get('matricula')}."))
                 break
     mat_num = _digitos(dados.get("matricula"))
     if mat_num:

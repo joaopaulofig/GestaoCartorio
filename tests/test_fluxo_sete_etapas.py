@@ -400,3 +400,26 @@ def test_devolucao_recusada_nao_apaga_a_etapa_4(cliente):
     with pytest.raises(servicos.ErroFluxo):
         servicos.devolver(con, oficial, aid, "x")  # motivo curto: recusado
     assert con.execute("SELECT etapa4_em FROM fluxo WHERE procedimento_id = ?", (pid,)).fetchone()["etapa4_em"]
+
+
+def test_ri10_livro1_virada_de_folha_300(cliente):
+    """RI-10: Livro 1 com 300 folhas por volume; a prenotação 301 abre o volume 2, folha 1 (numeração contínua)."""
+    cliente.entrar("oficial")
+    con = _banco()
+    con.execute("INSERT INTO numeracao(chave, valor) VALUES ('RI-LIVRO1', 298) ON CONFLICT(chave) DO UPDATE SET valor = 298")
+    con.commit()
+    con.close()
+    obtido = []
+    for _ in range(4):
+        aid = _abrir(cliente, "ri", "RI-REG-CV")
+        pid = _proc(cliente, aid)
+        con = _banco()
+        con.execute("UPDATE protocolos SET descricao = 'Escritura de compra e venda para registro'")
+        con.commit()
+        con.close()
+        assert "Etapa 1 concluída" in _msg(cliente.post(f"/procedimentos/{pid}/fluxo/1/concluir"))
+        con = _banco()
+        p = con.execute("SELECT livro, folha, numero_ato FROM atos WHERE tipo = 'RI-PREN' ORDER BY id DESC LIMIT 1").fetchone()
+        obtido.append((p["numero_ato"], p["livro"], p["folha"]))
+        con.close()
+    assert obtido == [("299", "1", "299"), ("300", "1", "300"), ("301", "2", "1"), ("302", "2", "2")]
