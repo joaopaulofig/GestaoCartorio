@@ -177,3 +177,7 @@ Instalação nova e vazia (banco separado, sem `--demo`), porta 8022.
 | AD-08 | **OK.** Instalação nova nasce com segregação "conferência" (conferido na configuração); quem redigiu não confere (teste `test_selar_escritura_exige_leitura_e_segregacao`). |
 
 As decisões de 12/12 estavam só em `versao-pr19`. Foram portadas por mesclagem manual, sem reverter as correções desta branch: expediente e assinatura do oficial, indicadores só alertam, repasse em 5 dias, uma prenotação com vários registros, permissões individuais, credenciais das centrais, ISS no valor do serviço da NFS-e, prazo das certidões do RI contado do pagamento. Suíte: 270 passaram.
+
+### B-03 (lavratura do protesto "0 serviço"): sem cobrança nova
+
+A Tabela TJRN tem um único item para o título (2100101 a 2100211, faixa pelo valor): "apresentado para protesto, sustação ou desistência". Ele já é cobrado no apontamento (ou postergado, quando o apresentante não adianta). Não existe item separado de lavratura; cobrar a faixa de novo na lavratura seria cobrança em dobro. O comportamento atual, sem serviço e sem selo próprio na lavratura (o selo do apontamento vai ao status 23), está de acordo com a tabela. Decisão pendente do oficial apenas se quiser outra interpretação.
