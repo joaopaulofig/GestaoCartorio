@@ -181,3 +181,15 @@ As decisões de 12/12 estavam só em `versao-pr19`. Foram portadas por mesclagem
 ### B-03 (lavratura do protesto "0 serviço"): sem cobrança nova
 
 A Tabela TJRN tem um único item para o título (2100101 a 2100211, faixa pelo valor): "apresentado para protesto, sustação ou desistência". Ele já é cobrado no apontamento (ou postergado, quando o apresentante não adianta). Não existe item separado de lavratura; cobrar a faixa de novo na lavratura seria cobrança em dobro. O comportamento atual, sem serviço e sem selo próprio na lavratura (o selo do apontamento vai ao status 23), está de acordo com a tabela. Decisão pendente do oficial apenas se quiser outra interpretação.
+
+## Sétima passada: itens refeitos contra o servidor em execução
+
+| Item | Resultado |
+|---|---|
+| RI-04 | **OK.** Dois registros sob a mesma prenotação nº 8, na mesma matrícula, foram conferidos; R-5 e R-6 registrados (o segundo só depois de o transmitente ser o novo titular, por causa da continuidade, LRP arts. 195 e 237). |
+| RI-10 | **OK.** Em cópia do banco, contador em 298: prenotações 299 (L1/f.299), 300 (L1/f.300), 301 (L2/f.1) e 302 (L2/f.2). |
+| BA-07 | **OK.** Termo de comparecimento impresso, assinado e digitalizado antes de concluir a autenticidade. |
+| BA-08 | **OK.** Placa, RENAVAM e CRLV/ATPV-e gravados no ato do veículo. |
+| BA-10 | **OK.** O atendimento não encerra sem a digitalização dos documentos reconhecidos. |
+
+As chamadas foram feitas por script contra as rotas das telas; o resultado foi aberto no navegador. RI-10 e balcão rodaram numa cópia do `treinamento.db`.
