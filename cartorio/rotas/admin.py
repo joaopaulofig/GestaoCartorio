@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -20,7 +21,7 @@ from ..web import con_de, exigir, form_de, ip_de, pagina, voltar
 router = APIRouter()
 
 CAMPOS_SERV = ["nome", "cns", "municipio", "encarregado_nome", "encarregado_email",
-               "classe_prov213", "url_validacao_selo"]
+               "classe_prov213", "url_validacao_selo", "expediente_inicio", "expediente_fim", "edital_site"]
 
 
 @router.get("/admin")
@@ -53,6 +54,14 @@ async def serventia_salvar(request: Request):
                                                 "(LC 116/2003, arts. 8º e 8º-A)")
     if vals["cns"] and len(selos.cns_digitos(vals["cns"])) != 6:
         return voltar("/admin/serventia", erro="CNS inválido: use o formato 00.000-0 (6 dígitos)")
+    atual = um(con, "SELECT expediente_inicio, expediente_fim FROM serventia WHERE id = 1")
+    for c_ in ("expediente_inicio", "expediente_fim"):
+        v_ = (f.get(c_) or "").strip() or atual[c_]
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v_):
+            return voltar("/admin/serventia", erro="Informe o horário de expediente no formato HH:MM (ex.: 08:00 e 17:00).")
+        vals[c_] = v_
+    if vals["expediente_fim"] <= vals["expediente_inicio"]:
+        return voltar("/admin/serventia", erro="O fim do expediente deve ser depois do início.")
     ambiente = f.get("siex_ambiente") if f.get("siex_ambiente") in siex.AMBIENTES else "simulado"
     login = (f.get("siex_login") or "").strip()[:80]
     senha_nova = f.get("siex_senha") or ""
@@ -143,8 +152,13 @@ async def alterar_usuario(request: Request, uid: int):
         if f.get("perfil") not in seguranca.PERFIS:
             return voltar("/admin/usuarios", erro="Perfil inválido")
         atr = ",".join(a for a in catalogo.ATRIBUICOES if f.get(f"atr_{a}") == "1")
-        con.execute("UPDATE usuarios SET perfil = ?, atribuicoes = ? WHERE id = ?", (f["perfil"], atr, uid))
-        msg = "Perfil atualizado."
+        base = seguranca.PERFIS[f["perfil"]][1]
+        # caixas marcadas = permissões efetivas; a diferença para o perfil vira "adicional" ou "retirada" do usuário
+        marcadas = {k for k in seguranca.PERMISSOES if f.get(f"perm_{k}") == "1"} if f.get("perm_enviado") == "1" else set(base)
+        mais = ",".join(sorted(marcadas - base))
+        menos = ",".join(sorted(base - marcadas))
+        con.execute("UPDATE usuarios SET perfil = ?, atribuicoes = ?, permissoes_mais = ?, permissoes_menos = ? WHERE id = ?", (f["perfil"], atr, mais, menos, uid))
+        msg = "Perfil e permissões atualizados."
     else:
         return voltar("/admin/usuarios", erro="Ação inválida")
     auditoria.registrar(con, f"admin.usuario_{acao}", u, "usuario", uid, {"perfil": f.get("perfil")}, ip_de(request))

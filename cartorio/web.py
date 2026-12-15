@@ -244,7 +244,7 @@ def criar_app(caminho_banco: Path | None = None) -> FastAPI:
                         if u["trocar_senha"] and not caminho.startswith(ROTAS_SEM_TROCA + ("/static",)):
                             return RedirectResponse("/trocar-senha", status_code=303)
                         serv = servicos.serventia(con)
-                        precisa_mfa = serv["mfa_obrigatorio"] and not u["mfa_ativo"]
+                        precisa_mfa = serv["mfa_obrigatorio"] and u["perfil"] in seguranca.PERFIS_MFA_OBRIGATORIO and not u["mfa_ativo"]
                         if precisa_mfa and not u["trocar_senha"] and not caminho.startswith(ROTAS_SEM_TROCA + ("/static",)):
                             return RedirectResponse("/mfa/configurar?obrigatorio=1", status_code=303)
             exigida = competencias.competencia_da_rota(request.url.path) if request.state.usuario else None

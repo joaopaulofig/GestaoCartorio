@@ -18,6 +18,13 @@
   <div class="campo metade"><label>Classe no Prov. CNJ 213/2026</label><select name="classe_prov213">{% for c in ["1","2","3"] %}<option {{ "selected" if serventia.classe_prov213 == c }}>{{ c }}</option>{% endfor %}</select></div>
   <div class="campo metade"><label>Endereço de validação do selo impresso nos documentos</label><input name="url_validacao_selo" value="{{ serventia.url_validacao_selo }}" placeholder="portal do TJRN (SIEX)"></div>
 </div>
+<h3>Expediente e edital</h3>
+<p class="suave">O termo de encerramento do dia (Livro 1 do RI) só pode ser lavrado depois do fim do expediente e é assinado pelo oficial ou substituto.</p>
+<div class="campos">
+  <div class="campo terco"><label>Início do expediente</label><input name="expediente_inicio" value="{{ serventia.expediente_inicio }}" placeholder="08:00" pattern="[0-2][0-9]:[0-5][0-9]"></div>
+  <div class="campo terco"><label>Fim do expediente (encerramento do dia)</label><input name="expediente_fim" value="{{ serventia.expediente_fim }}" placeholder="17:00" pattern="[0-2][0-9]:[0-5][0-9]"></div>
+  <div class="campo terco"><label>Site de publicação do edital eletrônico</label><input name="edital_site" value="{{ serventia.edital_site }}" placeholder="https://..."></div>
+</div>
 <h3>SIEX – Selo Digital do TJRN</h3>
 <p class="suave">Login e senha de acesso ao SIEX da serventia, fornecidos pelo TJRN (chamado via Agile). Use primeiro a homologação para testar.</p>
 <div class="campos">

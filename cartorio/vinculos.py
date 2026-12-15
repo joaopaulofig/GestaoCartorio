@@ -161,13 +161,7 @@ def _titular_ok(proprietarios: str, cpf_transmitente: str) -> bool | None:
 
 def _erros_ri(con, codigo: str, dados: dict, ato_id: int | None) -> list[tuple[str, str]]:
     out = _erros_prenotacao(con, dados, ato_id)
-    num = str(dados.get("prenotacao") or "").strip()
-    if num and codigo == "RI-REG-CV" and not out:
-        for r in todos(con, "SELECT * FROM atos WHERE tipo = 'RI-REG-CV' AND situacao = 'selado' AND id != ?", ato_id or 0):
-            # RI-04: uma prenotação pode gerar vários registros (várias escrituras/herdeiros); só repetir a mesma matrícula é recusado
-            if str(_dados(r).get("prenotacao") or "").strip() == num and _digitos(_dados(r).get("matricula")) == _digitos(dados.get("matricula")):
-                out.append(("prenotacao", f"A prenotação nº {num} já gerou o registro nº {r['numero_ato']} na matrícula {_dados(r).get('matricula')}."))
-                break
+    # Decisão do oficial (12/12/2026): uma prenotação pode gerar mais de um registro (várias escrituras, herdeiros).
     mat_num = _digitos(dados.get("matricula"))
     if mat_num:
         mat = um(con, "SELECT * FROM matriculas WHERE numero = ?", int(mat_num))
