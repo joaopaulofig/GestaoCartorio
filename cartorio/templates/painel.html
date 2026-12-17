@@ -14,7 +14,7 @@
 </div>
 <div class="grade kpis" style="margin:14px 0">
   <a class="kpi {{ 'alerta' if ind.conferencia }}" href="#aba-filas"><span>Aguardando conferência</span><b>{{ ind.conferencia }}</b></a>
-  <a class="kpi {{ 'alerta' if ind.pagamento }}" href="/caixa"><span>Aguardando pagamento</span><b>{{ ind.pagamento }}</b></a>
+  <a class="kpi {{ 'alerta' if ind.pagamento }}" {% if pode("caixa.operar") %}href="/caixa"{% endif %}><span>Aguardando pagamento</span><b>{{ ind.pagamento }}</b></a>
   <a class="kpi {{ 'ok' if ind.selar }}" href="#aba-filas"><span>Prontos para selar</span><b>{{ ind.selar }}</b></a>
   <a class="kpi" href="#aba-andamento"><span>Atos selados hoje</span><b>{{ ind.selados_hoje }}</b></a>
   {% if pode("integracao.ver") %}<a class="kpi {{ 'alerta' if ind.integracoes_pendentes }}" href="/integracoes"><span>Centrais: itens a acompanhar</span><b>{{ ind.integracoes_pendentes }}</b></a>{% endif %}
@@ -29,7 +29,7 @@
 
 <section data-aba="resumo">
 <div class="modulos">
-  {% for c in por_competencia %}
+  {% for c in (por_competencia if pode("protocolo.ver") else []) %}
   <div class="modulo cartao-competencia">
     <a class="cabeca" href="/modulo/{{ c.chave }}"><span class="icone">{{ icone(c.info[2]) }}</span><span><b>{{ c.info[0] }}</b><small class="suave">{{ c.info[1] }}</small></span></a>
     <small class="suave">{{ c.abertos }} aberto(s) · {{ c.conferencia }} p/ conferir · {{ c.selar }} p/ selar · {{ c.selados_hoje }} selado(s) hoje</small>
@@ -39,7 +39,7 @@
       <a class="botao secundario" href="/consultas/{{ c.chave }}">Consultar</a>
     </div>
   </div>
-  {% else %}<p class="suave">Nenhuma competência habilitada para o seu usuário. Fale com quem administra o sistema.</p>
+  {% else %}<p class="suave">{% if pode("protocolo.ver") %}Nenhuma competência habilitada para o seu usuário. Fale com quem administra o sistema.{% else %}O seu perfil não trabalha com atos.{% endif %}</p>
   {% endfor %}
 </div>
 </section>

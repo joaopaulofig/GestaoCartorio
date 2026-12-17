@@ -345,3 +345,24 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+
+// Entrada: se o servidor recusar, devolve o que foi digitado em vez de abrir o formulário vazio.
+document.addEventListener("DOMContentLoaded", function () {
+  if (location.pathname.indexOf("/entrada/") !== 0) { // LGPD: CPF e contato não ficam guardados depois que a entrada passa
+    Object.keys(sessionStorage).forEach(function (k) { if (k.indexOf("entrada:") === 0) sessionStorage.removeItem(k); });
+    return;
+  }
+  var campo = document.querySelector('[name="apresentante_nome"]');
+  if (!campo || !campo.form) return;
+  var form = campo.form, chave = "entrada:" + location.pathname;
+  if (location.search.indexOf("erro=") > -1) {
+    JSON.parse(sessionStorage.getItem(chave) || "[]").forEach(function (par) {
+      var el = form.elements[par[0]];
+      if (el && par[0] !== "csrf" && par[0] !== "tipo") el.value = par[1];
+    });
+  }
+  sessionStorage.removeItem(chave);
+  form.addEventListener("submit", function () {
+    sessionStorage.setItem(chave, JSON.stringify(Array.from(new FormData(form).entries())));
+  });
+});

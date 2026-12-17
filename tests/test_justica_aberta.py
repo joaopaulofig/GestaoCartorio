@@ -61,3 +61,9 @@ def test_tela_salvar_conferir_e_importar(cliente):
     assert "registrado" in r.text
     r = cliente.get("/admin/justica-aberta/produtividade.csv?ref=2026-S1")
     assert r.status_code == 200 and "Tabelionato de Notas" in r.text
+
+
+def test_consulta_com_login_exigido_orienta_o_usuario():
+    from cartorio.integracoes import justica_aberta as ja
+    ok, msg = ja.consultar_cns("09.382-3", transporte=lambda url: (401, b'{"login":true}'))
+    assert not ok and "exige login" in msg and "Importar JSON" in msg

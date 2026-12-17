@@ -97,7 +97,7 @@ def test_nenhum_campo_unico_de_filiacao():
                 assert "filiacao" not in c.nome or c.nome == "rav_tipo_filiacao", (cod, c.nome)
                 assert not re.search(r"(?i)filia[cç][aã]o", c.rotulo) or c.nome == "rav_tipo_filiacao", (cod, c.rotulo)
     for html in (RAIZ / "templates").rglob("*.html"):
-        assert 'name="filiacao"' not in html.read_text(), html
+        assert 'name="filiacao"' not in html.read_text(encoding="utf-8"), html
 
 
 def test_registro_civil_separa_pais_e_avos():

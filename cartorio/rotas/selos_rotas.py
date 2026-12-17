@@ -131,7 +131,7 @@ async def cancelar_selo(request: Request, codigo: str):
     u = exigir(request, "selo.gerir")
     f = await form_de(request)
     s = um(con, "SELECT * FROM selos WHERE codigo = ?", codigo.upper())
-    motivo = int(f.get("motivo") or 1)
+    motivo = int(f["motivo"]) if (f.get("motivo") or "").isdigit() else 0 if f.get("motivo") else 1
     descricao = (f.get("descricao") or "").strip()
     if not s or s["situacao"] == "cancelado":
         return voltar("/selos", erro="Selo inexistente ou já cancelado")

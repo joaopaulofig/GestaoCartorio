@@ -1,7 +1,7 @@
 """Catálogo de atos por atribuição."""
 from __future__ import annotations
 
-from . import balcao, notas, protesto, rcpn, ri, rtd_rcpj
+from . import atos_extra, avulsos, balcao, notas, protesto, rcpn, ri, rtd_rcpj
 from .base import VERSAO_CATALOGO, TipoAto  # noqa: F401
 
 ATRIBUICOES = {
@@ -13,7 +13,7 @@ ATRIBUICOES = {
     "rcpj": ("Registro Civil de Pessoas Jurídicas", "Associações, fundações e sociedades simples", "predio"),
 }
 
-_TODOS = notas.TIPOS + ri.TIPOS + rcpn.TIPOS + protesto.TIPOS + rtd_rcpj.TIPOS_RTD + rtd_rcpj.TIPOS_RCPJ
+_TODOS = notas.TIPOS + ri.TIPOS + rcpn.TIPOS + protesto.TIPOS + rtd_rcpj.TIPOS_RTD + rtd_rcpj.TIPOS_RCPJ + avulsos.TIPOS + atos_extra.TIPOS
 TIPOS: dict[str, TipoAto] = {t.codigo: t for t in _TODOS}
 assert len(TIPOS) == len(_TODOS), "código de ato duplicado no catálogo"
 # Atos do balcão de firmas e autenticações: criados pelo próprio balcão, sem passo a passo.

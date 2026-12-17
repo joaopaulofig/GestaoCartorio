@@ -410,7 +410,7 @@ COLUNAS_V2 = {
         "nfse_serie": "TEXT NOT NULL DEFAULT '1'",
         "nfse_ctribnac": "TEXT NOT NULL DEFAULT '210101'",
         "nfse_nbs": "TEXT NOT NULL DEFAULT ''",
-        "nfse_destacar_ibscbs": "INTEGER NOT NULL DEFAULT 1",
+        "nfse_destacar_ibscbs": "INTEGER NOT NULL DEFAULT 0",
         "nfse_ibs_pct": "REAL NOT NULL DEFAULT 0.1",
         "nfse_cbs_pct": "REAL NOT NULL DEFAULT 0.9",
         "tec_cnpj": "TEXT NOT NULL DEFAULT ''",
@@ -420,7 +420,7 @@ COLUNAS_V2 = {
         "tec_contato": "TEXT NOT NULL DEFAULT ''",
         "livro_ano_abertura": "TEXT NOT NULL DEFAULT ''",
         "prazo_retirada_dias": "INTEGER NOT NULL DEFAULT 30",
-        "repasse_dias_uteis": "INTEGER NOT NULL DEFAULT 1",
+        "repasse_dias_uteis": "INTEGER NOT NULL DEFAULT 5",
         "notif_max_tentativas": "INTEGER NOT NULL DEFAULT 3",
         "edital_oposicao_dias": "INTEGER NOT NULL DEFAULT 15",
         "habilitacao_validade_dias": "INTEGER NOT NULL DEFAULT 90",
@@ -435,6 +435,10 @@ COLUNAS_V2 = {
         "par_segregacao_funcoes": "TEXT NOT NULL DEFAULT 'conferencia'",
         "par_traslado": "TEXT NOT NULL DEFAULT 'tabela'",
         # fluxo único em 7 etapas (cartorio/fluxo.py)
+        # decisões do oficial em 12/12/2026 (docs/decisoes-oficial-2026-12-12.md)
+        "expediente_inicio": "TEXT NOT NULL DEFAULT '08:00'",
+        "expediente_fim": "TEXT NOT NULL DEFAULT '17:00'",
+        "edital_site": "TEXT NOT NULL DEFAULT ''",
         "par_fluxo_sete_etapas": "TEXT NOT NULL DEFAULT 'obrigatorio'",
         "par_linhas_folha": "TEXT NOT NULL DEFAULT '40'",
         "par_colunas_linha": "TEXT NOT NULL DEFAULT '90'",
@@ -459,6 +463,10 @@ COLUNAS_V2 = {
         "ja_conferido_em": "TEXT NOT NULL DEFAULT ''",
         "ja_conferido_por": "TEXT NOT NULL DEFAULT ''",
         "ja_ultima_consulta": "TEXT NOT NULL DEFAULT ''",
+    },
+    "usuarios": {
+        "permissoes_mais": "TEXT NOT NULL DEFAULT ''",
+        "permissoes_menos": "TEXT NOT NULL DEFAULT ''",
     },
     "tabela_emolumentos": {
         "servico": "TEXT NOT NULL DEFAULT ''",
@@ -1021,6 +1029,14 @@ CREATE TABLE IF NOT EXISTS assinaturas (
     assinatura TEXT NOT NULL,
     assinada_por INTEGER,
     assinada_em TEXT NOT NULL
+);
+-- credenciais das centrais cadastradas na tela (cifradas com a chave local; o ambiente do sistema continua valendo primeiro)
+CREATE TABLE IF NOT EXISTS credenciais_centrais (
+    sigla TEXT NOT NULL,
+    campo TEXT NOT NULL,
+    valor TEXT NOT NULL DEFAULT '',
+    atualizado_em TEXT NOT NULL,
+    PRIMARY KEY (sigla, campo)
 );
 CREATE TABLE IF NOT EXISTS centrais_config (
     sigla TEXT PRIMARY KEY,

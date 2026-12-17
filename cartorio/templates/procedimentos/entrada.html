@@ -163,9 +163,9 @@
     {% elif atribuicao == "notas" %}
       <div class="campo inteira"><label for="ent_desc" class="obrigatorio">Objeto do ato notarial</label><input id="ent_desc" name="descricao" maxlength="300" placeholder="Ex.: Escritura de compra e venda de imóvel urbano"></div>
       <div class="campo quarto"><label for="nt_dil">Diligência externa?</label><select id="nt_dil" name="diligencia_externa"><option value="Não">Não</option><option value="Sim">Sim</option></select></div>
-      <div class="campo quarto"><label for="nt_liv">Livro de origem (se traslado/revog.)</label><input id="nt_liv" name="titulo_livro" autocomplete="off"></div>
-      <div class="campo quarto"><label for="nt_fl">Folha de origem</label><input id="nt_fl" name="titulo_folha" autocomplete="off"></div>
-      <div class="campo quarto"><label for="nt_serv">Serventia de origem</label><input id="nt_serv" name="titulo_serventia" autocomplete="off"></div>
+      <div class="campo quarto" data-quando="tipo" data-valor="NOT-CERT"><label for="nt_liv">Livro de origem (se traslado/revog.)</label><input id="nt_liv" name="titulo_livro" autocomplete="off"></div>
+      <div class="campo quarto" data-quando="tipo" data-valor="NOT-CERT"><label for="nt_fl">Folha de origem</label><input id="nt_fl" name="titulo_folha" autocomplete="off"></div>
+      <div class="campo quarto" data-quando="tipo" data-valor="NOT-CERT"><label for="nt_serv">Serventia de origem</label><input id="nt_serv" name="titulo_serventia" autocomplete="off"></div>
 
     {% elif atribuicao == "rcpn" %}
       <div class="campo inteira"><label for="ent_desc" class="obrigatorio">Descrição do assento / pedido</label><input id="ent_desc" name="descricao" maxlength="300" placeholder="Ex.: Registro de nascimento / Habilitação de casamento / Óbito"></div>
@@ -181,10 +181,10 @@
   <h2>4. Parâmetros para orçamento (Precota TJRN)</h2>
   <div class="campos" style="margin-bottom:16px">
     {% if atribuicao in ("ri", "notas") %}
-      <div class="campo quarto"><label for="orc_vn">Valor do negócio / ato (R$)</label><input id="orc_vn" name="valor_negocio" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
-      <div class="campo quarto"><label for="orc_vv">Valor fiscal / ITBI (R$)</label><input id="orc_vv" name="valor_venal" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
-      <div class="campo quarto"><label for="orc_area">Área construída (m²)</label><input id="orc_area" name="area_construida" inputmode="decimal" placeholder="Se averbação" autocomplete="off"></div>
-      <div class="campo quarto"><label for="orc_zona">Zona</label><select id="orc_zona" name="zona"><option value="">— selecione —</option><option>Urbano</option><option>Rural</option></select></div>
+      <div class="campo quarto" data-quando="tipo" data-valor="{{ usa('valor_negocio') }}"><label for="orc_vn">Valor do negócio / ato (R$)</label><input id="orc_vn" name="valor_negocio" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+      <div class="campo quarto" data-quando="tipo" data-valor="{{ usa('valor_venal') }}"><label for="orc_vv">Valor fiscal / ITBI (R$)</label><input id="orc_vv" name="valor_venal" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>
+      <div class="campo quarto" data-quando="tipo" data-valor="{{ usa('area_construida') }}"><label for="orc_area">Área construída (m²)</label><input id="orc_area" name="area_construida" inputmode="decimal" placeholder="Se averbação" autocomplete="off"></div>
+      <div class="campo quarto" data-quando="tipo" data-valor="{{ usa('zona') }}"><label for="orc_zona">Zona</label><select id="orc_zona" name="zona"><option value="">— selecione —</option><option>Urbano</option><option>Rural</option></select></div>
     {% elif atribuicao == "rtd" %}
       <div class="campo quarto"><label for="orc_pag">Nº de páginas</label><input id="orc_pag" name="paginas" inputmode="numeric" autocomplete="off"></div>
       <div class="campo quarto"><label for="orc_val">Valor declarado (R$)</label><input id="orc_val" name="valor" data-mascara="dinheiro" inputmode="decimal" placeholder="0,00" autocomplete="off"></div>

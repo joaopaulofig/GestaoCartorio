@@ -162,6 +162,9 @@ def test_balcao_completo(cliente):
     r = cliente.post(f"/balcao/{aid}/reconhecimento/concluir", {"documento": "ATPV-e", "placa": "ABC1D23", "renavam": "12345678901",
                                                                  "crlv": "998877"})
     assert "incluído na lista de serviços" in r.text
+    # BA-08: os dados do veículo ficam gravados no ato
+    dv = json.loads(um(con, "SELECT dados FROM atos WHERE tipo = 'BAL-RF-VEI' ORDER BY id DESC LIMIT 1")["dados"])
+    assert "ABC1D23" in json.dumps(dv) and "12345678901" in json.dumps(dv) and "998877" in json.dumps(dv), dv
 
     # autenticações sem nome do requerente
     r = cliente.post(f"/balcao/{aid}/autenticar", {"quantidade": "4", "faces": "1", "especie_aut": "Cópia de documento físico"})

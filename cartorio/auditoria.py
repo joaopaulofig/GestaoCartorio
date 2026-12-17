@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from .db import agora, um
+from .db import agora, transacao, um
 
 GENESIS = "0" * 64
 
@@ -24,6 +24,11 @@ def registrar(con, acao: str, usuario=None, entidade: str = "", entidade_id="", 
     if isinstance(detalhes, dict):
         detalhes = json.dumps(detalhes, ensure_ascii=False, sort_keys=True, default=str)
     detalhes = detalhes or ""
+    with transacao(con):  # sem isto, dois pedidos simultâneos leem o mesmo último hash e a cadeia bifurca
+        _incluir(con, acao, usuario, entidade, entidade_id, detalhes, ip, resultado)
+
+
+def _incluir(con, acao, usuario, entidade, entidade_id, detalhes: str, ip: str, resultado: str) -> None:
     ult = um(con, "SELECT hash FROM auditoria ORDER BY id DESC LIMIT 1")
     anterior = ult["hash"] if ult else GENESIS
     quando = agora()

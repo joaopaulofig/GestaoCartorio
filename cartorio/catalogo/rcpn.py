@@ -165,10 +165,10 @@ def _regra_casamento(d: dict) -> list[str]:
 def _servicos_casamento(d: dict) -> list[dict]:
     """Manual SIEX 2.7, Tabela 4: o edital (2300103) e a certidão de casamento (2300108, casamento=1) referenciam o selo da habilitação."""
     serv = [S("2300102", status=55, rotulo="Habilitação e lavratura do termo de casamento", extra={"dataDeCasamento": d.get("data_celebracao", "")}),
-            S("2300103", rotulo="Edital de proclamas", ref_primeiro=True)]
+            S("2300103", status=55, rotulo="Edital de proclamas", ref_primeiro=True)]
     if d.get("pedido_dispensa") == "Sim":
         serv.append(S("2300104", rotulo="Pedido de dispensa / suplementação de idade", ref_primeiro=True))
-    serv.append(S("2300108", rotulo="Certidão de casamento", ref_primeiro=True,
+    serv.append(S("2300108", status=55, rotulo="Certidão de casamento", ref_primeiro=True,
                   extra={"casamento": 1, "dataDeCasamento": d.get("data_celebracao", "")}))
     return serv
 
@@ -260,7 +260,7 @@ certidao_rc = TipoAto(
     fundamento=f"{LRP}, arts. 16 a 21 e 30, §1º; {CN_RN}, arts. 218 a 234 (CRC); {CNN}, arts. 229 e seguintes; Tabela TJRN 2300108, 2300109 e 2300113",
     emolumento="2300108", centrais=[Central("CRC", "Pedido de certidão via CRC (e-Protocolo)", "prazo do CNN", quando=("canal", "CRC"))],
     gratuidades=[3], partes=("requerente_doc",),
-    servicos=lambda d: [S({"Inteiro teor": "2300109", "Negativa": "2300113"}.get(d.get("tipo", ""), "2300108"), rotulo=f"Certidão ({d.get('tipo') or 'breve relato'})",
+    servicos=lambda d: [S({"Inteiro teor": "2300109", "Negativa": "2300113"}.get(d.get("tipo", ""), "2300108"), status=9, rotulo=f"Certidão ({d.get('tipo') or 'breve relato'})",
                           extra={"casamento": 0} if d.get("tipo") not in ("Inteiro teor", "Negativa") else None)],
     objeto="Requerente: {requerente}; pedido nº {protocolo_numero}; tipo da certidão: {especie} – {tipo}",
     etapas=[

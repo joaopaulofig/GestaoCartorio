@@ -172,3 +172,14 @@ def test_pessoa_com_nascimento_futuro_e_recusada(ambiente, con):
     from cartorio import balcao
     erros = balcao._validar_pessoa({"tipo": "PF", "nome": "Fulano de Tal", "documento": "529.982.247-25", "nascimento": "2031-01-01"}, {})
     assert any("futura" in e for e in erros)
+
+
+def test_ri04_uma_prenotacao_gera_varios_registros(ambiente, con):
+    """RI-04 e decisão RI-UMA do oficial (12/12/2026): uma prenotação pode gerar vários registros, inclusive na mesma matrícula."""
+    import json
+    from cartorio.vinculos import erros as vinc
+    criar_origem("RI-PREN", "1")
+    criar_origem("RI-REG-CV", "10", {"prenotacao": "1", "matricula": "1"})
+    base = {"prenotacao": "1", "titulo": "Escritura"}
+    assert not any(c == "prenotacao" for c, _m in vinc(con, "RI-REG-CV", dict(base, matricula="2")))
+    assert not any("já gerou o registro" in m for _c, m in vinc(con, "RI-REG-CV", dict(base, matricula="1")))

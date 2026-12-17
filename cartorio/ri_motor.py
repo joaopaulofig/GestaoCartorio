@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, datetime
 
 from . import acervo, auditoria, procedimentos as pr
 from .db import agora, todos, transacao, um
@@ -104,6 +104,10 @@ def titulo_do_dia(con, dia: str):
     return todos(con, "SELECT a.numero_ato, a.id FROM atos a WHERE a.tipo = 'RI-PREN' AND a.situacao = 'selado' AND substr(a.concluido_em,1,10) = ? ORDER BY a.id", dia)
 
 
+def hora_atual() -> str:
+    return datetime.now().strftime("%H:%M")
+
+
 def encerrar_dia(con, usuario, dia: str, ip: str = "") -> int:
     try:
         d = date.fromisoformat(dia)
@@ -111,6 +115,13 @@ def encerrar_dia(con, usuario, dia: str, ip: str = "") -> int:
         raise ErroRI("Data inválida.")
     if d > date.today():
         raise ErroRI("Não se encerra dia futuro.")
+    serv = um(con, "SELECT * FROM serventia WHERE id = 1")
+    if not serv["modo_demonstracao"]:
+        # Decisão do oficial (12/12/2026): só o oficial ou o substituto assina o termo, e só depois do expediente.
+        if usuario["perfil"] != "oficial":
+            raise ErroRI("O termo de encerramento é assinado somente pelo oficial ou pelo substituto.")
+        if d == date.today() and hora_atual() < serv["expediente_fim"]:
+            raise ErroRI(f"O dia só pode ser encerrado depois do fim do expediente ({serv['expediente_fim']}).")
     if um(con, "SELECT 1 FROM encerramentos_diarios WHERE livro = 'RI-LIVRO1' AND data = ?", dia):
         raise ErroRI("O dia já foi encerrado (o termo não se altera).")
     ts = titulo_do_dia(con, dia)

@@ -1,6 +1,10 @@
 """Fluxo único em 7 etapas (cartorio/fluxo.py): ordem obrigatória, minuta com selos, registro só pago, trecho, digitalização e entrega."""
+import json
 import re
 
+import pytest
+
+from cartorio import fluxo, servicos
 from cartorio.config import config
 from cartorio.db import conectar
 
@@ -166,6 +170,10 @@ def test_ri_contraditorio_trecho_e_espaco(cliente):
         cliente.post("/caixa/receber", {"protocolo_id": pc, "valor": v, "meio": "dinheiro", "recebido": v})
     r = cliente.post(f"{base}/5/registrar")
     assert "Ato registrado" in r.text, _msg(r)
+    con = _banco()
+    lanc = con.execute("SELECT sequencia, texto FROM matricula_lancamentos WHERE ato_id = ?", (a1,)).fetchone()
+    con.close()
+    assert lanc["texto"].startswith(f"AV-{lanc['sequencia']}/") and "________/" not in lanc["texto"]  # B5
     r = cliente.get(f"{base}/trecho")
     assert "linha(s)" in r.text and "AV-" in r.text
     con = _banco()
@@ -320,4 +328,120 @@ def test_entrada_rejeita_cpf_invalido_e_reaproveita_pessoa(cliente):
     cliente.post("/entrada/ri", {**base, "apresentante_doc": "529.982.247-25"})
     con = _banco()
     assert con.execute("SELECT COUNT(*) FROM pessoas WHERE documento = '529.982.247-25'").fetchone()[0] == 1
+    con.close()
+
+
+def _ri_minutada(cliente):
+    """RI-AV com a minuta salva (texto inicial, sem edição) e aprovada."""
+    _obrigatorio()
+    cliente.entrar("oficial")
+    aid = _abrir(cliente, "ri", "RI-AV")
+    _preencher_tudo(cliente, aid, "RI-AV")
+    pid = _proc(cliente, aid)
+    base = f"/procedimentos/{pid}/fluxo"
+    cliente.post(f"{base}/1/concluir")
+    cliente.post(f"{base}/2/concluir")
+    _qualificar(cliente, aid)
+    con = _banco()
+    oficial = con.execute("SELECT * FROM usuarios WHERE login = 'oficial'").fetchone()
+    inicial = fluxo.texto_inicial(con, fluxo._proc(con, pid), con.execute("SELECT * FROM atos WHERE id = ?", (aid,)).fetchone())
+    con.close()
+    r = cliente.post(f"{base}/4/salvar", {"texto": inicial, "signatario": str(oficial["id"])})
+    assert "selos emitidos" in r.text, _msg(r)
+    cliente.post(f"{base}/4/aprovar")
+    return aid, pid, base, oficial
+
+
+def _mudar_dados(con, aid, pid):
+    """Altera um campo do ato que aparece no texto da minuta e devolve o ato como era antes."""
+    antes = con.execute("SELECT * FROM atos WHERE id = ?", (aid,)).fetchone()
+    p = fluxo._proc(con, pid)
+    original = fluxo.texto_inicial(con, p, antes)
+    for chave, valor in json.loads(antes["dados"]).items():
+        if isinstance(valor, str) and valor:
+            con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps({**json.loads(antes["dados"]), chave: "VALOR TROCADO"}), aid))
+            if fluxo.texto_inicial(con, p, con.execute("SELECT * FROM atos WHERE id = ?", (aid,)).fetchone()).split() != original.split():
+                return antes
+    raise AssertionError("nenhum campo do RI-AV aparece na minuta")
+
+
+def test_dados_mudados_refazem_a_minuta_nao_editada(cliente):
+    aid, pid, _, oficial = _ri_minutada(cliente)
+    con = _banco()
+    antes = _mudar_dados(con, aid, pid)
+    fluxo.revalidar_minuta(con, oficial, antes)
+    ult = fluxo.minuta_atual(con, fluxo._proc(con, pid))
+    assert "VALOR TROCADO" in ult["texto"] and not ult["aprovada_em"]
+
+
+def test_dados_mudados_retiram_aprovacao_de_minuta_editada(cliente):
+    aid, pid, _, oficial = _ri_minutada(cliente)
+    con = _banco()
+    con.execute("UPDATE minutas SET texto = 'Redação própria do escrevente. ' || texto")
+    antes = _mudar_dados(con, aid, pid)
+    fluxo.revalidar_minuta(con, oficial, antes)
+    ult = fluxo.minuta_atual(con, fluxo._proc(con, pid))
+    assert ult["texto"].startswith("Redação própria") and not ult["aprovada_em"]
+
+
+def test_matricula_com_espaco_em_branco_nao_conclui_a_minuta(cliente):
+    _, _, base, _ = _ri_minutada(cliente)
+    con = _banco()
+    con.execute("UPDATE minutas SET texto = 'CNIB em ________. ' || texto")
+    con.commit()
+    con.close()
+    assert "espaços em branco" in cliente.post(f"{base}/4/concluir").text
+
+
+def test_devolucao_recusada_nao_apaga_a_etapa_4(cliente):
+    aid, pid, base, oficial = _ri_minutada(cliente)
+    cliente.post(f"{base}/4/concluir")
+    con = _banco()
+    with pytest.raises(servicos.ErroFluxo):
+        servicos.devolver(con, oficial, aid, "x")  # motivo curto: recusado
+    assert con.execute("SELECT etapa4_em FROM fluxo WHERE procedimento_id = ?", (pid,)).fetchone()["etapa4_em"]
+
+
+def test_ri10_livro1_virada_de_folha_300(cliente):
+    """RI-10: Livro 1 com 300 folhas por volume; a prenotação 301 abre o volume 2, folha 1 (numeração contínua)."""
+    cliente.entrar("oficial")
+    con = _banco()
+    con.execute("INSERT INTO numeracao(chave, valor) VALUES ('RI-LIVRO1', 298) ON CONFLICT(chave) DO UPDATE SET valor = 298")
+    con.commit()
+    con.close()
+    obtido = []
+    for _ in range(4):
+        aid = _abrir(cliente, "ri", "RI-REG-CV")
+        pid = _proc(cliente, aid)
+        con = _banco()
+        con.execute("UPDATE protocolos SET descricao = 'Escritura de compra e venda para registro'")
+        con.commit()
+        con.close()
+        assert "Etapa 1 concluída" in _msg(cliente.post(f"/procedimentos/{pid}/fluxo/1/concluir"))
+        con = _banco()
+        p = con.execute("SELECT livro, folha, numero_ato FROM atos WHERE tipo = 'RI-PREN' ORDER BY id DESC LIMIT 1").fetchone()
+        obtido.append((p["numero_ato"], p["livro"], p["folha"]))
+        con.close()
+    assert obtido == [("299", "1", "299"), ("300", "1", "300"), ("301", "2", "1"), ("302", "2", "2")]
+
+
+def test_varios_servicos_do_mesmo_protocolo_compartilham_uma_prenotacao(cliente):
+    """Um título com vários serviços (registro, averbação, certidão): uma só prenotação no Livro 1; a taxa dela entra uma única vez."""
+    _obrigatorio()
+    cliente.entrar("oficial")
+    r = cliente.post("/protocolos/novo", {"atribuicao": "ri", "tipo": "RI-REG-CV", "apresentante_id": "1", "descricao": "Escritura de compra e venda"})
+    p1 = int(re.search(r"/procedimentos/(\d+)/fluxo", str(r.url)).group(1))
+    for t in ("RI-AV", "RI-CERT"):
+        assert "adicionado ao orçamento" in _msg(cliente.post(f"/procedimentos/{p1}/fluxo/1/adicionar", {"novo_tipo": t}))
+    for pid in (p1, p1 + 1, p1 + 2):
+        assert "Etapa 1 concluída" in _msg(cliente.post(f"/procedimentos/{pid}/fluxo/1/concluir"))
+    con = _banco()
+    prens = con.execute("SELECT numero_ato FROM atos WHERE tipo = 'RI-PREN'").fetchall()
+    assert len(prens) == 1
+    nums = {r["tipo"]: json.loads(r["dados"]).get("prenotacao") for r in con.execute("SELECT tipo, dados FROM atos WHERE tipo != 'RI-PREN'")}
+    assert nums["RI-REG-CV"] == nums["RI-AV"] == prens[0]["numero_ato"] and not nums["RI-CERT"]  # certidão não é título prenotado
+    cobra = {}
+    for a in con.execute("SELECT * FROM atos WHERE tipo IN ('RI-REG-CV','RI-AV')"):
+        cobra[a["tipo"]] = "2600103" in json.dumps(servicos.calcular(con, a), default=str)
+    assert cobra == {"RI-REG-CV": True, "RI-AV": False}
     con.close()

@@ -34,6 +34,9 @@ def _atendimento_pago(cliente):
 def test_nfse_exige_configuracao_e_emite(cliente):
     cliente.entrar("admin")
     pid = _atendimento_pago(cliente)
+    con = conectar(config.banco)
+    con.execute("UPDATE serventia SET nfse_emitente_doc = '', nfse_cod_municipio = ''")
+    con.close()
     r = cliente.post(f"/fiscal/nfse/protocolo/{pid}")
     assert "Configure em Administração" in r.text
     # configuração com CNPJ técnico inválido é recusada

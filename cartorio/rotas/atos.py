@@ -8,7 +8,7 @@ import re
 from fastapi import APIRouter, Request, UploadFile
 from fastapi.responses import FileResponse
 
-from .. import competencias, qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos, vinculos
+from .. import seguranca, competencias, qualificacao, notas, auditoria, caixa, catalogo, certidoes, emolumentos, nfse, selos, servicos, vinculos
 from .. import validacao as v
 from ..catalogo.base import ESTADOS_REQUISITO, MOTIVOS_GERAIS, ativo, preencher_modelo, validar_etapa
 from ..config import config
@@ -34,7 +34,7 @@ def _ato_e_tipo(request, ato_id: int, permissao: str = "protocolo.ver"):
 @router.get("/protocolos")
 def protocolos(request: Request):
     con = con_de(request)
-    exigir(request, "protocolo.ver")
+    u = exigir(request, "protocolo.ver")
     sit = request.query_params.get("situacao", "aberto")
     atr = request.query_params.get("atribuicao", "")
     sql = "SELECT p.*, pe.nome AS apresentante, (SELECT COUNT(*) FROM atos a WHERE a.protocolo_id = p.id) AS n_atos FROM protocolos p LEFT JOIN pessoas pe ON pe.id = p.apresentante_id WHERE 1=1"
@@ -45,7 +45,7 @@ def protocolos(request: Request):
     if atr:
         sql += " AND p.atribuicao = ?"
         args.append(atr)
-    ativas = competencias.ativas(servicos.serventia(con))
+    ativas = [a for a in competencias.ativas(servicos.serventia(con)) if seguranca.atua_em(u, a)]
     sql += f" AND p.atribuicao IN ({','.join('?' * len(ativas))})"
     args += ativas
     lista = todos(con, sql + " ORDER BY p.id DESC LIMIT 200", *args)
@@ -337,8 +337,9 @@ async def selar(request: Request, aid: int):
 async def cancelar(request: Request, aid: int):
     con, u, a, t = _ato_e_tipo(request, aid, "ato.cancelar")
     f = await form_de(request)
+    tinha_selo = con.execute("SELECT 1 FROM selos WHERE ato_id = ? AND situacao = 'utilizado'", (aid,)).fetchone()
     servicos.cancelar(con, u, aid, f.get("motivo", ""), ip_de(request), int(f.get("motivo_siex") or 2))
-    return voltar(f"/atos/{aid}/revisao", ok="Ato cancelado. Os selos foram cancelados e comunicados ao SIEX.")
+    return voltar(f"/atos/{aid}/revisao", ok="Ato cancelado." + (" Os selos foram cancelados e comunicados ao SIEX." if tinha_selo else ""))
 
 
 @router.get("/atos/{aid}/documento")

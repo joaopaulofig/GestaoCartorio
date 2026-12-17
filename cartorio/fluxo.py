@@ -154,7 +154,7 @@ def situacao(con, proc) -> dict:
     atual = next((n for n in range(1, 8) if not ok[n]), 8)
     f = _ler(con, proc["id"])
     rot = ROTULOS.get(proc["atribuicao"], {})
-    etapas = [{"n": n, "nome": rot.get(n, NOMES[n]), "curto": CURTOS[n], "feita": ok[n], "atual": n == atual,
+    etapas = [{"n": n, "nome": rot.get(n, NOMES[n]), "curto": "Protocolo" if n == 1 and proc["atribuicao"] != "ri" else CURTOS[n], "feita": ok[n], "atual": n == atual,
                "estado": "feita" if ok[n] else ("atual" if n == atual else "futura")} for n in range(1, 8)]
     return {"etapas": etapas, "atual": atual, "concluido": atual == 8, "f": f, "ato": ato, "ok": ok,
             "encerrado": bool(proc["encerramento"]) or ato["situacao"] == "cancelado",
@@ -168,7 +168,8 @@ def exigir_ate(con, proc, n: int) -> None:
     ok = feitas(con, proc)
     falta = next((i for i in range(1, n) if not ok[i]), None)
     if falta:
-        raise ErroEtapa(f"Fluxo em 7 etapas: conclua antes a etapa {falta} ({NOMES[falta]}).")
+        nome = ROTULOS.get(proc["atribuicao"], {}).get(falta, NOMES[falta] if falta != 1 else "Protocolo e orçamento")
+        raise ErroEtapa(f"Fluxo em 7 etapas: conclua antes a etapa {falta} ({nome}).")
 
 
 def _registrar(con, u, proc_id: int, evento: str, detalhe: str, ip: str = "") -> None:
@@ -193,6 +194,9 @@ CAMPOS_ORCAMENTO = {
     "valor_negocio", "valor_venal", "valor", "valor_ato", "valor_titulo",
     "area_construida", "com_valor", "valor_averbacao", "especie", "zona",
     "quantidade", "folhas", "paginas", "vias", "tipo_certidao",
+    "especie_registro", "valor_base", "area_global", "qtd_lotes", "especie_l3", "valor_declarado", "uso_construcao", "areas_desmembradas",
+    "com_processo", "area_acrescimo", "sem_acrescimo", "qtd_matriculas", "fusao", "procedimento", "qtd_notificacoes", "com_edital",
+    "qtd_diligencias", "via_central", "servico_central",
 }
 
 
@@ -316,6 +320,14 @@ def prenotar(con, u, proc, ato, prot, ip: str = "") -> str:
     d = servicos.dados_de(ato)
     if d.get("prenotacao") and um(con, "SELECT 1 FROM atos WHERE tipo = 'RI-PREN' AND numero_ato = ? AND situacao = 'selado'", str(d["prenotacao"])):
         return str(d["prenotacao"])
+    # vários serviços do mesmo protocolo (um título) compartilham uma única prenotação; a taxa dela é cobrada uma só vez, no primeiro serviço
+    irma = um(con, "SELECT numero_ato FROM atos WHERE tipo = 'RI-PREN' AND protocolo_id = ? AND situacao = 'selado' ORDER BY id LIMIT 1", ato["protocolo_id"])
+    if irma:
+        novo = dict(d, prenotacao=str(irma["numero_ato"]))
+        novo["_auto"] = list(dict.fromkeys(list(d.get("_auto") or []) + ["prenotacao"]))
+        con.execute("UPDATE atos SET dados = ? WHERE id = ?", (json.dumps(novo, ensure_ascii=False), ato["id"]))
+        servicos.evento(con, ato["id"], u, "prenotado", f"Serviço vinculado à prenotação nº {irma['numero_ato']} já gerada neste protocolo")
+        return str(irma["numero_ato"])
     if um(con, "SELECT 1 FROM encerramentos_diarios WHERE livro = 'RI-LIVRO1' AND data = ?", date.today().isoformat()):
         raise ErroEtapa("O Livro 1 já foi encerrado hoje: a prenotação fica para o próximo dia útil.")
     from .db import proximo_numero
@@ -448,7 +460,9 @@ def texto_inicial(con, proc, ato) -> str:
     from . import certidoes, notas
     from .catalogo.base import preencher_modelo
     t = catalogo.tipo(ato["tipo"])
-    d = servicos.dados_de(ato)
+    d = certidoes.completar(con, ato, servicos.dados_de(ato))[0]  # os motivos de bloqueio valem na conferência
+    if t.livro == "RI-LIVRO2":
+        d.setdefault("sequencia", "{sequencia}")  # _resolver_sequencia troca pelo número previsto
     try:
         if notas.aplica(t.codigo):
             texto = notas.texto_minuta(con, ato, d)
@@ -533,18 +547,28 @@ def reservar_selos(con, ato) -> list[str]:
     return codigos
 
 
+def _precisa_revalidar(con, p) -> bool:
+    """A matrícula mudou depois da aprovação, ou a versão nova ainda espera aprovação."""
+    ult = minuta_atual(con, p)
+    return bool(ult and (not ult["aprovada_em"] or acervo.minuta_desatualizada(con, p)))
+
+
 def salvar_minuta(con, u, proc_id: int, texto: str, signatarios: list[int], ip: str = "") -> int:
     """Salva a minuta (nova versão), escolhe quem assina e emite os selos, que entram no rodapé da minuta."""
     p = _proc(con, proc_id)
     exigir_ate(con, p, 4)
     ato = _ato(con, p)
-    if ato["situacao"] != "rascunho":
+    revalidar = ato["situacao"] not in ("rascunho", "selado", "cancelado") and _precisa_revalidar(con, p)
+    if ato["situacao"] != "rascunho" and not revalidar:
         raise ErroEtapa("A minuta só se edita enquanto o ato está em elaboração.")
     ids = [i for i in dict.fromkeys(signatarios)]
     validos = {r["id"] for r in signatarios_possiveis(con)}
     if not ids or any(i not in validos for i in ids):
         raise ErroEtapa("Escolha ao menos um signatário entre os escreventes e tabeliães cadastrados.")
     texto = corpo(texto)
+    mat = matricula_atual(con, ato)[0]
+    if revalidar and mat:  # outro ato foi lançado antes: o número do lançamento anda
+        texto = re.sub(r"^(R|AV)-\d+/", lambda m: f"{m[1]}-{numeracao.proxima_sequencia_matricula(con, mat['id'])}/", texto)
     if len(texto) < 20:
         raise ErroEtapa("A minuta está vazia ou curta demais.")
     with transacao(con):
@@ -561,6 +585,24 @@ def salvar_minuta(con, u, proc_id: int, texto: str, signatarios: list[int], ip: 
     return vid
 
 
+def revalidar_minuta(con, u, ato_antes, ip: str = "") -> None:
+    """Os dados do ato mudaram: texto não editado é regerado (sem aprovação); texto editado perde a aprovação."""
+    p = um(con, "SELECT * FROM procedimentos WHERE ato_id = ?", ato_antes["id"])
+    ult = minuta_atual(con, p) if p else None
+    if not ult:
+        return
+    ato = _ato(con, p)
+    antes, depois = texto_inicial(con, p, ato_antes), texto_inicial(con, p, ato)
+    if antes.split() == depois.split():
+        return
+    if corpo(ult["texto"]).split() == antes.split():
+        f = _ler(con, p["id"])
+        acervo.salvar_minuta(con, u, p["id"], corpo(depois) + rodape(con, json.loads(f["signatarios"] or "[]"), [s["codigo"] for s in reservados(con, ato["id"])]), ip)
+    elif ult["aprovada_em"]:
+        con.execute("UPDATE minutas SET aprovada_por = NULL, aprovada_em = NULL WHERE id = ?", (ult["id"],))
+        pr.evento(con, p["id"], u, "minuta", f"Aprovação da versão {ult['versao']} retirada: os dados do ato mudaram")
+
+
 def concluir_4(con, u, proc_id: int, ip: str = "") -> None:
     p = _proc(con, proc_id)
     exigir_ate(con, p, 4)
@@ -573,6 +615,9 @@ def concluir_4(con, u, proc_id: int, ip: str = "") -> None:
         raise ErroEtapa("A última versão da minuta ainda não foi aprovada (quem aprova é outra pessoa que não a redatora, se a serventia exige dupla conferência).")
     if acervo.minuta_desatualizada(con, p):
         raise ErroEtapa("A matrícula mudou depois da minuta aprovada: revise e aprove de novo.")
+    # só na matrícula: nas escrituras, livro e folha ficam em branco até a lavratura
+    if catalogo.tipo(ato["tipo"]).livro == "RI-LIVRO2" and "________" in corpo(ult["texto"]):
+        raise ErroEtapa("A minuta ainda tem espaços em branco (________): preencha os dados ou corrija o texto e aprove de novo.")
     if not json.loads(f["signatarios"] or "[]"):
         raise ErroEtapa("Escolha quem assina o ato.")
     if _precisa_selo(catalogo.tipo(ato["tipo"])) and not reservados(con, ato["id"]):
@@ -630,6 +675,8 @@ def registrar(con, u, proc_id: int, leitura_confirmada: bool = False, ip: str = 
     if ato["situacao"] != "pronto_para_selar":
         raise ErroEtapa(situacao_pagamento(con, ato)["texto"] or "O ato ainda não pode ser registrado.")
     ult = minuta_atual(con, p)
+    if ult and not ult["aprovada_em"]:
+        raise ErroEtapa("A última versão da minuta ainda não foi aprovada: volte à etapa 4 e aprove antes de registrar.")
     if ult and ult["aprovada_em"] and t.livro == "RI-LIVRO2":
         # o lançamento na matrícula leva o texto da minuta aprovada, com a sequência que a matrícula vai receber
         d = servicos.dados_de(ato)
@@ -733,7 +780,13 @@ def digitalizar(con, u, proc_id: int, conteudo: bytes, nome: str, tipo: str, lin
     exigir_ate(con, p, 6)
     esp = espaco_esperado(con, p)
     divergencias = []
-    paginas = _paginas_pdf(conteudo) if tipo == "application/pdf" else (1 if tipo.startswith("image/") else None)
+    informadas = re.sub(r"\D", "", folhas_informadas or "")
+    if tipo == "application/pdf":
+        paginas = _paginas_pdf(conteudo)
+    elif informadas:
+        paginas = int(informadas)
+    else:  # TIFF pode ter várias folhas: exige que informem
+        paginas = 1 if tipo.startswith("image/") and tipo != "image/tiff" else None
     if esp:
         lf = re.sub(r"\D", "", linha_final or "")
         if not lf:
@@ -741,8 +794,7 @@ def digitalizar(con, u, proc_id: int, conteudo: bytes, nome: str, tipo: str, lin
         elif int(lf) != esp["linha_final_folha"]:
             divergencias.append(f"A última linha lida no escaneado ({lf}) não bate com o espaço devido ao ato (termina na linha {esp['linha_final_folha']} da folha {esp['folha_final']}).")
         if paginas is None:
-            fi = re.sub(r"\D", "", folhas_informadas or "")
-            paginas = int(fi) if fi else None
+            paginas = int(informadas) if informadas else None
         if paginas is None:
             divergencias.append("Não foi possível contar as folhas do arquivo; informe a quantidade de folhas escaneadas.")
         elif paginas != esp["folhas"]:

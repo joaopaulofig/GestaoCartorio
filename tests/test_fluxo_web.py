@@ -396,3 +396,29 @@ def test_protesto_postergado_cobrado_no_pagamento(cliente):
     assert "Postergado do apontamento" in r.text and "Cobrança enviada" in r.text
     cob = um(con, "SELECT * FROM cobrancas WHERE ato_id = ? AND situacao = 'pendente'", pid)
     assert cob["valor"] > 0
+
+
+def test_entrada_com_apresentante_novo_nao_quebra(cliente):
+    cliente.entrar("oficial")
+    cliente.get("/entrada/ri")
+    r = cliente.post("/entrada/ri", {"tipo": "RI-AV", "apresentante_nome": "Pessoa Nova", "apresentante_doc": "86288366757"})
+    assert r.status_code == 200
+
+
+def test_livros_e_encerramento_abrem(cliente):
+    cliente.entrar("oficial")
+    for url in ("/livros", "/ri/encerramento"):
+        assert cliente.get(url).status_code == 200, url
+
+
+def test_lista_de_protocolos_respeita_a_competencia_do_usuario(cliente):
+    from cartorio.config import config
+    from cartorio.db import conectar
+    cliente.entrar("oficial")
+    _abrir(cliente, "ri", "RI-AV")
+    assert re.search(r'href="/protocolos/\d+"', cliente.get("/protocolos").text)
+    con = conectar(config.banco)
+    con.execute("UPDATE usuarios SET atribuicoes = 'notas' WHERE login = 'oficial'")
+    con.commit()
+    con.close()
+    assert not re.search(r'href="/protocolos/\d+"', cliente.get("/protocolos").text)

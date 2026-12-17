@@ -13,7 +13,7 @@ from .config import config
 from .db import agora, todos, transacao, um
 
 LIVROS = {
-    "RI-LIVRO1": "Livro 1 – Protocolo (RI)", "RI-LIVRO2": "Livro 2 – Registro Geral (matrículas)",
+    "RI-LIVRO1": "Livro 1 – Protocolo (RI)", "RI-LIVRO2": "Livro 2 – Registro Geral (matrículas)", "RI-LIVRO3": "Livro 3 – Registro Auxiliar (RI)",
 }
 TIPOS_REPRESENTACAO = ["Procurador", "Pai/mãe (poder familiar)", "Tutor", "Curador", "Administrador/sócio-gerente", "Representante legal de PJ", "Outro"]
 FACES = {"unica": "Folha única", "frente": "Frente", "verso": "Verso"}

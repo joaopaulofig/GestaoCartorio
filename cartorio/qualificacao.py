@@ -400,6 +400,11 @@ def concluir(con, usuario, proc_id: int, ip: str = "") -> dict:
         raise ErroQualif("Esta rodada já tem exigências: resolva-as e registre o reingresso para um novo exame.")
     nc = [i for i in s["itens"] if s["respostas"][i.id]["estado"] == "nao_conforme"]
     if not nc:
+        from . import fluxo
+        try:
+            fluxo.exigir_ate(con, proc, 3)
+        except fluxo.ErroEtapa as e:
+            raise ErroQualif(str(e)) from e
         with transacao(con):
             con.execute("UPDATE procedimentos SET qualificacao_ok_rodada = ? WHERE id = ?", (proc["rodada"], proc_id))
             pr.evento(con, proc_id, usuario, "qualificacao_positiva", f"Rodada {proc['rodada']}: {s['total']} itens conferidos")

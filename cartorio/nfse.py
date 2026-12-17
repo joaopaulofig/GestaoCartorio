@@ -69,7 +69,8 @@ def atos_emitiveis(con, protocolo_id: int):
 
 
 def calcular_valores(serv, memoria: dict) -> dict:
-    """Valor do serviço = emolumentos (base do ISS). Taxas e fundos são repasses e ficam fora do valor do serviço."""
+    """Valor do serviço = emolumentos + ISS cobrado do usuário (decisão do oficial, 12/12/2026: o ISS integra o valor do serviço).
+    A base do ISS e do IBS/CBS continua sendo o emolumento. Taxas e fundos são repasses e ficam fora do valor do serviço."""
     comp = memoria["componentes"]
     base = comp["emolumento"]
     iss = comp.get("iss", 0)
@@ -78,7 +79,7 @@ def calcular_valores(serv, memoria: dict) -> dict:
     if serv["nfse_destacar_ibscbs"]:
         ibs = _q(Decimal(base) * Decimal(str(serv["nfse_ibs_pct"])) / 100)
         cbs = _q(Decimal(base) * Decimal(str(serv["nfse_cbs_pct"])) / 100)
-    return {"servico": base, "iss": iss, "repasses": repasses, "ibs": ibs, "cbs": cbs}
+    return {"servico": base + iss, "iss": iss, "repasses": repasses, "ibs": ibs, "cbs": cbs}
 
 
 def _dec(c: int) -> str:

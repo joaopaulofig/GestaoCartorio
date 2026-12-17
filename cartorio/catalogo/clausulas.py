@@ -65,6 +65,7 @@ RI_AV = [
         "Alteração de denominação/logradouro": ("ALTERAÇÃO DE LOGRADOURO. Averba-se, à vista de {avl_documento}, que o logradouro onde se situa o imóvel, "
                                                 "antes denominado {avl_antigo}, passou a denominar-se {avl_novo}{avl_numero}."),
         "Outra": "{texto_averbacao}",
+        "*": "{texto_averbacao}",
     }, fixa=True, variante="especie", fundamento=f"{LRP}, arts. 167, II, 246 e 247-A",
       campos=[Campo("avc_descricao", "Descrição da construção (ex.: uma casa residencial de alvenaria com 2 quartos…)", "area", largura="inteira",
                     quando=("especie", "Construção")),
